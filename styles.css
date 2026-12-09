@@ -1,0 +1,96 @@
+/* VOICE everyday, cosy and festive: a little Advent game for one person
+   IDEA a string of Christmas lights that lights up one bulb per answer while Bubutchki waits by a signpost
+   PICTURE Bubutchki in his Santa hat between a three-way signpost and a cinnamon bun, under the light string
+   COLOUR pine green band, white page, cranberry red for the route, gold for the lights and the main button (from Bubutchki's Kitchen)
+   TYPE Fredoka for titles and times, Atkinson Hyperlegible for everything else
+   LAYOUT laptop: title beside the scene, quiz or route under it in one column; phone: title, scene, quiz */
+@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Fredoka;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/fredoka-latin-600-normal.woff2) format("woff2")}
+
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#13201a;--dim:#3b4a42;--card:#f0f6f2;--line:#c6d6cc;--pine:#0f4a36;--red:#b3122b;--redbg:#b3122b;--gold:#f2c14e;--goldink:#2a1d05}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1712;--ink:#f4f0e8;--dim:#c2ccc6;--card:#14261e;--line:#2d463b;--pine:#0a2c21;--red:#ff8a97;--redbg:#c42a40}}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c1712;--ink:#f4f0e8;--dim:#c2ccc6;--card:#14261e;--line:#2d463b;--pine:#0a2c21;--red:#ff8a97;--redbg:#c42a40}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.125rem/1.6 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Atkinson Hyperlegible",system-ui,sans-serif;font-weight:600;line-height:1.08;letter-spacing:-.01em;margin:0}
+a{color:var(--red)}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1:focus,h2:focus{outline:none}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 22px;border-radius:14px;border:2.5px solid currentColor;background:transparent;cursor:pointer;font-weight:700;text-decoration:none;color:inherit}
+.btn.gold{background:var(--gold);color:var(--goldink);border-color:var(--gold)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header band and scene */
+.hero{background:var(--pine);color:#fff;padding-top:max(clamp(24px,4vw,48px),calc(env(safe-area-inset-top,0px) + 12px));padding-bottom:0}
+.hero-in{max-width:1100px;margin:0 auto;display:grid;gap:8px 40px;align-items:end}
+@media(min-width:720px){.hero-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.htext{padding-bottom:40px}}
+.hero h1{font-size:clamp(2.1rem,5vw,3.2rem);text-wrap:balance}
+.lede{margin:.6em 0 0;font-size:1.15rem;max-width:34ch;color:#e3f0e8}
+.scene{display:block;width:100%;height:240px;overflow:visible}
+@media(max-width:719px){.scene{height:190px}}
+.bulb .glow{opacity:0;transition:opacity .4s}
+.bulb.on .glow{opacity:.45}
+.bulb .glass{fill:#2c6b54;transition:fill .4s}
+.bulb.on .glass{fill:var(--gold)}
+.bulb.on.r .glass{fill:#ff5a6e}
+.bulb.on.w .glass{fill:#fff6dc}
+.cat{--cat-fur:#474354;--cat-line:#131216;--cat-face:#EADFD3;--cat-mouth:#E8E2DC;--cat-pink:#E88E9E;--cat-nose:#E06A82;--cat-eye:#E4B448;--cat-pupil:#0C0C18;--cat-blush:#9C606C;--cat-whisk:#9A95A3;--cat-tuft:#9A95A3;overflow:visible}
+.f-fur{fill:var(--cat-fur)}.f-line{fill:var(--cat-line)}.f-pink{fill:var(--cat-pink)}.f-nose{fill:var(--cat-nose)}.f-eye{fill:var(--cat-eye)}.f-pupil{fill:var(--cat-pupil)}
+.f-blush{fill:var(--cat-blush)}
+.s-line{stroke:var(--cat-line)}.s-fur{stroke:var(--cat-fur)}.s-face{stroke:var(--cat-face)}.s-mouth{stroke:var(--cat-mouth)}.s-whisk{stroke:var(--cat-whisk)}.s-tuft{stroke:var(--cat-tuft)}
+.hop{transform-box:view-box;transform-origin:60px 116px}
+.hop.jump{animation:jump .7s ease-in-out}
+.breathe{transform-box:view-box;transform-origin:60px 116px;animation:breathe 3.4s ease-in-out infinite}
+.tail{transform-box:view-box;transform-origin:90px 98px;animation:sway 2.8s ease-in-out infinite}
+.eye{transform-box:fill-box;transform-origin:50% 50%;animation:blink 4.8s infinite}
+.pom{transform-box:view-box;transform-origin:96px -2px;animation:sway 2.8s ease-in-out infinite reverse}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.015,.988)}}
+@keyframes sway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(8deg)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96.5%{transform:scaleY(.08)}}
+@keyframes jump{0%,100%{transform:translateY(0) scale(1,1)}20%{transform:translateY(0) scale(1.1,.88)}50%{transform:translateY(-16px) scale(.95,1.06)}80%{transform:translateY(0) scale(1.08,.9)}}
+.face-happy{opacity:0}.cat[data-face=happy] .face-open{opacity:0}.cat[data-face=happy] .face-happy{opacity:1}
+
+/* quiz */
+.wrap{max-width:760px;margin:0 auto}
+.qn{margin:0 0 6px;color:var(--dim);font-weight:700}
+.quiz h2{font-size:clamp(1.8rem,4.6vw,2.4rem);text-wrap:balance;margin-bottom:22px}
+.ans{display:grid;gap:12px}
+.ans button{display:block;width:100%;text-align:left;min-height:60px;padding:14px 20px;border-radius:18px;border:3px solid transparent;background:var(--card);cursor:pointer;font-weight:700;font-size:1.15rem;transition:transform .15s,border-color .15s}
+.ans button:hover{border-color:var(--red)}
+.ans button:active{transform:scale(.98)}
+.ans button.sel{border-color:var(--red)}
+.link{background:none;border:0;padding:10px 0;color:var(--red);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
+
+/* result route */
+.lead{margin:0 0 26px;max-width:60ch}
+.route{list-style:none;margin:0;padding:0}
+.stop{display:grid;grid-template-columns:max-content 28px minmax(0,1fr);column-gap:16px}
+.time{font:600 clamp(1.5rem,4.6vw,2.1rem)/1.1 Fredoka,sans-serif;text-align:right;white-space:nowrap;padding-top:6px;color:var(--red)}
+.time small{display:block;font:700 .85rem/1.2 "Atkinson Hyperlegible",sans-serif;color:var(--dim)}
+.rail{position:relative}
+.rail::before{content:"";position:absolute;left:11px;top:14px;bottom:-14px;width:5px;background:var(--redbg);border-radius:3px}
+.stop:last-child .rail::before{display:none}
+.rail::after{content:"";position:absolute;left:1px;top:8px;width:25px;height:25px;border-radius:50%;background:var(--gold);border:4px solid var(--redbg)}
+.card{background:var(--card);border-radius:22px;padding:18px 20px;margin-bottom:22px}
+.slot{margin:0;font-weight:700;color:var(--dim)}
+.card h3{font-size:clamp(1.4rem,3.6vw,1.7rem);color:var(--red);margin:2px 0 2px}
+.where{margin:0 0 10px;font-weight:700}
+.card p{margin:0 0 10px}
+.facts{margin:0 0 12px;padding-left:1.2em}
+.why{margin:0;padding-top:10px;border-top:2px dashed var(--line)}
+.status{margin:4px 0 0;font-weight:700;color:var(--dim)}
+.share{white-space:pre-wrap;background:var(--card);border-radius:14px;padding:12px 16px;font:1rem/1.5 "Atkinson Hyperlegible",sans-serif;user-select:all}
+@media(max-width:480px){.stop{grid-template-columns:64px 24px minmax(0,1fr);column-gap:10px}.rail::before{left:9px}.rail::after{left:0;width:22px;height:22px}.card{padding:16px}}
+
+/* saved answers */
+.saved{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.saved li{background:var(--card);border-radius:18px;padding:14px 18px}
+.saved h3{font-size:1.25rem;margin-bottom:6px}
+.saved summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.foot{max-width:760px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--dim);font-size:1rem}

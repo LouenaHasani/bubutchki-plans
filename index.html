@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bubutchki's Day Planner</title>
+<meta name="claude:search" content="A cosy Christmas themed quiz that plans one day: eight playful questions score a set of brunch, afternoon and evening options, and the result shows the chosen stops on a route with times, details and the answers behind each pick. A cartoon cat in a Santa hat sits under a string of lights that lights up one bulb per answer. Finished results can be sent on or reviewed in a saved list. Similar to a personality quiz or a choose-your-own-adventure day planner.">
+<meta name="description" content="A quiz that plans the day, with Bubutchki the cat in a Santa hat.">
+<meta name="theme-color" content="#0f4a36">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Day Planner">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preload" href="fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="hero band">
+  <div class="hero-in">
+    <div class="htext">
+      <h1 id="hTitle" tabindex="-1">How should Sunday go?</h1>
+      <p class="lede" id="hLede">Loi found a few ways to spend the day. Answer the questions and your answers pick it.</p>
+    </div>
+    <svg class="scene" viewBox="0 0 360 210" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Bubutchki the cat in a Santa hat, sitting between a signpost and a cinnamon bun, under a string of Christmas lights">
+      <g fill="#ffffff" opacity=".45">
+        <circle cx="14" cy="62" r="2.2"/><circle cx="44" cy="100" r="1.6"/><circle cx="10" cy="140" r="2"/><circle cx="104" cy="122" r="2.4"/><circle cx="150" cy="58" r="1.6"/><circle cx="196" cy="56" r="2.2"/><circle cx="240" cy="70" r="1.6"/><circle cx="266" cy="104" r="2"/><circle cx="342" cy="66" r="2.4"/><circle cx="350" cy="120" r="1.6"/><circle cx="320" cy="92" r="1.4"/><circle cx="30" cy="80" r="1.2"/>
+      </g>
+      <path d="M-10 12 Q90 54 180 22 Q270 54 370 12" fill="none" stroke="#06261b" stroke-width="3"/>
+      <g id="bulbs"></g>
+      <rect x="-2000" y="180" width="4400" height="40" fill="#e4eee9"/>
+      <rect x="-2000" y="180" width="4400" height="4" fill="#ffffff"/>
+      <ellipse cx="62" cy="183" rx="30" ry="3.5" fill="#000" opacity=".2"/>
+      <ellipse cx="180" cy="183" rx="46" ry="4" fill="#000" opacity=".2"/>
+      <ellipse cx="300" cy="183" rx="42" ry="4" fill="#000" opacity=".2"/>
+      <g stroke="#4A2B26" stroke-width="3" stroke-linejoin="round">
+        <rect x="58" y="72" width="8" height="110" fill="#8f5a34"/>
+        <path d="M36 80 H84 L94 89 L84 98 H36 Z" fill="#D7263D"/>
+        <path d="M88 106 H40 L30 115 L40 124 H88 Z" fill="#f2c14e"/>
+        <path d="M36 132 H84 L94 141 L84 150 H36 Z" fill="#ffffff"/>
+      </g>
+      <g stroke-width="2.6" stroke-linecap="round" fill="none">
+        <path d="M44 89 H74" stroke="#ffd3d9"/><path d="M50 115 H78" stroke="#7a5a12"/><path d="M44 141 H70" stroke="#9aa69f"/>
+      </g>
+      <ellipse cx="62" cy="72" rx="9" ry="4" fill="#ffffff"/>
+      <g stroke="#4A2B26" stroke-width="3" stroke-linejoin="round">
+        <ellipse cx="300" cy="176" rx="40" ry="8" fill="#ffffff"/>
+        <ellipse cx="300" cy="160" rx="30" ry="17" fill="#C98A4B"/>
+      </g>
+      <path d="M300 158 m-4 0 a4 3 0 1 1 8 0 a10 7 0 1 1 -18 0 a16 11 0 1 1 30 0 a21 14 0 1 1 -40 0" fill="none" stroke="#8a5124" stroke-width="3" stroke-linecap="round"/>
+      <path d="M278 152 Q284 146 290 152 Q296 158 302 151 Q308 145 314 151 Q318 155 322 152" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+      <svg class="cat" id="cat" x="112" y="34" width="135" height="150" aria-hidden="true" viewBox="-4 -20 128 142" data-face="open">
+        <defs>
+          <g id="sq-sil">
+            <path d="M26 40 L27 14 Q28 7 34 10 L52 22 Z"/>
+            <path d="M94 40 L93 14 Q92 7 86 10 L68 22 Z"/>
+            <ellipse cx="31" cy="101" rx="12" ry="10"/>
+            <ellipse cx="89" cy="101" rx="12" ry="10"/>
+            <ellipse cx="60" cy="83" rx="38" ry="29"/>
+            <ellipse cx="60" cy="50" rx="38" ry="31"/>
+          </g>
+          <path id="sq-tail" d="M90 98 C105 100 113 88 110 74 C108 64 101 60 97 66"/>
+        </defs>
+        <g class="hop"><g class="breathe">
+          <g class="tail" fill="none" stroke-linecap="round">
+            <use href="#sq-tail" class="s-line" stroke-width="15"/>
+            <use href="#sq-tail" class="s-fur" stroke-width="9.5"/>
+          </g>
+          <use href="#sq-sil" class="f-line s-line" stroke-width="6.5" stroke-linejoin="round"/>
+          <use href="#sq-sil" class="f-fur"/>
+          <path class="f-pink" d="M31 31 L31 17 Q32 13 35 15 L45 22 Z"/>
+          <path class="f-pink" d="M89 31 L89 17 Q88 13 85 15 L75 22 Z"/>
+          <path class="s-tuft" d="M58.4 84.7l-0.4 2.3 M59.6 87.1l1.5 2.5 M54.8 88.2l1.2 2.0 M58.7 92.8l1.1 2.3 M61.4 94.0l-0.3 2.7 M63.1 86.4l1.0 2.1 M57.5 92.4l1.1 2.8 M61.5 87.3l-0.1 2.3 M61.5 87.7l0.7 2.9 M60.1 86.1l-1.1 3.0 M57.5 89.2l-0.1 3.4 M62.9 86.5l-1.3 2.0 M58.6 91.8l1.2 2.6 M55.9 90.6l-1.0 2.8 M64.1 86.3l-0.7 2.9 M61.5 87.9l-1.4 3.2 M58.9 90.6l1.6 2.7 M63.0 85.9l0.4 3.1 M54.8 88.5l0.9 2.2 M56.1 85.3l0.5 3.4 M55.9 87.7l-0.2 3.4 M62.8 93.0l0.7 2.7" fill="none" stroke-width=".7" stroke-linecap="round"/>
+          <g>
+            <ellipse class="f-fur s-line" cx="47" cy="109" rx="9.5" ry="6" stroke-width="3"/>
+            <path class="s-line" d="M44 110.4v3.2M50 110.4v3.2" fill="none" stroke-width="1.6" stroke-linecap="round"/>
+            <ellipse class="f-fur s-line" cx="73" cy="109" rx="9.5" ry="6" stroke-width="3"/>
+            <path class="s-line" d="M70 110.4v3.2M76 110.4v3.2" fill="none" stroke-width="1.6" stroke-linecap="round"/>
+          </g>
+          <ellipse class="f-blush" cx="33" cy="62" rx="7.5" ry="4.2"/>
+          <ellipse class="f-blush" cx="87" cy="62" rx="7.5" ry="4.2"/>
+          <path class="s-whisk" d="M52.5 61.4 L39 59.6 M52.5 62.9 L38.6 63.4 M52.8 64.4 L39.6 66.8 M67.5 61.4 L81 59.6 M67.5 62.9 L81.4 63.4 M67.2 64.4 L80.4 66.8" fill="none" stroke-width=".9" stroke-linecap="round"/>
+          <g class="face-open">
+            <g class="eye">
+              <ellipse class="f-eye" cx="45" cy="47" rx="9.6" ry="11"/>
+              <ellipse class="f-pupil" cx="46.3" cy="48.6" rx="6.6" ry="8"/>
+              <circle cx="42" cy="42.8" r="3.9" fill="#fff"/>
+              <circle cx="49" cy="52.6" r="1.9" fill="#fff"/>
+            </g>
+            <g class="eye">
+              <ellipse class="f-eye" cx="75" cy="47" rx="9.6" ry="11"/>
+              <ellipse class="f-pupil" cx="76.3" cy="48.6" rx="6.6" ry="8"/>
+              <circle cx="72" cy="42.8" r="3.9" fill="#fff"/>
+              <circle cx="79" cy="52.6" r="1.9" fill="#fff"/>
+            </g>
+          </g>
+          <g class="face-happy s-face" fill="none" stroke-width="3.2" stroke-linecap="round">
+            <path d="M37 50 Q45 40 53 50"/>
+            <path d="M67 50 Q75 40 83 50"/>
+          </g>
+          <path class="f-nose" d="M60 64.4 C57.2 62.6 55.5 61.1 56.1 59.5 C56.7 58 58.8 58 60 59.7 C61.2 58 63.3 58 63.9 59.5 C64.5 61.1 62.8 62.6 60 64.4 Z"/>
+          <path class="s-mouth" d="M55.4 66.4 Q57.7 69.8 60 66.9 Q62.3 69.8 64.6 66.4" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          <g transform="rotate(-8 60 22)">
+            <path d="M33 20 C36 2 50 -12 66 -14 C80 -15 92 -9 98 -2 C92 -1 89 4 88 12 L87 20 Z" fill="#D7263D"/>
+            <path d="M74 -14 C84 -13 92 -9 98 -2 C92 -1 89 4 88 12 L87 20 L78 20 C80 6 80 -4 74 -14 Z" fill="#A8152B"/>
+            <path d="M40 16 C43 4 52 -6 62 -9" fill="none" stroke="#FF8A95" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+            <path d="M33 20 C36 2 50 -12 66 -14 C80 -15 92 -9 98 -2 C92 -1 89 4 88 12 L87 20" fill="none" class="s-line" stroke-width="4" stroke-linejoin="round"/>
+            <rect x="26" y="15" width="68" height="14" rx="7" fill="#ffffff" class="s-line" stroke-width="4"/>
+            <g fill="#E4DEEA"><circle cx="36" cy="22" r="2.2"/><circle cx="50" cy="20" r="1.8"/><circle cx="63" cy="23" r="2.2"/><circle cx="77" cy="20" r="1.8"/><circle cx="86" cy="23" r="2"/></g>
+            <g class="pom"><circle cx="101" cy="4" r="8" fill="#ffffff" class="s-line" stroke-width="4"/><circle cx="103" cy="7" r="3" fill="#E4DEEA"/></g>
+          </g>
+        </g></g>
+      </svg>
+    </svg>
+  </div>
+</header>
+
+<main id="view" class="band" aria-live="polite"></main>
+
+<footer class="foot"><p>Made with Bubutchki. Times and prices checked in December 2026. <a href="#results">Saved answers</a></p></footer>
+
+<script src="plans.js"></script>
+<script src="planner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
