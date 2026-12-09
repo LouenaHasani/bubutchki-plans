@@ -73,21 +73,43 @@
     for (var i = 0; i < plan.pairs.length; i++) { var p = plan.pairs[i]; if (p.a === a && p.b === b) return p; }
     return null;
   }
+  function hhmm(m) { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+
+  // When can o start after the stop before it? Fixed times must fit as they are; flexible ("about")
+  // times move later, in quarter hours, and must still fall within opening hours. null = doesn't fit.
+  function startAfter(plan, prev, prevStart, o, slot) {
+    var want = mins(o.at[slot]);
+    if (!prev) return want;
+    var p = pair(plan, prev.id, o.id);
+    var earliest = prevStart + (prev.stay || 120) + (p && p.travel != null ? p.travel : (plan.travel || 30));
+    if (want >= earliest) return want;
+    if (!o.about) return null;
+    var m = Math.ceil(earliest / 15) * 15;
+    return openAt(o, plan.date, hhmm(m)) ? m : null;
+  }
+
   function best(raw, picks) {
     var plan = prepare(raw), t = tally(plan, picks), slots = plan.slots.map(function (s) { return s.id; }), top = null;
-    function walk(i, chosen, score) {
-      if (i === slots.length) { if (!top || score > top.score) top = {score: score, chosen: chosen.slice()}; return; }
+    function walk(i, chosen, times, score) {
+      if (i === slots.length) { if (!top || score > top.score) top = {score: score, chosen: chosen.slice(), times: times.slice()}; return; }
       plan.options.forEach(function (o) {
         if (o.slots.indexOf(slots[i]) < 0) return;
-        if (chosen.some(function (c) { return c.id === o.id; })) return;
+        if (chosen.some(function (c) { return c.id === o.id || (o.kind && c.kind === o.kind); })) return;
         if (o.needs && !chosen.some(function (c) { return c.id === o.needs; })) return;
-        var prev = chosen[i - 1], p = prev ? pair(plan, prev.id, o.id) : null;
-        chosen.push(o); walk(i + 1, chosen, score + fit(o, t) + (p ? p.bonus : 0)); chosen.pop();
+        var prev = chosen[i - 1], start = startAfter(plan, prev, times[i - 1], o, slots[i]);
+        if (start == null) return;
+        var p = prev ? pair(plan, prev.id, o.id) : null;
+        chosen.push(o); times.push(start);
+        walk(i + 1, chosen, times, score + fit(o, t) + (p ? p.bonus : 0));
+        chosen.pop(); times.pop();
       });
     }
-    walk(0, [], 0);
+    walk(0, [], [], 0);
     if (!top) return [];
-    return top.chosen.map(function (o, i) {
+    return top.chosen.map(function (orig, i) {
+      var o = {};
+      for (var k in orig) o[k] = orig[k];
+      o.at = {}; o.at[slots[i]] = hhmm(top.times[i]);
       var reasons = [];
       picks.forEach(function (ai, qi) {
         var a = plan.questions[qi].a[ai], c = 0;

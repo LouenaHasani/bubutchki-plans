@@ -11,9 +11,15 @@
        alsoOn:   extra dates outside those weekdays.  closedOn: dates it is closed
        hours:    opening and closing time per weekday, "other" for the rest. A closing time after
                  midnight (e.g. "02:00") works. A place is only suggested if its time falls inside.
-   - needs: only appears after another place the same day. about: true shows the time as approximate.
+   - stay: roughly how many minutes you spend there (120 if left out). The next stop has to start
+     after that plus travel time, so a day never overlaps.
+   - about: true means the time is flexible. It is shown as "about" and moves later if the stop
+     before runs long. Without it, the time is fixed (a booking, a start time).
+   - kind: places of the same kind never appear twice in one day (e.g. two markets).
+   - needs: only appears after another place the same day.
 
    PAIRS gives a small bonus when two places follow each other, with a line saying why.
+   travel: minutes between them, if not the usual 30.
 
    PLANS holds the days. Each has a date, its own questions, and optional bookings:
    a booking fixes the time and shows a note, e.g. a table at 20:15. skip: [ids] hides places for that day.
@@ -24,64 +30,64 @@
 
 window.PLACES = [
   // Brunch
-  {id: "keko", slots: ["brunch"], at: {brunch: "10:00"}, name: "Turkish brunch at Keko", where: "Mariahilfplatz, Au",
+  {id: "keko", slots: ["brunch"], at: {brunch: "10:00"}, stay: 150, name: "Turkish brunch at Keko", where: "Mariahilfplatz, Au",
    pitch: "A family-run Turkish restaurant since 1989. On weekends the whole table fills with börek, meze, spreads and eggs made to order, and you can keep going back for more.",
    facts: ["All you can eat for €23.90 per person", "Brunch runs 10:00 to 14:00"],
    open: {days: ["sat", "sun"], hours: {other: ["10:00", "14:00"]}},
    tags: {hearty: 3, sharing: 3, value: 3, near: 3, lively: 1, adventurous: 1}},
-  {id: "ya", slots: ["brunch"], at: {brunch: "11:30"}, name: "Dim sum brunch at Ya", where: "Leopoldstraße 42, Schwabing",
+  {id: "ya", slots: ["brunch"], at: {brunch: "11:30"}, stay: 150, name: "Dim sum brunch at Ya", where: "Leopoldstraße 42, Schwabing",
    pitch: "A Cantonese dim sum brunch. Nobody queues at a buffet: the kitchen keeps sending small dishes to the table and everyone shares. Many dishes come in a meat and a vegetarian version.",
    facts: ["€49.90 per person, with a glass of Crémant, juice, tea and coffee", "Runs 11:30 to 14:30"],
    open: {days: ["sat", "sun"], hours: {other: ["11:30", "14:30"]}},
    tags: {adventurous: 3, sharing: 3, treat: 2, calm: 1, far: 1}},
-  {id: "fraeulein", slots: ["brunch"], at: {brunch: "10:00"}, name: "Brunch at Café Fräulein", where: "Frauenstraße 11, by the Viktualienmarkt",
+  {id: "fraeulein", slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, name: "Brunch at Café Fräulein", where: "Frauenstraße 11, by the Viktualienmarkt",
    pitch: "The little vintage café with the cinnamon buns. Everything is homemade, breakfast comes on tiered stands, and the buns come from their own bakery.",
    facts: ["Opens at 10:00", "Small, with only a few tables"],
    open: {hours: {other: ["10:00"]}},
    tags: {cozy: 3, sweet: 3, calm: 2, central: 3, value: 1, hearty: -1}},
-  {id: "puck", slots: ["brunch"], at: {brunch: "10:00"}, name: "Breakfast at Café Puck", where: "Türkenstraße 33, Maxvorstadt",
+  {id: "puck", slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, name: "Breakfast at Café Puck", where: "Türkenstraße 33, Maxvorstadt",
    pitch: "A wood-panelled Maxvorstadt classic with a long breakfast menu: Weißwurst with Brezn, the Puck plate of three fried eggs, bacon, Julius Brantner sourdough and fried potatoes, eggs Benedict on weekends, and brioche French toast.",
    facts: ["Open from 9:00, breakfast served until 18:00", "Most breakfasts cost about €8 to €16"],
    open: {hours: {other: ["09:00", "18:00"]}},
    tags: {hearty: 3, classic: 3, cozy: 2, value: 2, central: 3, sweet: 1, calm: 1}},
 
   // Afternoon and evening
-  {id: "tollwood", slots: ["afternoon", "evening"], at: {afternoon: "14:30", evening: "18:00"}, about: true, name: "Tollwood winter festival", where: "Theresienwiese",
+  {id: "tollwood", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 180, about: true, kind: "market", name: "Tollwood winter festival", where: "Theresienwiese",
    pitch: "Munich's alternative Christmas market: organic food from all over the world, art and free shows instead of the usual souvenir stalls.",
    facts: ["Free entry, open until 22:30", "U4 or U5 to Theresienwiese"],
    open: {dates: [["11-24", "12-23"]], hours: {sat: ["11:00", "22:30"], sun: ["11:00", "22:30"], other: ["14:00", "22:30"]}},
    tags: {lively: 3, alternative: 3, festive: 2, outdoors: 1, hearty: 1, value: 2}},
-  {id: "tollwood-summer", slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "18:00"}, about: true, name: "Tollwood summer festival", where: "Olympiapark Süd",
+  {id: "tollwood-summer", slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "18:00"}, stay: 180, about: true, kind: "market", name: "Tollwood summer festival", where: "Olympiapark Süd",
    pitch: "Tollwood's summer edition in the Olympiapark: the market of ideas, organic food from all over the world, art and open-air concerts.",
    facts: ["Runs for about four weeks between mid-June and mid-July. Check this year's dates on tollwood.de", "The grounds are free, the big concerts need tickets"],
    open: {dates: [["06-11", "07-19"]]},
    tags: {lively: 3, alternative: 3, outdoors: 3, music: 2, hearty: 1, value: 2}},
-  {id: "tower", slots: ["afternoon"], at: {afternoon: "14:30"}, about: true, name: "Christmas market at the Chinese Tower", where: "Englischer Garten",
+  {id: "tower", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "market", name: "Christmas market at the Chinese Tower", where: "Englischer Garten",
    pitch: "A small Christmas market under old trees in the park, with live music played from the tower. Made for a slow winter walk.",
    facts: ["Free entry, open until 20:30"],
    open: {dates: [["11-19", "12-23"]], days: ["wed", "thu", "fri", "sat", "sun"], alsoOn: ["12-21", "12-22"],
           hours: {sat: ["11:00", "20:30"], sun: ["11:00", "20:30"], other: ["11:30", "20:30"]}},
    tags: {festive: 3, outdoors: 3, calm: 1, value: 1, classic: 1}},
-  {id: "utting", slots: ["afternoon", "evening"], at: {afternoon: "16:00", evening: "18:00"}, name: "Sternenflotte on the Alte Utting", where: "Lagerhausstraße 15, Sendling",
+  {id: "utting", slots: ["afternoon", "evening"], at: {afternoon: "16:00", evening: "18:00"}, stay: 150, about: true, kind: "market", name: "Sternenflotte on the Alte Utting", where: "Lagerhausstraße 15, Sendling",
    pitch: "An old lake steamer parked on a railway bridge. Its Christmas market is art projects instead of stalls, with fire pits, hot drinks, live music and ice stock lanes.",
    facts: ["Free entry, 16:00 to 22:00"],
    open: {dates: [["11-18", "12-23"]], days: ["wed", "thu", "fri", "sat", "sun"], alsoOn: ["12-21", "12-22"], hours: {other: ["16:00", "22:00"]}},
    tags: {alternative: 3, fire: 3, art: 2, games: 2, outdoors: 2, festive: 1, value: 2}},
-  {id: "nap", slots: ["afternoon"], at: {afternoon: "15:00"}, about: true, name: "Slow afternoon at home", where: "Home",
+  {id: "nap", slots: ["afternoon"], at: {afternoon: "15:00"}, stay: 180, about: true, name: "Slow afternoon at home", where: "Home",
    pitch: "Head home, put the kettle on and do nothing at all for a while.",
    facts: ["Café Fräulein sells its cinnamon buns until 18:00, if you pass the Viktualienmarkt"],
    tags: {homebody: 3, cozy: 2, sweet: 1, calm: 1}},
-  {id: "vazi", slots: ["evening"], at: {evening: "19:00"}, name: "Georgian dinner at VAZI", where: "Valleystraße 28, Sendling",
+  {id: "vazi", slots: ["evening"], at: {evening: "19:00"}, stay: 120, name: "Georgian dinner at VAZI", where: "Valleystraße 28, Sendling",
    pitch: "Khinkali dumplings, cheese-filled khachapuri, grilled skewers and Georgian wine, shared across the table.",
    facts: ["Open Sundays from 12:30", "Georgian cooking uses a lot of coriander, so ask for dishes without it"],
    open: {hours: {sun: ["12:30"]}},
    tags: {wine: 3, sharing: 2, adventurous: 2, hearty: 2, cozy: 1}},
-  {id: "pussers", slots: ["evening"], at: {evening: "20:00"}, name: "Cocktails at Pusser's", where: "Falkenturmstraße 9, Altstadt",
+  {id: "pussers", slots: ["evening"], at: {evening: "20:00"}, stay: 120, name: "Cocktails at Pusser's", where: "Falkenturmstraße 9, Altstadt",
    pitch: "Munich's first American cocktail bar, open since 1974. Dark wood, a sailor's bar feel over three floors, and the house drink: the Painkiller, a rum cocktail served in its own cup.",
-   facts: ["Opens at 18:00", "Live piano in the basement from Thursday to Saturday"],
+   facts: ["Opens at 18:00"],
    open: {hours: {other: ["18:00", "02:00"]}},
    tags: {cocktails: 3, classic: 3, treat: 2, cozy: 1, central: 1, lively: 1}},
-  {id: "homealone", slots: ["evening"], at: {evening: "19:00"}, about: true, name: "Home Alone night", where: "Home",
+  {id: "homealone", slots: ["evening"], at: {evening: "19:00"}, stay: 150, about: true, name: "Home Alone night", where: "Home",
    pitch: "Takeaway, blankets and this year's Home Alone.",
    facts: ["Nothing to book"],
    open: {dates: [["12-01", "12-31"]]},
@@ -94,7 +100,7 @@ window.PAIRS = [
   {a: "keko", b: "tollwood", bonus: 1, why: "It's a short ride from the Au to the Theresienwiese."},
   {a: "fraeulein", b: "tollwood", bonus: 1, why: "It's a short ride from the Viktualienmarkt to the Theresienwiese."},
   {a: "tollwood", b: "pussers", bonus: 1, why: "Eat at Tollwood's food stalls first. The old town is a short U-Bahn ride away."},
-  {a: "utting", b: "vazi", bonus: 2, why: "VAZI is a short walk from the ship."},
+  {a: "utting", b: "vazi", bonus: 2, travel: 10, why: "VAZI is a short walk from the ship."},
   {a: "tollwood", b: "vazi", bonus: 1, why: "Sendling is close to the Theresienwiese."}
 ];
 
