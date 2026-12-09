@@ -33,12 +33,12 @@ h1:focus,h2:focus{outline:none}
 .lede{margin:.6em 0 0;font-size:1.15rem;max-width:34ch;color:#e3f0e8}
 .scene{display:block;width:100%;height:240px;overflow:visible}
 @media(max-width:719px){.scene{height:190px}}
-.bulb .glow{opacity:0;transition:opacity .4s}
-.bulb.on .glow{opacity:.45}
-.bulb .glass{fill:#2c6b54;transition:fill .4s}
-.bulb.on .glass{fill:var(--gold)}
-.bulb.on.r .glass{fill:#ff5a6e}
-.bulb.on.w .glass{fill:#fff6dc}
+.bulb{--c:#ffc94a}.bulb.c0{--c:#ff4d5e}.bulb.c1{--c:#ffc94a}.bulb.c2{--c:#4fb6ff}.bulb.c3{--c:#6fe38c}.bulb.c4{--c:#ff7ad6}
+.bulb .glow{fill:var(--c);opacity:0;transition:opacity .4s}
+.bulb.on .glow{opacity:.4}
+.bulb .glass{fill:var(--c);opacity:.32;transition:opacity .4s}
+.bulb.on .glass{opacity:1}
+.bulb .shine{opacity:0;transition:opacity .4s}.bulb.on .shine{opacity:.75}
 .cat{--cat-fur:#474354;--cat-line:#131216;--cat-face:#EADFD3;--cat-mouth:#E8E2DC;--cat-pink:#E88E9E;--cat-nose:#E06A82;--cat-eye:#E4B448;--cat-pupil:#0C0C18;--cat-blush:#9C606C;--cat-whisk:#9A95A3;--cat-tuft:#9A95A3;overflow:visible}
 .f-fur{fill:var(--cat-fur)}.f-line{fill:var(--cat-line)}.f-pink{fill:var(--cat-pink)}.f-nose{fill:var(--cat-nose)}.f-eye{fill:var(--cat-eye)}.f-pupil{fill:var(--cat-pupil)}
 .f-blush{fill:var(--cat-blush)}

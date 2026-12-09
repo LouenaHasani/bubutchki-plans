@@ -24,10 +24,10 @@ const SAMPLES = [];
 WIRE.forEach(([a, c, b]) => { for (let i = 0; i <= 200; i++) { const t = i / 200, u = 1 - t; SAMPLES.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } });
 const wireY = x => SAMPLES.reduce((best, p) => Math.abs(p[0] - x) < Math.abs(best[0] - x) ? p : best)[1];
 function drawBulbs(lit) {
-  const n = plan.questions.length, tone = ["", "r", "w"];
+  const n = plan.questions.length;
   $("bulbs").innerHTML = plan.questions.map((q, i) => {
     const x = 24 + i * (312 / Math.max(1, n - 1)), y = wireY(x) + 2;
-    return `<g class="bulb ${i < lit ? "on " + tone[i % 3] : ""}"><circle class="glow" cx="${x}" cy="${y + 9}" r="11" fill="#ffe7a3"/><rect x="${x - 3}" y="${y - 2}" width="6" height="5" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${y + 9}" rx="5.2" ry="7"/></g>`;
+    return `<g class="bulb c${i % 5}${i < lit ? " on" : ""}"><circle class="glow" cx="${x}" cy="${y + 9}" r="12"/><rect x="${x - 3}" y="${y - 2}" width="6" height="5" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${y + 9}" rx="5.2" ry="7"/><ellipse class="shine" cx="${x - 1.8}" cy="${y + 6.5}" rx="1.3" ry="2.2" fill="#ffffff"/></g>`;
   }).join("");
 }
 function cheer() {
