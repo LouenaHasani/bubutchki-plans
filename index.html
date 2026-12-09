@@ -20,12 +20,13 @@
 <body>
 
 <header class="hero band">
+  <button type="button" class="feel" id="feel" aria-pressed="true" aria-label="Sound and vibration"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path class="slash" d="M4 4l16 16"/></svg></button>
   <div class="hero-in">
     <div class="htext">
       <h1 id="hTitle" tabindex="-1">How should Sunday go?</h1>
       <p class="lede" id="hLede">Loi found a few ways to spend the day. Answer the questions and your answers pick it.</p>
     </div>
-    <svg class="scene" viewBox="0 0 360 210" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Bubutchki the cat in a Santa hat, sitting between a signpost and a cinnamon bun, under a string of Christmas lights">
+    <svg class="scene" viewBox="0 0 360 210" preserveAspectRatio="xMidYMax meet" role="group" aria-label="Bubutchki the cat in a Santa hat, sitting between a signpost and a cinnamon bun, under a string of Christmas lights">
       <g fill="#ffffff" opacity=".45">
         <circle cx="14" cy="62" r="2.2"/><circle cx="44" cy="100" r="1.6"/><circle cx="10" cy="140" r="2"/><circle cx="104" cy="122" r="2.4"/><circle cx="150" cy="58" r="1.6"/><circle cx="196" cy="56" r="2.2"/><circle cx="240" cy="70" r="1.6"/><circle cx="266" cy="104" r="2"/><circle cx="342" cy="66" r="2.4"/><circle cx="350" cy="120" r="1.6"/><circle cx="320" cy="92" r="1.4"/><circle cx="30" cy="80" r="1.2"/>
       </g>
@@ -52,7 +53,7 @@
       </g>
       <path d="M300 158 m-4 0 a4 3 0 1 1 8 0 a10 7 0 1 1 -18 0 a16 11 0 1 1 30 0 a21 14 0 1 1 -40 0" fill="none" stroke="#8a5124" stroke-width="3" stroke-linecap="round"/>
       <path d="M278 152 Q284 146 290 152 Q296 158 302 151 Q308 145 314 151 Q318 155 322 152" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
-      <svg class="cat" id="cat" x="112" y="34" width="135" height="150" aria-hidden="true" viewBox="-4 -20 128 142" data-face="open">
+      <svg class="cat" id="cat" x="112" y="34" width="135" height="150" role="button" tabindex="0" aria-label="Pet Bubutchki" viewBox="-4 -20 128 142" data-face="open">
         <defs>
           <g id="sq-sil">
             <path d="M26 40 L27 14 Q28 7 34 10 L52 22 Z"/>
@@ -124,6 +125,7 @@
 
 <script src="plans.js"></script>
 <script src="planner.js"></script>
+<script src="feel.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

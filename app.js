@@ -5,6 +5,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "
 const PLANS = window.PLANS || [];
 const KEY = "bubutchki-day-planner-v1";
 const view = $("view"), cat = $("cat"), reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const F = window.Feel || {answer() {}, back() {}, tap() {}, done() {}, pet() {}, set() {}, on: false};
 
 /* inside Claude the page can save to a shared list; in a normal browser results stay on this phone */
 const claudeApi = () => (window.claude && typeof window.claude.use === "function") ? window.claude : null;
@@ -46,11 +47,11 @@ function quiz() {
     <div class="ans">${q.a.map((a, i) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[step] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
     <div class="row">${step ? `<button type="button" class="link" id="back">Back to the last question</button>` : ""}</div></section>`;
   view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
-    picks[step] = +b.dataset.i; cheer();
+    picks[step] = +b.dataset.i; cheer(); F.answer(step);
     if (step < plan.questions.length - 1) { step++; quiz(); $("qh").focus({preventScroll: true}); }
     else finish();
   }));
-  const back = $("back"); if (back) back.addEventListener("click", () => { step--; quiz(); });
+  const back = $("back"); if (back) back.addEventListener("click", () => { F.back(); step--; quiz(); });
 }
 
 function planText(r) {
@@ -73,8 +74,8 @@ function result() {
     <p class="status" id="status">${esc(saveMsg)}</p>
     <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">Start over</button></div>
     <div id="shareBox"></div></section>`;
-  $("send").addEventListener("click", () => sendDay(r));
-  $("again").addEventListener("click", () => { picks = []; step = 0; done = null; saveMsg = ""; delete store.last[plan.id]; persist(); quiz(); window.scrollTo({top: 0}); });
+  $("send").addEventListener("click", () => { F.tap(); sendDay(r); });
+  $("again").addEventListener("click", () => { F.tap(); picks = []; step = 0; done = null; saveMsg = ""; delete store.last[plan.id]; persist(); quiz(); window.scrollTo({top: 0}); });
 }
 
 async function sendDay(r) {
@@ -97,7 +98,7 @@ async function finish() {
     answers: picks.map((ai, qi) => ({q: plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))};
   store.last[plan.id] = picks.slice(); store.history.unshift(entry); store.history = store.history.slice(0, 30); persist();
   saveMsg = claudeApi() ? "Saving your answers for Loi..." : "Your day is saved on this phone. Send it to Loi so she knows.";
-  result(); window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
+  result(); F.done(); window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
   if (!claudeApi()) return;
   const timer = setTimeout(() => setStatus("Couldn't save right now. Tap Copy my day and send it to Loi."), 10000);
   const db = await getDb();
@@ -114,6 +115,7 @@ function listHTML(items) {
 }
 function bindRemove(list, remove) {
   list.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
+    F.tap();
     if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Tap again to remove"; return; }
     try { await remove(b.dataset.del); } catch (e) { b.textContent = "Couldn't remove"; }
   }));
@@ -154,6 +156,20 @@ function route() {
     saveMsg = claudeApi() ? "You already did the quiz. Start over to take it again." : "Saved on this phone. Send it to Loi if you haven't yet.";
   }
   done ? result() : quiz();
+}
+
+/* pet Bubutchki: she jumps and purrs */
+if (cat) {
+  const pet = () => { cheer(); F.pet(); };
+  cat.addEventListener("click", pet);
+  cat.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pet(); } });
+}
+/* the bell button turns sound and vibration on and off */
+const feelBtn = $("feel");
+if (feelBtn) {
+  const show = () => { feelBtn.setAttribute("aria-pressed", F.on ? "true" : "false"); feelBtn.title = F.on ? "Sound and vibration on" : "Sound and vibration off"; };
+  feelBtn.addEventListener("click", () => { F.set(!F.on); show(); });
+  show();
 }
 
 if (!plan) { view.textContent = "No plans found."; return; }

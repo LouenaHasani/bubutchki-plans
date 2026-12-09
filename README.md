@@ -20,4 +20,6 @@ Seasonal dates (Tollwood, the Christmas markets) move a little every year, so ch
 
 After any change, edit `VERSION` in `sw.js` so phones load the new version.
 
+Sound and vibration are in `feel.js`. The bell in the top corner turns both off, and tapping Bubutchki makes her purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
+
 Plain HTML, CSS and JavaScript, no build step. Fonts: Atkinson Hyperlegible and Fredoka (SIL Open Font License, see `fonts/`).
