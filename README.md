@@ -11,9 +11,12 @@ It works in any browser and can be added to the home screen like an app. Results
 
 Everything you see is in `plans.js`.
 
-- **A new place or activity:** copy an option block, give it a new `id`, set its `slots` (brunch, afternoon, evening), times, text and `tags`.
-- **A new question:** copy a question block. Each answer adds points to the tags you list.
-- **A new day:** copy the whole plan, give it a new `id`, and open the app with `#` and that id at the end of the address.
+- **A new place or activity:** add it to `PLACES`. Give it an `id`, its `slots` (brunch, afternoon, evening), the usual time for each slot, text and `tags`. Add `open` if it isn't always open: a season (`dates`), weekdays (`days`) and `hours`. The quiz then only offers it on days and at times when it's open, for every plan.
+- **Two places that go well together:** add a line to `PAIRS`.
+- **A new question:** copy a question block in the plan. Each answer adds points to the tags you list.
+- **A new day:** copy the whole plan, give it a new `id` and `date`, and open the app with `#` and that id at the end of the address. Use `bookings` for tables you've reserved and `skip` to leave places out.
+
+Seasonal dates (Tollwood, the Christmas markets) move a little every year, so check them before planning a new season.
 
 After any change, edit `VERSION` in `sw.js` so phones load the new version.
 
