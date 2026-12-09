@@ -5,7 +5,7 @@
    - options: places and activities. "slots" says when an option can happen (brunch, afternoon, evening),
      "tags" says what it is good for. An option scores the answer points times its own tag points.
      Use a negative number for things an option is bad at.
-     "needs" means it only appears after another option the same day (e.g. the Bergson galleries).
+     "needs" means it only appears after another option the same day (e.g. a museum visit that only makes sense after a brunch next door).
      "about": true shows the time as approximate.
    - pairs: a small bonus when two options follow each other, with a line saying why.
 
@@ -68,10 +68,6 @@ window.PLANS = [{
      pitch: "A Cantonese dim sum brunch. Nobody queues at a buffet: the kitchen keeps sending small dishes to the table and everyone shares. Many dishes come in a meat and a vegetarian version.",
      facts: ["€49.90 per person, with a glass of Crémant, juice, tea and coffee", "Runs 11:30 to 14:30"],
      tags: {adventurous: 3, sharing: 3, treat: 2, calm: 1, far: 1}},
-    {id: "bergson", slots: ["brunch"], at: {brunch: "10:00"}, name: "Advent brunch at the Bergson", where: "Bergson Kunstkraftwerk, Aubing",
-     pitch: "A big Advent brunch in an old power station that is now an arts venue: eggs made fresh, warm bread and pastries, Weißwurst, cheese, and Christmas cookies to finish.",
-     facts: ["€59 per person, hot drinks and juice included", "Starts at 10:00 or 11:00 and runs until 15:00"],
-     tags: {festive: 3, art: 2, hearty: 2, treat: 1, far: 3, near: -2, value: -1}},
     {id: "fraeulein", slots: ["brunch"], at: {brunch: "10:00"}, name: "Brunch at Café Fräulein", where: "Frauenstraße 11, by the Viktualienmarkt",
      pitch: "The little vintage café with the cinnamon buns. Everything is homemade, breakfast comes on tiered stands, and the buns come from their own bakery.",
      facts: ["Opens at 10:00", "Small, with only a few tables"],
@@ -92,10 +88,6 @@ window.PLANS = [{
      pitch: "An old lake steamer parked on a railway bridge. Its Christmas market is art projects instead of stalls, with fire pits, hot drinks, live music and ice stock lanes.",
      facts: ["Free entry, 16:00 to 22:00"],
      tags: {alternative: 3, fire: 3, art: 2, games: 2, outdoors: 2, festive: 1, value: 2}},
-    {id: "galleries", slots: ["afternoon"], needs: "bergson", at: {afternoon: "15:00"}, about: true, name: "Galleries at the Bergson", where: "Bergson Kunstkraftwerk",
-     pitch: "Stay after brunch and wander through the exhibitions in the old power station.",
-     facts: ["Free once you've had brunch"],
-     tags: {art: 3, calm: 2, value: 2}},
     {id: "nap", slots: ["afternoon"], at: {afternoon: "15:00"}, about: true, name: "Slow afternoon at home", where: "Home",
      pitch: "Head home, put the kettle on and do nothing at all for a while.",
      facts: ["Café Fräulein sells its cinnamon buns until 18:00, if you pass the Viktualienmarkt"],
@@ -111,7 +103,6 @@ window.PLANS = [{
   ],
 
   pairs: [
-    {a: "bergson", b: "galleries", bonus: 3, why: "The galleries are free once you've had brunch."},
     {a: "ya", b: "tower", bonus: 2, why: "Leopoldstraße is a short walk from the Englischer Garten."},
     {a: "puck", b: "tower", bonus: 1, why: "Türkenstraße is a short walk from the Englischer Garten."},
     {a: "keko", b: "tollwood", bonus: 1, why: "It's a short ride from the Au to the Theresienwiese."},
