@@ -37,16 +37,40 @@ const WIRE = [[[-10, 12], [90, 54], [180, 22]], [[180, 22], [270, 54], [370, 12]
 const SAMPLES = [];
 WIRE.forEach(([a, c, b]) => { for (let i = 0; i <= 200; i++) { const t = i / 200, u = 1 - t; SAMPLES.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } });
 const wireY = x => SAMPLES.reduce((best, p) => Math.abs(p[0] - x) < Math.abs(best[0] - x) ? p : best)[1];
-/* each colour: the glass, and the near white it glows at in the middle */
+/* each colour: the glass, and the near white it glows at in the middle. The bulbs are drawn in the picture;
+   their light is a blurred glow behind it, the same kind as the neon on the buttons, so it looks like light
+   in every browser and the cat stays in front of it. */
 const BULBS = [["#ff4d5e", "#ffe4e7"], ["#ffc94a", "#fff8de"], ["#4fb6ff", "#e6f6ff"], ["#6fe38c", "#e8fcee"], ["#ff7ad6", "#ffe8f8"]];
-const BULB_DEFS = BULBS.map(([c, core], i) => `<radialGradient id="bglow${i}"><stop offset="0" stop-color="${core}" stop-opacity=".95"/><stop offset=".22" stop-color="${c}" stop-opacity=".7"/><stop offset=".55" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><radialGradient id="bglass${i}" cx=".42" cy=".4" r=".65"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="${core}"/><stop offset="1" stop-color="${c}"/></radialGradient>`).join("");
+const sceneSvg = document.querySelector(".scene"), glowBox = $("glows");
+let spots = [];
+const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 function drawBulbs(lit) {
-  const n = plan.questions.length, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32);
-  $("bulbs").innerHTML = `<defs>${BULB_DEFS}</defs>` + plan.questions.map((q, i) => {
-    const x = 24 + i * gap, y = wireY(x) + 2, c = i % 5, cy = y + 9 * k, rx = (5.6 * k).toFixed(2), ry = (7.4 * k).toFixed(2);
-    return `<g class="bulb c${c}${i < lit ? " on" : ""}" style="--d:${(-((i * 1.37) % 3)).toFixed(2)}s"><g class="halo"><circle class="glow" cx="${x}" cy="${cy}" r="${(19 * k).toFixed(2)}" fill="url(#bglow${c})"/></g><rect x="${x - 3 * k}" y="${y - 2}" width="${6 * k}" height="${5 * k}" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${cy}" rx="${rx}" ry="${ry}"/><ellipse class="lit" cx="${x}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#bglass${c})"/><ellipse class="shine" cx="${x - 1.8 * k}" cy="${cy - 2.6 * k}" rx="${(1.3 * k).toFixed(2)}" ry="${(2.2 * k).toFixed(2)}" fill="#ffffff"/></g>`;
+  const n = plan.questions.length, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32), f = v => (v * k).toFixed(2);
+  spots = [];
+  $("bulbs").innerHTML = plan.questions.map((q, i) => {
+    const x = 24 + i * gap, y = wireY(x) + 2, c = i % 5, [col, core] = BULBS[c], cy = y + 9 * k;
+    spots.push([x, cy, col, k]);
+    return `<g class="bulb c${c}${i < lit ? " on" : ""}"><rect x="${x - 3 * k}" y="${y - 2}" width="${6 * k}" height="${5 * k}" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${cy}" rx="${f(5.6)}" ry="${f(7.4)}" fill="${col}"/><ellipse class="core" cx="${x}" cy="${(cy + 0.4 * k).toFixed(2)}" rx="${f(3.3)}" ry="${f(4.6)}" fill="${core}"/><ellipse class="shine" cx="${x - 1.8 * k}" cy="${cy - 2.6 * k}" rx="${f(1.3)}" ry="${f(2.2)}" fill="#ffffff"/></g>`;
   }).join("");
+  if (glowBox) glowBox.innerHTML = spots.map((sp, i) => `<i class="${i < lit ? "on" : ""}" style="--d:${(-((i * 1.37) % 3)).toFixed(2)}s"></i>`).join("");
+  placeGlows();
 }
+/* puts each glow behind its bulb, whatever size the picture is drawn at */
+function placeGlows() {
+  if (!sceneSvg || !glowBox) return;
+  const r = sceneSvg.getBoundingClientRect(), s = Math.min(r.width / 360, r.height / 210);
+  if (!s) return;
+  const ox = (r.width - 360 * s) / 2, oy = r.height - 210 * s;
+  glowBox.querySelectorAll("i").forEach((el, i) => {
+    const [x, y, col, k] = spots[i], z = s * k;
+    el.style.left = (ox + x * s).toFixed(1) + "px"; el.style.top = (oy + y * s).toFixed(1) + "px";
+    el.style.width = el.style.height = (7 * z).toFixed(1) + "px";
+    el.style.background = rgba(col, .9);
+    el.style.boxShadow = `0 0 ${(5 * z).toFixed(1)}px ${(3 * z).toFixed(1)}px ${rgba(col, .95)}, 0 0 ${(16 * z).toFixed(1)}px ${(8 * z).toFixed(1)}px ${rgba(col, .6)}, 0 0 ${(36 * z).toFixed(1)}px ${(15 * z).toFixed(1)}px ${rgba(col, .3)}`;
+  });
+}
+const glowWatch = typeof ResizeObserver === "function" && sceneSvg ? new ResizeObserver(placeGlows) : null;
+if (glowWatch) glowWatch.observe(sceneSvg);
 function cheer() {
   if (!cat) return;
   cat.dataset.face = "happy";

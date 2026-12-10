@@ -34,14 +34,16 @@ h1:focus,h2:focus{outline:none}
 .scene{display:block;width:100%;height:240px;overflow:visible}
 @media(max-width:719px){.scene{height:190px}}
 .bulb{--c:#ffc94a}.bulb.c0{--c:#ff4d5e}.bulb.c1{--c:#ffc94a}.bulb.c2{--c:#4fb6ff}.bulb.c3{--c:#6fe38c}.bulb.c4{--c:#ff7ad6}
-/* a bulb that's off is dark glass; one that's on gets a white hot core, a soft halo of light and a slow
-   twinkle, each bulb at its own pace */
-.bulb .glass{fill:var(--c);opacity:.28}
-.bulb .lit,.bulb .glow{opacity:0;transition:opacity .5s}
-.bulb.on .lit,.bulb.on .glow{opacity:1}
-.bulb .halo{mix-blend-mode:screen}
-.bulb.on .halo{animation:twinkle 3s ease-in-out var(--d,0s) infinite}
+/* a bulb that's off is dark glass; one that's on gets a white hot core, and its light (a blurred glow behind
+   the picture) twinkles slowly, each bulb at its own pace */
+.bulb .glass{opacity:.28;transition:opacity .5s}.bulb.on .glass{opacity:1}
+.bulb .core{opacity:0;transition:opacity .5s}.bulb.on .core{opacity:.95}
 .bulb .shine{opacity:.25;transition:opacity .5s}.bulb.on .shine{opacity:.9}
+.scene-box{position:relative}
+.scene-box .scene{position:relative;z-index:1}
+.glows{position:absolute;inset:0;z-index:0;pointer-events:none}
+.glows i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;opacity:0;transition:opacity .5s}
+.glows i.on{opacity:1;animation:twinkle 3s ease-in-out var(--d,0s) infinite}
 @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.55}}
 .cat{--cat-fur:#474354;--cat-line:#131216;--cat-face:#EADFD3;--cat-mouth:#E8E2DC;--cat-pink:#E88E9E;--cat-nose:#E06A82;--cat-eye:#E4B448;--cat-pupil:#0C0C18;--cat-blush:#9C606C;--cat-whisk:#9A95A3;--cat-tuft:#9A95A3;overflow:visible}
 .f-fur{fill:var(--cat-fur)}.f-line{fill:var(--cat-line)}.f-pink{fill:var(--cat-pink)}.f-nose{fill:var(--cat-nose)}.f-eye{fill:var(--cat-eye)}.f-pupil{fill:var(--cat-pupil)}
