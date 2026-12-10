@@ -42,7 +42,7 @@ const wireY = x => SAMPLES.reduce((best, p) => Math.abs(p[0] - x) < Math.abs(bes
    in every browser and the cat stays in front of it. */
 const BULBS = [["#ff4d5e", "#ffe4e7"], ["#ffc94a", "#fff8de"], ["#4fb6ff", "#e6f6ff"], ["#6fe38c", "#e8fcee"], ["#ff7ad6", "#ffe8f8"]];
 const sceneSvg = document.querySelector(".scene"), glowBox = $("glows");
-let spots = [], shownLit = null;
+let spots = [], shownLit = null, loose = null;
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 /* the whole string is always on. A bulb flashes when its question is answered, and they all flash in a row
    when the day is ready. */
@@ -58,6 +58,26 @@ function drawBulbs(lit) {
   }).join("");
   if (glowBox) glowBox.innerHTML = spots.map((sp, i) => `<i class="on${flash(i) ? " flash" : ""}" style="--d:${(-((i * 1.37) % 3)).toFixed(2)}s;--f:${((i - from) * 0.12).toFixed(2)}s"></i>`).join("");
   placeGlows();
+  if (loose == null || loose >= spots.length) {
+    // never the bulb behind Bubutchki's hat, where nobody would see it
+    const seen = spots.map((sp, i) => i).filter(i => !(spots[i][0] > 195 && spots[i][0] < 240));
+    loose = seen[Math.floor(Math.random() * seen.length)];
+    flickerLater();
+  }
+}
+/* one loose bulb: now and then it goes off and on a few times, like a bad contact. Which bulb it is changes
+   every time the app opens. Nothing flickers for people who turned off motion on their device. */
+function flickerLater() { clearTimeout(flickerLater.t); flickerLater.t = setTimeout(flicker, 3000 + Math.random() * 7000); }
+function flicker() {
+  const bulb = document.querySelectorAll("#bulbs .bulb")[loose], light = glowBox && glowBox.children[loose];
+  if (document.hidden || reduce.matches || !bulb) return flickerLater();
+  const parts = [bulb, light].filter(Boolean), steps = [], blinks = 2 + Math.floor(Math.random() * 2);
+  for (let b = 0; b < blinks; b++) steps.push(60 + Math.random() * 80, 120 + Math.random() * 180);
+  if (Math.random() < 0.35) steps[steps.length - 2] = 280 + Math.random() * 220;  // sometimes it stays off a moment
+  parts.forEach(el => el.classList.add("flicker"));
+  let t = 0;
+  steps.forEach((ms, i) => { setTimeout(() => parts.forEach(el => el.classList.toggle("dim", i % 2 === 0)), t); t += ms; });
+  setTimeout(() => { parts.forEach(el => el.classList.remove("dim", "flicker")); flickerLater(); }, t);
 }
 /* puts each glow behind its bulb, whatever size the picture is drawn at */
 function placeGlows() {

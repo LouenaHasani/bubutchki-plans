@@ -49,6 +49,10 @@ h1:focus,h2:focus{outline:none}
 @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.55}}
 @keyframes flash{0%,100%{transform:translate(-50%,-50%) scale(1)}25%{transform:translate(-50%,-50%) scale(2.4)}}
 @keyframes corepop{0%,100%{fill-opacity:1}25%{fill:#ffffff}}
+/* the loose bulb: off for a moment, with no fading */
+.bulb.flicker .glass,.bulb.flicker .core,.bulb.flicker .shine,.glows i.flicker{transition:none}
+.bulb.dim .glass{opacity:.3}.bulb.dim .core{opacity:0}.bulb.dim .shine{opacity:.2}
+.glows i.dim{opacity:0!important}
 .cat{--cat-fur:#474354;--cat-line:#131216;--cat-face:#EADFD3;--cat-mouth:#E8E2DC;--cat-pink:#E88E9E;--cat-nose:#E06A82;--cat-eye:#E4B448;--cat-pupil:#0C0C18;--cat-blush:#9C606C;--cat-whisk:#9A95A3;--cat-tuft:#9A95A3;overflow:visible}
 .f-fur{fill:var(--cat-fur)}.f-line{fill:var(--cat-line)}.f-pink{fill:var(--cat-pink)}.f-nose{fill:var(--cat-nose)}.f-eye{fill:var(--cat-eye)}.f-pupil{fill:var(--cat-pupil)}
 .f-blush{fill:var(--cat-blush)}
