@@ -1,6 +1,6 @@
 /* Keeps Bubutchki's Day Planner working without internet.
    Change VERSION whenever you change a file, so phones pick up the new version. */
-const VERSION = "dp-2026-12-10-3";
+const VERSION = "dp-2026-12-10-4";
 const FILES = [
   "./", "./index.html", "./styles.css", "./app.js", "./plans.js", "./live.js", "./planner.js", "./feel.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png",

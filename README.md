@@ -1,6 +1,6 @@
 # Bubutchki's Day Planner
 
-A quiz that plans a whole day. Each answer adds points to tags, every option scores those points, and the best brunch, afternoon and evening become the itinerary, with the answers behind each pick. Bubutchki watches from under a string of Christmas lights that lights up one bulb per answer.
+A quiz that plans a whole day. Each answer adds points to tags, every option scores those points, and the best brunch, afternoon and evening become the itinerary, with the answers behind each pick. Bubutchki watches from under a glowing string of Christmas lights, and each answer makes a bulb flash.
 
 It works in any browser and can be added to the home screen like an app. Results are saved on the phone that took the quiz, and the "Send my day to Loi" button shares them.
 

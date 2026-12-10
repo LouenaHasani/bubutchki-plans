@@ -1,5 +1,5 @@
 /* VOICE everyday, cosy and festive: a little Advent game for one person
-   IDEA a string of Christmas lights that lights up one bulb per answer while Bubutchki waits by a signpost
+   IDEA a glowing string of Christmas lights that flashes a bulb for each answer while Bubutchki waits by a signpost
    PICTURE Bubutchki in his Santa hat between a three-way signpost and a cinnamon bun, under the light string
    COLOUR pine green band, white page, cranberry red for the route, gold for the lights and the main button (from Bubutchki's Kitchen)
    TYPE Fredoka for titles and times, Atkinson Hyperlegible for everything else
@@ -34,8 +34,8 @@ h1:focus,h2:focus{outline:none}
 .scene{display:block;width:100%;height:240px;overflow:visible}
 @media(max-width:719px){.scene{height:190px}}
 .bulb{--c:#ffc94a}.bulb.c0{--c:#ff4d5e}.bulb.c1{--c:#ffc94a}.bulb.c2{--c:#4fb6ff}.bulb.c3{--c:#6fe38c}.bulb.c4{--c:#ff7ad6}
-/* a bulb that's off is dark glass; one that's on gets a white hot core, and its light (a blurred glow behind
-   the picture) twinkles slowly, each bulb at its own pace */
+/* every bulb has a white hot core, and its light (a blurred glow behind the picture) twinkles slowly, each bulb
+   at its own pace. A bulb flashes when its question is answered. */
 .bulb .glass{opacity:.28;transition:opacity .5s}.bulb.on .glass{opacity:1}
 .bulb .core{opacity:0;transition:opacity .5s}.bulb.on .core{opacity:.95}
 .bulb .shine{opacity:.25;transition:opacity .5s}.bulb.on .shine{opacity:.9}
@@ -44,7 +44,11 @@ h1:focus,h2:focus{outline:none}
 .glows{position:absolute;inset:0;z-index:0;pointer-events:none}
 .glows i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;opacity:0;transition:opacity .5s}
 .glows i.on{opacity:1;animation:twinkle 3s ease-in-out var(--d,0s) infinite}
+.glows i.flash{animation:flash .9s ease-out var(--f,0s) 1,twinkle 3s ease-in-out var(--d,0s) infinite}
+.bulb.flash .core{animation:corepop .9s ease-out var(--f,0s) 1}
 @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes flash{0%,100%{transform:translate(-50%,-50%) scale(1)}25%{transform:translate(-50%,-50%) scale(2.4)}}
+@keyframes corepop{0%,100%{fill-opacity:1}25%{fill:#ffffff}}
 .cat{--cat-fur:#474354;--cat-line:#131216;--cat-face:#EADFD3;--cat-mouth:#E8E2DC;--cat-pink:#E88E9E;--cat-nose:#E06A82;--cat-eye:#E4B448;--cat-pupil:#0C0C18;--cat-blush:#9C606C;--cat-whisk:#9A95A3;--cat-tuft:#9A95A3;overflow:visible}
 .f-fur{fill:var(--cat-fur)}.f-line{fill:var(--cat-line)}.f-pink{fill:var(--cat-pink)}.f-nose{fill:var(--cat-nose)}.f-eye{fill:var(--cat-eye)}.f-pupil{fill:var(--cat-pupil)}
 .f-blush{fill:var(--cat-blush)}

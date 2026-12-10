@@ -42,17 +42,21 @@ const wireY = x => SAMPLES.reduce((best, p) => Math.abs(p[0] - x) < Math.abs(bes
    in every browser and the cat stays in front of it. */
 const BULBS = [["#ff4d5e", "#ffe4e7"], ["#ffc94a", "#fff8de"], ["#4fb6ff", "#e6f6ff"], ["#6fe38c", "#e8fcee"], ["#ff7ad6", "#ffe8f8"]];
 const sceneSvg = document.querySelector(".scene"), glowBox = $("glows");
-let spots = [];
+let spots = [], shownLit = null;
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+/* the whole string is always on. A bulb flashes when its question is answered, and they all flash in a row
+   when the day is ready. */
 function drawBulbs(lit) {
   const n = plan.questions.length, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32), f = v => (v * k).toFixed(2);
+  const from = shownLit == null || lit <= shownLit ? lit : shownLit, flash = i => i >= from && i < lit;
+  shownLit = lit;
   spots = [];
   $("bulbs").innerHTML = plan.questions.map((q, i) => {
     const x = 24 + i * gap, y = wireY(x) + 2, c = i % 5, [col, core] = BULBS[c], cy = y + 9 * k;
     spots.push([x, cy, col, k]);
-    return `<g class="bulb c${c}${i < lit ? " on" : ""}"><rect x="${x - 3 * k}" y="${y - 2}" width="${6 * k}" height="${5 * k}" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${cy}" rx="${f(5.6)}" ry="${f(7.4)}" fill="${col}"/><ellipse class="core" cx="${x}" cy="${(cy + 0.4 * k).toFixed(2)}" rx="${f(3.3)}" ry="${f(4.6)}" fill="${core}"/><ellipse class="shine" cx="${x - 1.8 * k}" cy="${cy - 2.6 * k}" rx="${f(1.3)}" ry="${f(2.2)}" fill="#ffffff"/></g>`;
+    return `<g class="bulb c${c} on${flash(i) ? " flash" : ""}" style="--f:${((i - from) * 0.12).toFixed(2)}s"><rect x="${x - 3 * k}" y="${y - 2}" width="${6 * k}" height="${5 * k}" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${cy}" rx="${f(5.6)}" ry="${f(7.4)}" fill="${col}"/><ellipse class="core" cx="${x}" cy="${(cy + 0.4 * k).toFixed(2)}" rx="${f(3.3)}" ry="${f(4.6)}" fill="${core}"/><ellipse class="shine" cx="${x - 1.8 * k}" cy="${cy - 2.6 * k}" rx="${f(1.3)}" ry="${f(2.2)}" fill="#ffffff"/></g>`;
   }).join("");
-  if (glowBox) glowBox.innerHTML = spots.map((sp, i) => `<i class="${i < lit ? "on" : ""}" style="--d:${(-((i * 1.37) % 3)).toFixed(2)}s"></i>`).join("");
+  if (glowBox) glowBox.innerHTML = spots.map((sp, i) => `<i class="on${flash(i) ? " flash" : ""}" style="--d:${(-((i * 1.37) % 3)).toFixed(2)}s;--f:${((i - from) * 0.12).toFixed(2)}s"></i>`).join("");
   placeGlows();
 }
 /* puts each glow behind its bulb, whatever size the picture is drawn at */
@@ -290,6 +294,7 @@ async function record(extra, saving, saved, local) {
 }
 
 function finish() {
+  shownLit = 0;
   done = Planner.best(plan, picks);
   store.last[plan.id] = picks.slice(); store.days[plan.id] = pack(done); delete store.changes[plan.id]; persist();
   record({answers: picks.map((ai, qi) => ({q: plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))},
