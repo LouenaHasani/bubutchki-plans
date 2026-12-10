@@ -37,11 +37,14 @@ const WIRE = [[[-10, 12], [90, 54], [180, 22]], [[180, 22], [270, 54], [370, 12]
 const SAMPLES = [];
 WIRE.forEach(([a, c, b]) => { for (let i = 0; i <= 200; i++) { const t = i / 200, u = 1 - t; SAMPLES.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } });
 const wireY = x => SAMPLES.reduce((best, p) => Math.abs(p[0] - x) < Math.abs(best[0] - x) ? p : best)[1];
+/* each colour: the glass, and the near white it glows at in the middle */
+const BULBS = [["#ff4d5e", "#ffe4e7"], ["#ffc94a", "#fff8de"], ["#4fb6ff", "#e6f6ff"], ["#6fe38c", "#e8fcee"], ["#ff7ad6", "#ffe8f8"]];
+const BULB_DEFS = BULBS.map(([c, core], i) => `<radialGradient id="bglow${i}"><stop offset="0" stop-color="${core}" stop-opacity=".95"/><stop offset=".22" stop-color="${c}" stop-opacity=".7"/><stop offset=".55" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><radialGradient id="bglass${i}" cx=".42" cy=".4" r=".65"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="${core}"/><stop offset="1" stop-color="${c}"/></radialGradient>`).join("");
 function drawBulbs(lit) {
-  const n = plan.questions.length;
-  $("bulbs").innerHTML = plan.questions.map((q, i) => {
-    const x = 24 + i * (312 / Math.max(1, n - 1)), y = wireY(x) + 2;
-    return `<g class="bulb c${i % 5}${i < lit ? " on" : ""}"><circle class="glow" cx="${x}" cy="${y + 9}" r="12"/><rect x="${x - 3}" y="${y - 2}" width="6" height="5" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${y + 9}" rx="5.2" ry="7"/><ellipse class="shine" cx="${x - 1.8}" cy="${y + 6.5}" rx="1.3" ry="2.2" fill="#ffffff"/></g>`;
+  const n = plan.questions.length, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32);
+  $("bulbs").innerHTML = `<defs>${BULB_DEFS}</defs>` + plan.questions.map((q, i) => {
+    const x = 24 + i * gap, y = wireY(x) + 2, c = i % 5, cy = y + 9 * k, rx = (5.6 * k).toFixed(2), ry = (7.4 * k).toFixed(2);
+    return `<g class="bulb c${c}${i < lit ? " on" : ""}" style="--d:${(-((i * 1.37) % 3)).toFixed(2)}s"><g class="halo"><circle class="glow" cx="${x}" cy="${cy}" r="${(19 * k).toFixed(2)}" fill="url(#bglow${c})"/></g><rect x="${x - 3 * k}" y="${y - 2}" width="${6 * k}" height="${5 * k}" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${cy}" rx="${rx}" ry="${ry}"/><ellipse class="lit" cx="${x}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#bglass${c})"/><ellipse class="shine" cx="${x - 1.8 * k}" cy="${cy - 2.6 * k}" rx="${(1.3 * k).toFixed(2)}" ry="${(2.2 * k).toFixed(2)}" fill="#ffffff"/></g>`;
   }).join("");
 }
 function cheer() {
@@ -74,13 +77,16 @@ function quiz() {
 
 /* a day is stored as plain data and rebuilt from the places list when it is shown */
 const pack = day => day.map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], about: !!x.option.about,
-  reasons: x.reasons || [], pairWhy: x.pairWhy || "", changed: x.changed || ""}));
+  show: x.option.show ? x.option.show.title : "", reasons: x.reasons || [], pairWhy: x.pairWhy || "", changed: x.changed || ""}));
 function unpack(list) {
   const P = Planner.prepare(plan);
   return list.map(e => {
-    const base = P.options.find(o => o.id === e.id);
+    // a place that has closed since is no longer among the day's options, but his day still shows it, with a warning
+    const base = P.options.find(o => o.id === e.id) || (window.PLACES || []).find(o => o.id === e.id);
     if (!base) throw new Error("place gone");
-    return {slot: e.slot, option: {...base, at: {[e.slot]: e.at}, about: e.about}, reasons: e.reasons || [], pairWhy: e.pairWhy || "", changed: e.changed || ""};
+    const shows = base.shows || [];
+    const show = shows.find(s => s.title === e.show) || (shows.length ? Planner.bestShow(base, Planner.tally(P, picks)) : null);
+    return {slot: e.slot, option: {...base, at: {[e.slot]: e.at}, about: e.about, show}, reasons: e.reasons || [], pairWhy: e.pairWhy || "", changed: e.changed || ""};
   });
 }
 const lastChange = () => (store.changes[plan.id] || []).slice(-1)[0] || null;
@@ -112,14 +118,22 @@ function planText(r) {
 }
 
 const COUNT = ["No stops", "One stop", "Two stops", "Three stops", "Four stops", "Five stops"];
+const LIVE = window.LIVE || {places: {}};
+const dateText = d => { const t = new Date(d + "T12:00:00"); return t.toLocaleDateString("en-GB", {day: "numeric", month: "long", ...(d.slice(0, 4) !== plan.date.slice(0, 4) ? {year: "numeric"} : {})}); };
 const said = list => `<b>${list.map(t => esc(String(t).replace(/\.$/, ""))).join("</b> and <b>")}</b>`;
 function card(x) {
   const o = x.option, lab = (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
   const why = x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
   const badge = x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
+  const warn = Planner.check(plan, o.id, o.at[x.slot]);
+  const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
+  const onNow = s ? `<div class="onnow"><p class="lab">On now, until ${esc(dateText(s.to))}</p><p class="ttl">${esc(s.title)}</p><p>${esc(s.what)}${s.tip ? " " + esc(s.tip) : ""}</p></div>` : "";
+  const facts = (o.facts || []).concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
   return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
-    <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p><p>${esc(o.pitch)}</p>
-    <ul class="facts">${(o.facts || []).map(f => `<li>${esc(f)}</li>`).join("")}</ul>
+    <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p>
+    ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}
+    <p>${esc(o.pitch)}</p>${onNow}
+    <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
     <p class="why">${why}${x.pairWhy ? " " + esc(x.pairWhy) : ""}</p></article></li>`;
 }
@@ -301,7 +315,8 @@ async function saved() {
 
 function restore() {
   const last = store.last[plan.id];
-  if (Array.isArray(last) && last.length === plan.questions.length && last.every((a, i) => plan.questions[i].a[a])) {
+  // answers saved before a question was added at the end still count; the new question just has no answer
+  if (Array.isArray(last) && last.length && last.length <= plan.questions.length && last.every((a, i) => plan.questions[i].a[a])) {
     picks = last.slice(); done = currentDay();
     saveMsg = claudeApi() ? "You already did the quiz. Start over to take it again." : "Saved on this phone. Send it to Loi if you haven't yet.";
   }

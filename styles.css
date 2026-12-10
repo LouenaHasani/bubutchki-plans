@@ -34,11 +34,15 @@ h1:focus,h2:focus{outline:none}
 .scene{display:block;width:100%;height:240px;overflow:visible}
 @media(max-width:719px){.scene{height:190px}}
 .bulb{--c:#ffc94a}.bulb.c0{--c:#ff4d5e}.bulb.c1{--c:#ffc94a}.bulb.c2{--c:#4fb6ff}.bulb.c3{--c:#6fe38c}.bulb.c4{--c:#ff7ad6}
-.bulb .glow{fill:var(--c);opacity:0;transition:opacity .4s}
-.bulb.on .glow{opacity:.4}
-.bulb .glass{fill:var(--c);opacity:.32;transition:opacity .4s}
-.bulb.on .glass{opacity:1}
-.bulb .shine{opacity:0;transition:opacity .4s}.bulb.on .shine{opacity:.75}
+/* a bulb that's off is dark glass; one that's on gets a white hot core, a soft halo of light and a slow
+   twinkle, each bulb at its own pace */
+.bulb .glass{fill:var(--c);opacity:.28}
+.bulb .lit,.bulb .glow{opacity:0;transition:opacity .5s}
+.bulb.on .lit,.bulb.on .glow{opacity:1}
+.bulb .halo{mix-blend-mode:screen}
+.bulb.on .halo{animation:twinkle 3s ease-in-out var(--d,0s) infinite}
+.bulb .shine{opacity:.25;transition:opacity .5s}.bulb.on .shine{opacity:.9}
+@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.55}}
 .cat{--cat-fur:#474354;--cat-line:#131216;--cat-face:#EADFD3;--cat-mouth:#E8E2DC;--cat-pink:#E88E9E;--cat-nose:#E06A82;--cat-eye:#E4B448;--cat-pupil:#0C0C18;--cat-blush:#9C606C;--cat-whisk:#9A95A3;--cat-tuft:#9A95A3;overflow:visible}
 .f-fur{fill:var(--cat-fur)}.f-line{fill:var(--cat-line)}.f-pink{fill:var(--cat-pink)}.f-nose{fill:var(--cat-nose)}.f-eye{fill:var(--cat-eye)}.f-pupil{fill:var(--cat-pupil)}
 .f-blush{fill:var(--cat-blush)}
@@ -133,3 +137,21 @@ h1:focus,h2:focus{outline:none}
 .stop.fresh .card{box-shadow:inset 0 0 0 3px var(--gold)}
 .more{margin:0 0 12px}.more a{font-weight:700}
 .said{margin:0 0 6px;font-style:italic}
+
+/* museums: what's on now, and a warning when a planned stop has closed since */
+.onnow{border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px}
+.onnow p{margin:0 0 4px}.onnow p:last-child{margin:0}
+.onnow .lab{font-weight:700;color:var(--dim)}
+.onnow .ttl{font-weight:700}
+.warn{border:2px solid var(--red);color:var(--red);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-weight:700}
+
+/* buttons glow like red neon under the pointer, and while pressed on a phone */
+:root{--neon:#ff2d55;--neon-glow:0 0 0 1px #ff2d55,0 0 4px 1px rgba(255,45,85,.9),0 0 14px 3px rgba(255,45,85,.55),0 0 36px 8px rgba(255,45,85,.28),inset 0 0 10px 1px rgba(255,45,85,.4)}
+.ans button,.chip,.btn,.feel,.pick label{transition:transform .15s,border-color .15s,box-shadow .25s,color .15s}
+@media (hover:hover){
+  .ans button:hover,.chip:hover,.btn:hover,.pick label:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}
+  .btn:not(.gold):hover{color:var(--neon)}
+  .feel:hover{border-color:var(--neon);box-shadow:var(--neon-glow),inset 0 0 10px rgba(255,45,85,.5)}
+  .link:hover{color:var(--neon);text-shadow:0 0 6px rgba(255,45,85,.6),0 0 16px rgba(255,45,85,.35)}
+}
+.ans button:active,.chip:active,.btn:active,.feel:active{border-color:var(--neon);box-shadow:var(--neon-glow)}

@@ -21,6 +21,17 @@ Everything you see is in `plans.js`.
 
 Seasonal dates (Tollwood, the Christmas markets, the ice rinks) move a little every year, so check them before planning a new season.
 
+## Museums and what's on
+
+The museums are in `plans.js` like every other place, with `kind: "museum"` so a day never has two. What changes through the year lives in `live.js`:
+
+- **Closures**, like the Neue Pinakothek's renovation. A closed museum is never suggested.
+- **Exhibitions**, each with a line on what it is, a tip for him, and tags (clever, mystery, design, art, oldmasters, conceptual, story, playful). While a museum has shows on, the planner picks the one that fits his answers best and adds its tags, so the same museum can be a great match one month and a poor one the next. The card says what's on and when it was checked.
+
+`taste` in the plan holds what Loi knows about him (not into old masters or very conceptual art, loves clever things). It counts like a small quiz answer, so his own answers always win.
+
+Every Monday morning a scheduled Claude task checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost. To check by hand, ask Claude to check what's on for the day planner.
+
 ## Change of plans
 
 Once his day is planned, a signpost button sits at the top next to the bell. He taps it, says how he feels now (the `MOODS` in `plans.js`) and ticks what may change. The planner keeps what still fits and reworks the rest:
@@ -32,7 +43,9 @@ Once his day is planned, a signpost button sits at the top next to the bell. He 
 
 To try it at another time, add `?now=2026-12-20T15:30` to the address.
 
-After any change, edit `VERSION` in `sw.js` so phones load the new version.
+After any change, run `node tools/check.js` and edit `VERSION` in `sw.js` so phones load the new version.
+
+New questions go at the end of a plan, so answers saved before still line up. A plan can have up to 30 questions; the light string fits them all.
 
 Sound and vibration are in `feel.js`. The bell in the top corner turns both off, and tapping Bubutchki makes her purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
 

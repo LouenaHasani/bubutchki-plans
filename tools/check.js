@@ -1,0 +1,67 @@
+/* Checks the planner's data before it goes online: node tools/check.js
+   It loads plans.js, live.js and planner.js like the app does, checks live.js for mistakes, plans a sample
+   of answer sets for every day in PLANS to make sure each one gives a full day without overlaps, and lists
+   what's on at the museums that day. Exits with an error if anything is wrong. */
+const path = require("path"), dir = path.join(__dirname, "..");
+global.window = globalThis;
+require(path.join(dir, "plans.js"));
+require(path.join(dir, "live.js"));
+const P = require(path.join(dir, "planner.js"));
+
+const TAGS = ["art", "oldmasters", "conceptual", "design", "clever", "mystery", "story", "playful"];
+const problems = [], notes = [];
+const isDate = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + "T12:00:00"));
+const style = (where, text) => { if (/[!–—]/.test(text || "")) problems.push(`${where}: no exclamation marks or dashes in "${text}"`); };
+
+const L = window.LIVE;
+if (!L || !isDate(L.checked)) problems.push("live.js: checked must be a date like 2026-12-10");
+const ids = new Set(PLACES.map(p => p.id));
+for (const [id, v] of Object.entries((L && L.places) || {})) {
+  if (!ids.has(id)) problems.push(`live.js: ${id} is not a place in plans.js`);
+  (v.closed || []).forEach((c, i) => {
+    const w = `live.js ${id} closed ${i + 1}`;
+    if (!isDate(c.from)) problems.push(`${w}: from must be a date`);
+    if (c.to && !isDate(c.to)) problems.push(`${w}: to must be a date or empty`);
+    if (c.to && c.from > c.to) problems.push(`${w}: ends before it starts`);
+    style(w, c.why);
+  });
+  (v.shows || []).forEach((s, i) => {
+    const w = `live.js ${id} "${s.title || "show " + (i + 1)}"`;
+    if (!s.title) problems.push(`${w}: needs a title`);
+    if (!isDate(s.from) || !isDate(s.to)) problems.push(`${w}: from and to must be dates`);
+    else if (s.from > s.to) problems.push(`${w}: ends before it starts`);
+    else if (L.checked && s.to < L.checked) notes.push(`${w} ended on ${s.to} and can be removed`);
+    if (!s.what) problems.push(`${w}: needs a what line`);
+    const tags = Object.entries(s.tags || {});
+    if (!tags.length) problems.push(`${w}: needs tags`);
+    for (const [k, n] of tags) {
+      if (!TAGS.includes(k)) problems.push(`${w}: unknown tag ${k} (use ${TAGS.join(", ")})`);
+      if (![1, 2, 3].includes(n)) problems.push(`${w}: tag ${k} must be 1, 2 or 3`);
+    }
+    style(w, s.what); style(w, s.tip);
+  });
+}
+
+let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (const plan of PLANS) {
+  const qs = plan.questions, prepared = P.prepare(plan);
+  let bad = 0;
+  for (let n = 0; n < 3000; n++) {
+    const d = P.best(plan, qs.map(q => Math.floor(rnd() * q.a.length)));
+    if (d.length !== prepared.slots.length) { bad++; continue; }
+    for (let k = 1; k < d.length; k++) {
+      const a = d[k - 1].option, b = d[k].option;
+      if (P.mins(b.at[d[k].slot]) < P.mins(a.at[d[k - 1].slot]) + (a.stay || 120)) bad++;
+    }
+  }
+  if (bad) problems.push(`${plan.id}: ${bad} of 3000 sampled answer sets don't give a full day`);
+  console.log(`${plan.id}, ${plan.date}: ${prepared.options.length} places open`);
+  PLACES.filter(p => p.kind === "museum").forEach(m => {
+    const o = prepared.options.find(x => x.id === m.id);
+    const why = o ? "" : (P.check(plan, m.id, [].concat(m.at.afternoon || "14:30")[0]) || "closed that day");
+    console.log(`  ${m.name}: ${o ? (o.shows.length ? o.shows.map(s => s.title).join("; ") : "open, no special exhibition") : "not offered. " + why}`);
+  });
+}
+notes.forEach(n => console.log("note: " + n));
+if (problems.length) { console.log("\nProblems:\n" + problems.map(p => "  " + p).join("\n")); process.exit(1); }
+console.log("\nAll fine.");

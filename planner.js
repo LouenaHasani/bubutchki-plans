@@ -1,6 +1,7 @@
 /* Scoring: keeps only the places that are open on the plan's date and time, then picks one per slot
-   with the highest total, and finds the answers behind each pick. replan() reworks a day that is
-   already planned, from how he feels now, and keeps what still fits. */
+   with the highest total, and finds the answers behind each pick. Exhibitions and closures come from
+   live.js. replan() reworks a day that is already planned, from how he feels now, and keeps what
+   still fits. */
 (function (root) {
   var DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
   var MOOD_WEIGHT = 3;
@@ -17,12 +18,24 @@
   function hhmm(m) { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
   function many(x) { return x == null ? [] : [].concat(x); }
   function copy(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
+  var weekdays = {};
+  function weekday(date) { return weekdays[date] || (weekdays[date] = DAYS[new Date(date + "T12:00:00").getDay()]); }
 
-  // Is place o open on this date ("YYYY-MM-DD") at this time ("HH:MM")?
-  function openAt(o, date, time) {
+  /* what's on, from live.js */
+  function live(id) { return (root.LIVE && root.LIVE.places && root.LIVE.places[id]) || {}; }
+  function closure(id, date) {
+    return (live(id).closed || []).filter(function (c) { return date >= c.from && (!c.to || date <= c.to); })[0] || null;
+  }
+  function showsOn(id, date) {
+    return (live(id).shows || []).filter(function (s) { return date >= s.from && date <= s.to; });
+  }
+
+  // Is place o open on this date ("YYYY-MM-DD") at this time ("HH:MM")? With minutes, it also has to stay
+  // open that long, so a visit never runs past closing time.
+  function openAt(o, date, time, minutes) {
     var r = o.open;
     if (!r) return true;
-    var day = date ? DAYS[new Date(date + "T12:00:00").getDay()] : null, period = null;
+    var day = date ? weekday(date) : null, period = null;
     if (date) {
       if (r.dates && !r.dates.some(function (x) { return inRange(date, x); })) return false;
       if (listed(date, r.closedOn)) return false;
@@ -38,27 +51,30 @@
       if (!h[1]) return t >= a;
       var b = mins(h[1]);
       if (b <= a) { b += 1440; if (t < a) t += 1440; }
-      return t >= a && t < b;
+      return t >= a && t < b && t + (minutes || 0) <= b;
     }
     return true;
   }
 
-  // Builds the day's options from the shared library: open places only, with bookings applied.
-  // times[slot] lists every start time that is open; at[slot] is the first of them.
+  // Builds the day's options from the shared library: open places only, with bookings and exhibitions.
+  // times[slot] lists every start time that works; at[slot] is the first of them.
   function prepare(plan) {
     if (plan._ready) return plan;
     var places = plan.options || root.PLACES || [], book = plan.bookings || {}, skip = plan.skip || [], opts = [];
     places.forEach(function (o) {
       if (skip.indexOf(o.id) >= 0) return;
+      if (plan.date && closure(o.id, plan.date)) return;
+      var shows = plan.date ? showsOn(o.id, plan.date) : [];
+      if (o.needsShow && !shows.length) return;
       var b = book[o.id], at = {}, times = {}, slots = [];
       o.slots.forEach(function (s) {
         if (b && b.slot && b.slot !== s) return;
-        var ok = many(b && b.at ? b.at : o.at[s]).filter(function (t) { return openAt(o, plan.date, t); });
+        var ok = many(b && b.at ? b.at : o.at[s]).filter(function (t) { return openAt(o, plan.date, t, o.stay || 120); });
         if (ok.length) { slots.push(s); at[s] = ok[0]; times[s] = ok; }
       });
       if (!slots.length) return;
       var c = copy(o);
-      c.slots = slots; c.at = at; c.times = times;
+      c.slots = slots; c.at = at; c.times = times; c.shows = shows;
       if (b) { c.about = false; c.booked = b; if (b.note) c.facts = [b.note].concat(o.facts || []); }
       opts.push(c);
     });
@@ -68,25 +84,46 @@
     return out;
   }
 
+  // His points per tag: what Loi knows he likes (taste), plus every answer he gave.
   function tally(plan, picks) {
-    var t = {};
+    var t = {}, base = plan.taste || {};
+    for (var k in base) t[k] = base[k];
     picks.forEach(function (ai, qi) {
-      var a = plan.questions[qi].a[ai];
+      var q = plan.questions[qi], a = q && q.a[ai];
+      if (!a) return;
       for (var k in a.tags) t[k] = (t[k] || 0) + a.tags[k];
     });
     return t;
   }
+  function score(tags, t) { var s = 0; for (var k in tags) s += tags[k] * (t[k] || 0); return s; }
   // A place can count differently at one time of day: slotTags replaces its tags in that slot.
   function tagsIn(o, slot) { return (o.slotTags && o.slotTags[slot]) || o.tags; }
-  function fit(o, t, slot) { var g = tagsIn(o, slot), s = 0; for (var k in g) s += g[k] * (t[k] || 0); return s; }
+  // The exhibition on now that suits him best, if the place has any.
+  function bestShow(o, t) {
+    var best = null, top = -Infinity;
+    (o.shows || []).forEach(function (s) { var v = score(s.tags || {}, t); if (v > top) { top = v; best = s; } });
+    return best;
+  }
+  // How well a place fits. A museum gets the points of its best show too. One with a collection of its own
+  // never loses points for a show he'd skip; the Kunsthalle has nothing else, so its show counts either way.
+  function fit(o, t, slot) {
+    var v = score(tagsIn(o, slot), t), s = bestShow(o, t);
+    if (s) { var w = score(s.tags || {}, t); v += o.needsShow ? w : Math.max(w, 0); }
+    return v;
+  }
+  function tagsWithShow(o, slot, t) {
+    var g = copy(tagsIn(o, slot)), s = bestShow(o, t);
+    if (s) for (var k in s.tags) g[k] = (g[k] || 0) + s.tags[k];
+    return g;
+  }
   function pair(plan, a, b) {
     for (var i = 0; i < plan.pairs.length; i++) { var p = plan.pairs[i]; if (p.a === a && p.b === b) return p; }
     return null;
   }
 
   // When can o start after the stop before it, and not before floor? It takes the first of its wanted
-  // times that fits. A flexible ("about") place moves later, in quarter hours, if it is still open then.
-  // null = it doesn't fit.
+  // times that fits. A flexible ("about") place moves later, in quarter hours, if it is still open long
+  // enough then. null = it doesn't fit.
   function startAfter(plan, prev, prevStart, o, wants, floor) {
     var earliest = floor || 0;
     if (prev) {
@@ -96,7 +133,7 @@
     for (var i = 0; i < wants.length; i++) { var w = mins(wants[i]); if (w >= earliest) return w; }
     if (!o.about) return null;
     var m = Math.ceil(earliest / 15) * 15;
-    return openAt(o, plan.date, hhmm(m)) ? m : null;
+    return openAt(o, plan.date, hhmm(m), o.stay || 120) ? m : null;
   }
 
   // Tries every combination and keeps the best one.
@@ -106,7 +143,8 @@
   //   from:   no changeable stop starts before this (minutes since midnight).
   function search(plan, t, opt) {
     opt = opt || {};
-    var slots = plan.slots.map(function (s) { return s.id; }), fixed = opt.fixed || {}, top = null;
+    var slots = plan.slots.map(function (s) { return s.id; }), fixed = opt.fixed || {}, top = null, memo = {};
+    function fitOf(o, s) { var k = o.id + "|" + s; return k in memo ? memo[k] : (memo[k] = fit(o, t, s)); }
     function clash(o, others) { return others.some(function (c) { return c.id === o.id || (o.kind && c.kind === o.kind); }); }
     function walk(i, chosen, times, score) {
       if (i === slots.length) { if (!top || score > top.score) top = {score: score, chosen: chosen.slice(), times: times.slice()}; return; }
@@ -127,7 +165,7 @@
         var p = prev ? pair(plan, prev.id, o.id) : null;
         var extra = (p ? p.bonus : 0) + (opt.prefer && opt.prefer[s] === o.id ? 0.5 : 0);
         chosen.push(o); times.push(start);
-        walk(i + 1, chosen, times, score + fit(o, t, s) + extra);
+        walk(i + 1, chosen, times, score + fitOf(o, s) + extra);
         chosen.pop(); times.pop();
       });
     }
@@ -136,49 +174,47 @@
   }
 
   // The two answers that count most for a place.
-  function quizReasons(plan, picks, o, slot) {
-    var reasons = [], g = tagsIn(o, slot);
+  function quizReasons(plan, picks, o, slot, t) {
+    var reasons = [], g = tagsWithShow(o, slot, t);
     picks.forEach(function (ai, qi) {
-      var a = plan.questions[qi].a[ai], c = 0;
+      var q = plan.questions[qi], a = q && q.a[ai], c = 0;
+      if (!a) return;
       for (var k in a.tags) c += a.tags[k] * (g[k] || 0);
       if (c > 0) reasons.push({t: a.t, c: c});
     });
     reasons.sort(function (x, y) { return y.c - x.c; });
     return reasons.slice(0, 2).map(function (r) { return r.t; });
   }
-  function moodReasons(moods, o, slot) {
-    var g = tagsIn(o, slot);
-    return (moods || []).filter(function (m) {
-      var c = 0; for (var k in m.tags) c += m.tags[k] * (g[k] || 0);
-      return c > 0;
-    }).map(function (m) { return m.t; });
+  function moodReasons(moods, o, slot, t) {
+    var g = tagsWithShow(o, slot, t);
+    return (moods || []).filter(function (m) { return score(m.tags, g) > 0; }).map(function (m) { return m.t; });
   }
 
-  function build(plan, top, reasonsFor) {
+  function build(plan, top, t, reasonsFor) {
     var slots = plan.slots.map(function (s) { return s.id; });
     return top.chosen.map(function (orig, i) {
       var o = copy(orig);
-      o.at = {}; o.at[slots[i]] = hhmm(top.times[i]);
+      o.at = {}; o.at[slots[i]] = hhmm(top.times[i]); o.show = bestShow(orig, t);
       var p = i ? pair(plan, top.chosen[i - 1].id, o.id) : null;
       return {slot: slots[i], option: o, reasons: reasonsFor(o, slots[i]), pairWhy: p ? p.why : ""};
     });
   }
 
   function best(raw, picks) {
-    var plan = prepare(raw), top = search(plan, tally(plan, picks), {});
-    return top ? build(plan, top, function (o, s) { return quizReasons(plan, picks, o, s); }) : [];
+    var plan = prepare(raw), t = tally(plan, picks), top = search(plan, t, {});
+    return top ? build(plan, top, t, function (o, s) { return quizReasons(plan, picks, o, s, t); }) : [];
   }
 
   // The day for answers given before, with the same places: ids is {slot: id}. null if a place is gone.
   function rebuild(raw, picks, ids) {
-    var plan = prepare(raw), fixed = {}, ok = true;
+    var plan = prepare(raw), t = tally(plan, picks), fixed = {}, ok = true;
     for (var s in ids) {
       var o = plan.options.filter(function (x) { return x.id === ids[s] && x.slots.indexOf(s) >= 0; })[0];
       if (o) fixed[s] = {o: o}; else ok = false;
     }
     if (!ok || plan.slots.some(function (s) { return !fixed[s.id]; })) return null;
-    var top = search(plan, tally(plan, picks), {fixed: fixed});
-    return top ? build(plan, top, function (o, s) { return quizReasons(plan, picks, o, s); }) : null;
+    var top = search(plan, t, {fixed: fixed});
+    return top ? build(plan, top, t, function (o, s) { return quizReasons(plan, picks, o, s, t); }) : null;
   }
 
   // Reworks a planned day.
@@ -206,11 +242,11 @@
     if (!top) return null;
     var was = {};
     current.forEach(function (c) { was[c.slot] = c; });
-    var day = build(plan, top, function (o, s) {
+    var day = build(plan, top, t, function (o, s) {
       var c = was[s];
       if (fixed[s] && c && c.reasons) return c.reasons;
-      var r = moodReasons(moods, o, s);
-      return r.length ? r : quizReasons(plan, picks, o, s);
+      var r = moodReasons(moods, o, s, t);
+      return r.length ? r : quizReasons(plan, picks, o, s, t);
     });
     day.forEach(function (x) {
       var c = was[x.slot];
@@ -220,7 +256,20 @@
     return day;
   }
 
-  var api = {best: best, rebuild: rebuild, replan: replan, prepare: prepare, openAt: openAt, mins: mins, hhmm: hhmm};
+  // Is a planned stop still on? null if it is, or a short reason if it isn't (closed for building work,
+  // no exhibition any more, not open at that time). Used to warn about a day planned before the news.
+  function check(raw, id, time) {
+    var o = (raw.options || root.PLACES || []).filter(function (x) { return x.id === id; })[0];
+    if (!o || !raw.date) return null;
+    var c = closure(id, raw.date);
+    if (c) return c.why || "It's closed that day.";
+    if (o.needsShow && !showsOn(id, raw.date).length) return "There's no exhibition on that day.";
+    if (!(raw.bookings || {})[id] && !openAt(o, raw.date, time)) return "It isn't open at " + time + " that day.";
+    return null;
+  }
+
+  var api = {best: best, rebuild: rebuild, replan: replan, prepare: prepare, openAt: openAt, check: check,
+    tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
