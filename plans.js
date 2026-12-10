@@ -3,14 +3,20 @@
    PLACES is the library of everything the quiz can suggest. Every day (plan) uses it, so a place
    added once is available for every future day whenever it is open.
    - slots: when it can happen (brunch, afternoon, evening). at: the usual time for each slot.
+     A list of times, e.g. ["13:30", "16:30"], means fixed sessions: the day uses the first one that fits.
    - tags: what it is good for. It scores the answer points times its own tag points.
-     Use a negative number for things it is bad at.
+     Use a negative number for things it is bad at. slotTags: other tags for one slot, e.g.
+     {evening: {...}}, when a place means something else at that time of day.
    - open: when it is open. Leave out anything that doesn't apply.
        dates:    periods it runs at all, as "MM-DD" (every year) or "YYYY-MM-DD" (one year only)
        days:     weekdays it opens: mon tue wed thu fri sat sun
        alsoOn:   extra dates outside those weekdays.  closedOn: dates it is closed
        hours:    opening and closing time per weekday, "other" for the rest. A closing time after
                  midnight (e.g. "02:00") works. A place is only suggested if its time falls inside.
+                 A date as the key ("12-24") gives that day its own hours.
+       periods:  other days and hours for part of the season, e.g. school holidays. Each has dates,
+                 and its own days and hours. Without days it is open every day of that period.
+   - link: an extra link on the card, as {href, text}.
    - stay: roughly how many minutes you spend there (120 if left out). The next stop has to start
      after that plus travel time, so a day never overlaps.
    - about: true means the time is flexible. It is shown as "about" and moves later if the stop
@@ -73,6 +79,22 @@ window.PLACES = [
    facts: ["Free entry, 16:00 to 22:00"],
    open: {dates: [["11-18", "12-23"]], days: ["wed", "thu", "fri", "sat", "sun"], alsoOn: ["12-21", "12-22"], hours: {other: ["16:00", "22:00"]}},
    tags: {alternative: 3, fire: 3, art: 2, games: 2, outdoors: 2, festive: 1, value: 2}},
+  {id: "eiszauber", slots: ["afternoon", "evening"], at: {afternoon: ["13:30", "16:30"], evening: "19:30"}, stay: 120, kind: "ice", name: "Ice skating at the Eiszauber", where: "Karlsplatz (Stachus)",
+   pitch: "Skating in the middle of the city, under the Christmas lights at the Stachus. Music, huts with Glühwein and Bavarian food around the ice, and a wooden balcony where people watch from above. Lively and busy, the classic Munich Christmas skate.",
+   facts: ["Tickets are per session: 13:30 to 16:00 (€10), 16:30 to 19:00 (€12) or 19:30 to 22:00 (€14)", "Sunday evenings are two for one: come as a pair and pay for one", "Skates €8 a pair plus a €50 deposit. Cards only"],
+   open: {dates: [["11-13", "01-10"]], closedOn: ["2026-11-15", "2026-11-22"], hours: {other: ["10:30", "22:00"], "12-24": ["10:30", "16:00"], "12-31": ["10:30", "16:00"]}},
+   tags: {active: 3, festive: 2, lively: 3, outdoors: 2, games: 1, treat: 1, calm: -2, homebody: -2},
+   slotTags: {evening: {lively: 4, festive: 2, active: 1, treat: 1, calm: -2, homebody: -3, wine: -1, cocktails: -1}}},
+  {id: "prinze", slots: ["afternoon", "evening"], at: {afternoon: "14:30", evening: "18:00"}, stay: 120, about: true, kind: "ice", name: "Ice skating at the Prinzregentenstadion", where: "Prinzregentenstraße 80, Bogenhausen",
+   pitch: "The oldest artificial ice rink in southern Germany, in the open air. The ice is more than twice the size of the Stachus rink and gets smoothed between sessions, so there's room to really skate. Music plays, and after dark the floodlights come on.",
+   facts: ["Day ticket €7.20. From 20:00 the evening ticket is €5.60", "Skates for rent at the rink", "Sunday mornings, couples waltz and tango on a corner of the ice, with a free lesson from 10:00 to 11:00", "A kiosk and the restaurant anasa mare are right by the ice", "U4 to Prinzregentenplatz, or tram 17 to Friedensengel"],
+   link: {href: "https://www.swm.de/baeder/auslastung", text: "See how busy it is right now"},
+   open: {dates: [["10-31", "03-01"]], days: ["tue", "wed", "fri", "sat", "sun"],
+          hours: {tue: ["09:30", "16:30"], wed: ["09:30", "16:30"], other: ["09:30", "21:30"], "12-24": ["09:30", "14:00"], "12-31": ["09:30", "14:00"], "01-01": ["12:00", "20:00"]},
+          periods: [{dates: [["2026-12-24", "2027-01-08"], ["2027-02-08", "2027-02-12"]],
+                     hours: {mon: ["09:30", "16:00"], wed: ["09:30", "16:30"], thu: ["09:30", "19:30"], other: ["09:30", "21:30"]}}]},
+   tags: {active: 4, outdoors: 2, classic: 2, value: 2, calm: 1, games: 1, homebody: -2},
+   slotTags: {evening: {active: 2, calm: 1, classic: 1, homebody: -3, wine: -1, cocktails: -1}}},
   {id: "nap", slots: ["afternoon"], at: {afternoon: "15:00"}, stay: 180, about: true, name: "Slow afternoon at home", where: "Home",
    pitch: "Head home, put the kettle on and do nothing at all for a while.",
    facts: ["Café Fräulein sells its cinnamon buns until 18:00, if you pass the Viktualienmarkt"],
@@ -101,7 +123,23 @@ window.PAIRS = [
   {a: "fraeulein", b: "tollwood", bonus: 1, why: "It's a short ride from the Viktualienmarkt to the Theresienwiese."},
   {a: "tollwood", b: "pussers", bonus: 1, why: "Eat at Tollwood's food stalls first. The old town is a short U-Bahn ride away."},
   {a: "utting", b: "vazi", bonus: 2, travel: 10, why: "VAZI is a short walk from the ship."},
-  {a: "tollwood", b: "vazi", bonus: 1, why: "Sendling is close to the Theresienwiese."}
+  {a: "tollwood", b: "vazi", bonus: 1, why: "Sendling is close to the Theresienwiese."},
+  {a: "fraeulein", b: "eiszauber", bonus: 1, travel: 15, why: "The Stachus is a ten-minute walk from the Viktualienmarkt."},
+  {a: "tollwood", b: "eiszauber", bonus: 1, travel: 20, why: "The Stachus is two U-Bahn stops from the Theresienwiese."},
+  {a: "eiszauber", b: "pussers", bonus: 1, travel: 20, why: "Pusser's is a short walk from the Stachus through the lit-up old town."},
+  {a: "prinze", b: "pussers", bonus: 1, travel: 25, why: "The U4 gets you from Prinzregentenplatz to the old town in a few minutes, and Pusser's is a warm place to thaw out."}
+];
+
+/* MOODS are the answers for a change of plans. He taps the signpost at the top of his day, says how he
+   feels now, and the planner reworks the stops that are still ahead. A mood counts three times as much
+   as a quiz answer, because how he feels now matters most. fresh: true means find different places. */
+window.MOODS = [
+  {id: "cold", t: "I'm cold. Somewhere warm, please.", tags: {outdoors: -3, cozy: 2, homebody: 1}},
+  {id: "tired", t: "I'm tired. Let's slow down.", tags: {calm: 3, homebody: 2, cozy: 1, active: -3, lively: -2}},
+  {id: "energy", t: "I've got energy to burn.", tags: {active: 3, games: 2, outdoors: 1, lively: 1, homebody: -3}},
+  {id: "hungry", t: "I'm hungry again.", tags: {hearty: 3, sharing: 2}},
+  {id: "festive", t: "More Christmas, please.", tags: {festive: 3}},
+  {id: "else", t: "Just something different.", tags: {}, fresh: true}
 ];
 
 window.PLANS = [{
@@ -137,7 +175,8 @@ window.PLANS = [{
       {t: "Walk it off outside", tags: {outdoors: 3}},
       {t: "Look at something interesting", tags: {art: 3}},
       {t: "Play something", tags: {games: 3, lively: 1}},
-      {t: "Lie down somewhere warm", tags: {homebody: 3, cozy: 1}}]},
+      {t: "Lie down somewhere warm", tags: {homebody: 3, cozy: 1}},
+      {t: "Get moving. Properly.", tags: {active: 4, outdoors: 1}}]},
     {q: "How should the day end?", a: [
       {t: "Dinner out with a glass of wine", tags: {wine: 3, sharing: 1}},
       {t: "A proper cocktail somewhere classic", tags: {cocktails: 3, classic: 1, treat: 1}},

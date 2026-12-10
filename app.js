@@ -1,19 +1,33 @@
-/* Bubutchki's Day Planner. Content is in plans.js, scoring in planner.js. */
+/* Bubutchki's Day Planner. Content is in plans.js, scoring in planner.js, sound in feel.js. */
 (() => {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-const PLANS = window.PLANS || [];
+const pad = n => String(n).padStart(2, "0");
+const PLANS = window.PLANS || [], MOODS = window.MOODS || [];
 const KEY = "bubutchki-day-planner-v1";
-const view = $("view"), cat = $("cat"), reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const view = $("view"), cat = $("cat"), heroBand = document.querySelector(".hero"), replanBtn = $("replan");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const F = window.Feel || {answer() {}, back() {}, tap() {}, done() {}, pet() {}, set() {}, on: false};
+
+/* the clock. To try a change of plans at another time, add ?now=2026-12-20T15:30 to the address. */
+const NOW = (() => { const m = /[?&]now=([^&#]+)/.exec(location.search); const d = m ? new Date(decodeURIComponent(m[1])) : null; return d && !isNaN(d) ? d : null; })();
+const now = () => NOW || new Date();
+const dayOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const clock = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const stamp = d => d.toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 
 /* inside Claude the page can save to a shared list; in a normal browser results stay on this phone */
 const claudeApi = () => (window.claude && typeof window.claude.use === "function") ? window.claude : null;
 let dbPromise = null;
 const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null); if (!dbPromise) dbPromise = c.use("db").catch(() => null); return dbPromise; };
 
-let store = {last: {}, history: []};
-try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && typeof s === "object") store = {last: s.last || {}, history: Array.isArray(s.history) ? s.history : []}; } catch (e) {}
+/* last: his answers. days: the day those answers picked, kept as it was so new places never change it.
+   changes: every change of plans on top of that day, newest last. history: finished quizzes and changes. */
+let store = {last: {}, days: {}, changes: {}, history: []};
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : []};
+} catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 
 let plan = PLANS[0], picks = [], step = 0, done = null, saveMsg = "", unsub = null;
@@ -38,8 +52,12 @@ function cheer() {
   clearTimeout(cheer.t); cheer.t = setTimeout(() => { if (!done) cat.dataset.face = "open"; }, 800);
 }
 function hero(title, lede) { $("hTitle").textContent = title; $("hLede").textContent = lede; }
+/* the signpost at the top only shows when there is a day to change */
+function showReplan(on) { if (replanBtn) replanBtn.hidden = !on; if (heroBand) heroBand.classList.toggle("can-replan", !!on); }
+const SIGN = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v2.5M12 10.5v3M12 18.5v3"/><path d="M5 5h11.5l3 2.75-3 2.75H5z"/><path d="M19 13.5H7.5l-3 2.5 3 2.5H19z"/></svg>`;
 
 function quiz() {
+  showReplan(false);
   hero(plan.title, plan.intro); drawBulbs(step); if (cat) cat.dataset.face = "open";
   const q = plan.questions[step];
   view.innerHTML = `<section class="wrap quiz"><p class="qn">Question ${step + 1} of ${plan.questions.length}</p>
@@ -54,28 +72,157 @@ function quiz() {
   const back = $("back"); if (back) back.addEventListener("click", () => { F.back(); step--; quiz(); });
 }
 
+/* a day is stored as plain data and rebuilt from the places list when it is shown */
+const pack = day => day.map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], about: !!x.option.about,
+  reasons: x.reasons || [], pairWhy: x.pairWhy || "", changed: x.changed || ""}));
+function unpack(list) {
+  const P = Planner.prepare(plan);
+  return list.map(e => {
+    const base = P.options.find(o => o.id === e.id);
+    if (!base) throw new Error("place gone");
+    return {slot: e.slot, option: {...base, at: {[e.slot]: e.at}, about: e.about}, reasons: e.reasons || [], pairWhy: e.pairWhy || "", changed: e.changed || ""};
+  });
+}
+const lastChange = () => (store.changes[plan.id] || []).slice(-1)[0] || null;
+
+/* the day as it stands: the quiz result, plus the latest change of plans */
+function currentDay() {
+  const ch = store.changes[plan.id] || [];
+  for (let i = ch.length - 1; i >= 0; i--) { try { return unpack(ch[i].day); } catch (e) {} }
+  try { if (store.days[plan.id]) return unpack(store.days[plan.id]); } catch (e) {}
+  // answers given before days were kept: hold on to the places from his saved result if they still exist
+  const h = store.history.find(e => e.plan === plan.id && !e.change && Array.isArray(e.picks));
+  const ids = h ? Object.fromEntries(h.picks.map(p => [p.slot, p.id])) : null;
+  const day = (ids && Planner.rebuild(plan, picks, ids)) || Planner.best(plan, picks);
+  store.days[plan.id] = pack(day); persist();
+  return day;
+}
+/* booked places that were in his day and aren't any more, so Loi can cancel them */
+function dropped() {
+  let first = [];
+  try { first = store.days[plan.id] ? unpack(store.days[plan.id]) : []; } catch (e) {}
+  const ids = (done || []).map(x => x.option.id);
+  return first.filter(x => x.option.booked && !ids.includes(x.option.id)).map(x => x.option);
+}
+
 function planText(r) {
-  return "My " + plan.day + "\n" + r.map(x => `${x.option.at[x.slot]} ${x.option.name} (${x.option.where})`).join("\n");
+  const ch = lastChange(), off = ch ? dropped() : [];
+  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : ""}\n` + r.map(x => `${x.option.at[x.slot]} ${x.option.name} (${x.option.where})`).join("\n")
+    + off.map(o => `\nOff the plan: ${o.name} (${o.booked.note || "booked"})`).join("");
+}
+
+const COUNT = ["No stops", "One stop", "Two stops", "Three stops", "Four stops", "Five stops"];
+const said = list => `<b>${list.map(t => esc(String(t).replace(/\.$/, ""))).join("</b> and <b>")}</b>`;
+function card(x) {
+  const o = x.option, lab = (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
+  const why = x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
+  const badge = x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
+  return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
+    <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p><p>${esc(o.pitch)}</p>
+    <ul class="facts">${(o.facts || []).map(f => `<li>${esc(f)}</li>`).join("")}</ul>
+    ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
+    <p class="why">${why}${x.pairWhy ? " " + esc(x.pairWhy) : ""}</p></article></li>`;
 }
 
 function result() {
-  hero("Your " + plan.day, "This is the day your answers picked.");
+  showReplan(true);
+  const r = done, ch = lastChange(), off = ch ? dropped() : [], inClaude = !!claudeApi();
+  hero("Your " + plan.day, ch ? `Changed at ${ch.time}. The new stops are marked.` : "This is the day your answers picked.");
   drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "happy";
-  const r = done, inClaude = !!claudeApi();
-  view.innerHTML = `<section class="wrap"><p class="lead">Three stops, in order. Each one says which of your answers led there.</p>
-    <ol class="route">${r.map(x => {
-      const o = x.option, lab = plan.slots.find(s => s.id === x.slot).label;
-      const why = x.reasons.length ? `Because you said <b>${x.reasons.map(esc).join("</b> and <b>")}</b>.` : "It fits best with the rest of your day.";
-      return `<li class="stop"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
-        <article class="card"><p class="slot">${esc(lab)}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p><p>${esc(o.pitch)}</p>
-        <ul class="facts">${o.facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
-        <p class="why">${why}${x.pairWhy ? " " + esc(x.pairWhy) : ""}</p></article></li>`;
-    }).join("")}</ol>
+  const top = ch
+    ? `<div class="note"><p><b>Change of plans.</b> You said ${said(ch.moods)}.</p>
+        ${off.map(o => `<p>Off the plan now: ${esc(o.name)} (${esc(o.booked.note || "booked")}). Send Loi the new plan so she can cancel it.</p>`).join("")}
+        <p>If you feel different again, tap the signpost ${SIGN} at the top.</p>
+        <button type="button" class="link" id="undo">Undo this change</button></div>`
+    : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>`;
+  view.innerHTML = `<section class="wrap">${top}
+    <ol class="route">${r.map(card).join("")}</ol>
     <p class="status" id="status">${esc(saveMsg)}</p>
-    <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">Start over</button></div>
+    <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : ch ? "Send the new plan to Loi" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">Start over</button></div>
     <div id="shareBox"></div></section>`;
   $("send").addEventListener("click", () => { F.tap(); sendDay(r); });
-  $("again").addEventListener("click", () => { F.tap(); picks = []; step = 0; done = null; saveMsg = ""; delete store.last[plan.id]; persist(); quiz(); window.scrollTo({top: 0}); });
+  $("again").addEventListener("click", () => {
+    F.tap(); picks = []; step = 0; done = null; saveMsg = "";
+    delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; persist();
+    quiz(); window.scrollTo({top: 0});
+  });
+  const undo = $("undo");
+  if (undo) undo.addEventListener("click", () => {
+    F.back();
+    const list = store.changes[plan.id] || []; list.pop(); if (!list.length) delete store.changes[plan.id]; persist();
+    done = currentDay(); saveMsg = ""; result();
+  });
+}
+
+/* change of plans: how he feels now decides what happens to the stops that are still ahead */
+function changeView() {
+  showReplan(false);
+  hero("Change of plans", "Tell Bubutchki how you feel now. She keeps what still fits and reworks the rest.");
+  drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "open";
+  const today = plan.date === dayOf(now()), nm = Planner.mins(clock(now()));
+  const rows = done.map(x => {
+    const o = x.option, start = Planner.mins(o.at[x.slot]);
+    return {x, past: today && start + (o.stay || 120) <= nm, booked: o.booked || null};
+  });
+  if (rows.every(r => r.past)) {
+    view.innerHTML = `<section class="wrap"><p class="lead">Your day is over. Bubutchki hopes it was a good one.</p><div class="row"><a class="btn" href="#">Back to my day</a></div></section>`;
+    return;
+  }
+  view.innerHTML = `<section class="wrap change">
+    ${today ? `<p class="qn">It's ${clock(now())} now.</p>` : ""}
+    <h2 id="ch" tabindex="-1">How do you feel now?</h2>
+    <p class="hint">Pick as many as fit.</p>
+    <div class="moods">${MOODS.map(m => `<button type="button" class="chip" aria-pressed="false" data-m="${esc(m.id)}">${esc(m.t)}</button>`).join("")}</div>
+    <h2>What can change?</h2>
+    <p class="hint">${rows.some(r => r.booked && !r.past) ? "Booked stops stay unless you tick them." : "Untick anything you want to keep."}</p>
+    <ul class="pick">${rows.map(r => {
+      const o = r.x.option, t = esc(o.at[r.x.slot]);
+      if (r.past) return `<li class="past"><span class="t">${t}</span><span class="n">${esc(o.name)}<small>Done</small></span></li>`;
+      return `<li><label><input type="checkbox" data-slot="${esc(r.x.slot)}"${r.booked ? "" : " checked"}><span class="t">${t}</span><span class="n">${esc(o.name)}${r.booked ? `<small>${esc(r.booked.note || "Booked")}</small>` : ""}</span></label></li>`;
+    }).join("")}</ul>
+    <p class="status" id="cstat" role="status"></p>
+    <div class="row" id="crow"><button type="button" class="btn gold" id="go">Rework my day</button><a class="btn" href="#">Keep my day</a></div>
+  </section>`;
+  view.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+    b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); F.tap();
+  }));
+  view.querySelectorAll(".pick input").forEach(i => i.addEventListener("change", () => F.tap()));
+  $("go").addEventListener("click", () => rework(rows, today, nm, false));
+  window.scrollTo({top: 0});
+  $("ch").focus({preventScroll: true});
+}
+
+function rework(rows, today, nm, fresh) {
+  const say = m => { const s = $("cstat"); if (s) s.textContent = m; };
+  const moods = [...view.querySelectorAll(".chip[aria-pressed=true]")].map(b => MOODS.find(m => m.id === b.dataset.m)).filter(Boolean);
+  const change = [...view.querySelectorAll(".pick input:checked")].map(i => i.dataset.slot);
+  if (!change.length) { F.back(); return say("Tick at least one stop that can change."); }
+  const use = fresh && !moods.some(m => m.fresh) ? moods.concat(MOODS.filter(m => m.fresh).slice(0, 1)) : moods;
+  const cur = rows.map(r => ({slot: r.x.slot, id: r.x.option.id, at: r.x.option.at[r.x.slot], reasons: r.x.reasons, pairWhy: r.x.pairWhy, done: r.past}));
+  const next = Planner.replan(plan, picks, cur, change, use, today ? nm : null);
+  if (!next || (!next.some(x => x.changed === "new") && (fresh || !use.length || use.some(m => m.fresh)))) {
+    F.back(); return say("Nothing else fits at this time of day. Keep your day, or tick other stops.");
+  }
+  if (!next.some(x => x.changed === "new")) {
+    F.back(); say("Your day already fits that, so nothing needs to change.");
+    if (!$("anyway")) {
+      $("go").insertAdjacentHTML("afterend", `<button type="button" class="btn" id="anyway">Show me something different anyway</button>`);
+      $("anyway").addEventListener("click", () => rework(rows, today, nm, true));
+    }
+    return;
+  }
+  apply(next, use.length ? use : MOODS.filter(m => m.fresh).slice(0, 1));
+}
+
+function apply(next, moods) {
+  const t = now(), list = store.changes[plan.id] || (store.changes[plan.id] = []);
+  list.push({day: pack(next), moods: moods.map(m => m.t), time: clock(t), at: Date.now()});
+  done = next; persist();
+  const off = dropped().map(o => o.name);
+  record({change: moods.map(m => m.t).join(" "), off}, "Saving the new plan for Loi...", "Saved. Loi can see the new plan.", "The new plan is saved on this phone. Send it to Loi so she knows.");
+  F.done(); cheer();
+  if (location.hash.slice(1) === "change") location.hash = ""; else result();
+  window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
 }
 
 async function sendDay(r) {
@@ -89,28 +236,35 @@ async function sendDay(r) {
 
 function setStatus(m) { saveMsg = m; const s = $("status"); if (s) s.textContent = m; }
 
-async function finish() {
-  done = Planner.best(plan, picks);
-  const now = new Date();
-  const entry = {id: now.getTime() + "-" + Math.random().toString(36).slice(2, 7), plan: plan.id, createdAt: now.getTime(),
-    when: now.toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}),
-    picks: done.map(x => ({slot: x.slot, id: x.option.id, name: x.option.name})),
-    answers: picks.map((ai, qi) => ({q: plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))};
-  store.last[plan.id] = picks.slice(); store.history.unshift(entry); store.history = store.history.slice(0, 30); persist();
-  saveMsg = claudeApi() ? "Saving your answers for Loi..." : "Your day is saved on this phone. Send it to Loi so she knows.";
-  result(); F.done(); window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
+/* keeps a finished quiz or a change in the saved list, and inside Claude in the shared list for Loi */
+async function record(extra, saving, saved, local) {
+  const t = now(), real = Date.now();
+  const entry = {id: real + "-" + Math.random().toString(36).slice(2, 7), plan: plan.id, createdAt: real, when: stamp(t),
+    picks: done.map(x => ({slot: x.slot, id: x.option.id, name: x.option.name})), ...extra};
+  store.history.unshift(entry); store.history = store.history.slice(0, 30); persist();
+  saveMsg = claudeApi() ? saving : local;
   if (!claudeApi()) return;
   const timer = setTimeout(() => setStatus("Couldn't save right now. Tap Copy my day and send it to Loi."), 10000);
   const db = await getDb();
   if (!db) { clearTimeout(timer); return setStatus("Couldn't save here. Tap Copy my day and send it to Loi."); }
-  try { const {id, ...data} = entry; await db.collection("results").doc(id).set(data); clearTimeout(timer); setStatus("Saved. Loi can see your result."); }
+  try { const {id, ...data} = entry; await db.collection("results").doc(id).set(data); clearTimeout(timer); setStatus(saved); }
   catch (e) { clearTimeout(timer); setStatus("Couldn't save. Tap Copy my day and send it to Loi."); }
 }
 
+function finish() {
+  done = Planner.best(plan, picks);
+  store.last[plan.id] = picks.slice(); store.days[plan.id] = pack(done); delete store.changes[plan.id]; persist();
+  record({answers: picks.map((ai, qi) => ({q: plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))},
+    "Saving your answers for Loi...", "Saved. Loi can see your result.", "Your day is saved on this phone. Send it to Loi so she knows.");
+  result(); F.done(); window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
+}
+
 function listHTML(items) {
-  return items.map(v => `<li><h3>${esc(v.when)}</h3>
+  return items.map(v => `<li><h3>${esc(v.when)}${v.change ? ` <span class="badge">Change of plans</span>` : ""}</h3>
+    ${v.change ? `<p class="said">${esc(v.change)}</p>` : ""}
     ${(v.picks || []).map(p => `<div><b>${esc(p.slot)}:</b> ${esc(p.name)}</div>`).join("")}
-    <details><summary>The answers</summary>${(v.answers || []).map(a => `<div>${esc(a.q)} <b>${esc(a.a)}</b></div>`).join("")}</details>
+    ${(v.off || []).map(n => `<div><b>Off the plan:</b> ${esc(n)}</div>`).join("")}
+    ${(v.answers || []).length ? `<details><summary>The answers</summary>${v.answers.map(a => `<div>${esc(a.q)} <b>${esc(a.a)}</b></div>`).join("")}</details>` : ""}
     <button type="button" class="link" data-del="${esc(v.id)}">Remove</button></li>`).join("");
 }
 function bindRemove(list, remove) {
@@ -122,7 +276,8 @@ function bindRemove(list, remove) {
 }
 
 async function saved() {
-  hero("Saved answers", "Every finished quiz, newest first."); drawBulbs(plan.questions.length);
+  showReplan(false);
+  hero("Saved answers", "Every finished quiz and change of plans, newest first."); drawBulbs(plan.questions.length);
   view.innerHTML = `<section class="wrap"><p class="lead" id="sstat">Loading...</p><ul class="saved" id="list"></ul><div class="row"><a class="btn" href="#">Back to the quiz</a></div></section>`;
   const db = await getDb();
   if (!db) {
@@ -144,17 +299,22 @@ async function saved() {
   }, () => { clearTimeout(timer); const s = $("sstat"); if (s) s.textContent = "Saved answers can't be shown with your access."; });
 }
 
+function restore() {
+  const last = store.last[plan.id];
+  if (Array.isArray(last) && last.length === plan.questions.length && last.every((a, i) => plan.questions[i].a[a])) {
+    picks = last.slice(); done = currentDay();
+    saveMsg = claudeApi() ? "You already did the quiz. Start over to take it again." : "Saved on this phone. Send it to Loi if you haven't yet.";
+  }
+}
+
 function route() {
   const h = location.hash.slice(1);
   if (h === "results") return saved();
   if (unsub) { unsub(); unsub = null; }
   const p = PLANS.find(x => x.id === h);
   if (p && p !== plan) { plan = p; picks = []; step = 0; done = null; saveMsg = ""; }
-  const last = store.last[plan.id];
-  if (!done && Array.isArray(last) && last.length === plan.questions.length && last.every((a, i) => plan.questions[i].a[a])) {
-    picks = last.slice(); done = Planner.best(plan, picks);
-    saveMsg = claudeApi() ? "You already did the quiz. Start over to take it again." : "Saved on this phone. Send it to Loi if you haven't yet.";
-  }
+  if (!done) restore();
+  if (h === "change" && done) return changeView();
   done ? result() : quiz();
 }
 
@@ -171,6 +331,8 @@ if (feelBtn) {
   feelBtn.addEventListener("click", () => { F.set(!F.on); show(); });
   show();
 }
+/* the signpost opens the change of plans */
+if (replanBtn) replanBtn.addEventListener("click", () => { F.tap(); location.hash = "change"; });
 
 if (!plan) { view.textContent = "No plans found."; return; }
 window.addEventListener("hashchange", route);

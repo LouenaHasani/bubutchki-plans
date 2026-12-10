@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bubutchki's Day Planner</title>
-<meta name="claude:search" content="A cosy Christmas themed quiz that plans one day: eight playful questions score a set of brunch, afternoon and evening options, and the result shows the chosen stops on a route with times, details and the answers behind each pick. A cartoon cat in a Santa hat sits under a string of lights that lights up one bulb per answer. Finished results can be sent on or reviewed in a saved list. Similar to a personality quiz or a choose-your-own-adventure day planner.">
+<meta name="claude:search" content="A cosy Christmas themed quiz that plans one day: eight playful questions score a set of brunch, afternoon and evening options, and the result shows the chosen stops on a route with times, details and the answers behind each pick. A signpost button at the top opens a change of plans: pick how you feel now and the stops still ahead are reworked. A cartoon cat in a Santa hat sits under a string of lights that lights up one bulb per answer. Finished results can be sent on or reviewed in a saved list. Similar to a personality quiz or a choose-your-own-adventure day planner.">
 <meta name="description" content="A quiz that plans the day, with Bubutchki the cat in a Santa hat.">
 <meta name="theme-color" content="#0f4a36">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,6 +20,7 @@
 <body>
 
 <header class="hero band">
+  <button type="button" class="feel replan" id="replan" hidden aria-label="Change of plans" title="Change of plans"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v2.5M12 10.5v3M12 18.5v3"/><path d="M5 5h11.5l3 2.75-3 2.75H5z"/><path d="M19 13.5H7.5l-3 2.5 3 2.5H19z"/></svg></button>
   <button type="button" class="feel" id="feel" aria-pressed="true" aria-label="Sound and vibration"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path class="slash" d="M4 4l16 16"/></svg></button>
   <div class="hero-in">
     <div class="htext">
