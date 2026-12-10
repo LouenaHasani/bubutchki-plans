@@ -382,6 +382,22 @@ function route() {
   done ? result() : quiz();
 }
 
+/* now and then Bubutchki kneads her cushion with her eyes shut, like cats do. Not for people who turned off
+   motion on their device. */
+const sceneEl = document.querySelector(".scene");
+function kneadLater() { clearTimeout(kneadLater.t); kneadLater.t = setTimeout(knead, 9000 + Math.random() * 14000); }
+function knead() {
+  if (!cat || !sceneEl || document.hidden || reduce.matches || sceneEl.classList.contains("kneading")) return kneadLater();
+  const face = cat.dataset.face;
+  sceneEl.classList.add("kneading"); cat.dataset.face = "happy";
+  setTimeout(() => {
+    sceneEl.classList.remove("kneading");
+    if (face === "open" && !done && cat.dataset.face === "happy") cat.dataset.face = "open";
+    kneadLater();
+  }, 2300);
+}
+kneadLater();
+
 /* pet Bubutchki: she jumps and purrs */
 if (cat) {
   const pet = () => { cheer(); F.pet(); };

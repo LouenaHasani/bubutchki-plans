@@ -165,3 +165,13 @@ h1:focus,h2:focus{outline:none}
   .link:hover{color:var(--neon);text-shadow:0 0 6px rgba(255,45,85,.6),0 0 16px rgba(255,45,85,.35)}
 }
 .ans button:active,.chip:active,.btn:active,.feel:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
+
+/* now and then Bubutchki kneads her cushion: her front paws push down in turn, eyes shut, and the cushion dents */
+.paw{transform-box:fill-box;transform-origin:50% 100%}
+.dent{opacity:0}
+.scene.kneading .pl{animation:knead .5s ease-in-out 4}
+.scene.kneading .pr{animation:knead .5s ease-in-out .25s 4}
+.scene.kneading .dl{animation:dent .5s ease-in-out 4}
+.scene.kneading .dr{animation:dent .5s ease-in-out .25s 4}
+@keyframes knead{0%,100%{transform:translateY(0)}45%{transform:translateY(-4.5px) scaleY(1.06)}}
+@keyframes dent{0%,100%{opacity:.6}45%{opacity:0}}
