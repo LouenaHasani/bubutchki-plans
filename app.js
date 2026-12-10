@@ -219,7 +219,7 @@ function result() {
 /* change of plans: how he feels now decides what happens to the stops that are still ahead */
 function changeView() {
   showReplan(false);
-  hero("Change of plans", "Tell Bubutchki how you feel now. She keeps what still fits and reworks the rest.");
+  hero("Change of plans", "Tell Bubutchki how you feel now. He keeps what still fits and reworks the rest.");
   drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "open";
   const today = plan.date === dayOf(now()), nm = Planner.mins(clock(now()));
   const rows = done.map(x => {
@@ -382,7 +382,7 @@ function route() {
   done ? result() : quiz();
 }
 
-/* now and then Bubutchki kneads her cushion with her eyes shut, like cats do. Not for people who turned off
+/* now and then Bubutchki kneads his cushion with his eyes shut, like cats do. Not for people who turned off
    motion on their device. */
 const sceneEl = document.querySelector(".scene");
 function kneadLater() { clearTimeout(kneadLater.t); kneadLater.t = setTimeout(knead, 9000 + Math.random() * 14000); }
@@ -398,7 +398,7 @@ function knead() {
 }
 kneadLater();
 
-/* pet Bubutchki: she jumps and purrs */
+/* pet Bubutchki: he jumps and purrs */
 if (cat) {
   const pet = () => { cheer(); F.pet(); };
   cat.addEventListener("click", pet);

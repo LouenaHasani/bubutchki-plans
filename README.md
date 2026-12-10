@@ -1,6 +1,6 @@
 # Bubutchki's Day Planner
 
-A quiz that plans a whole day. Each answer adds points to tags, every option scores those points, and the best brunch, afternoon and evening become the itinerary, with the answers behind each pick. Bubutchki sits on a red cushion under a glowing string of Christmas lights, and now and then she kneads it. Each answer makes a bulb flash, and one loose bulb flickers now and then (a different one each time the app opens).
+A quiz that plans a whole day. Each answer adds points to tags, every option scores those points, and the best brunch, afternoon and evening become the itinerary, with the answers behind each pick. Bubutchki sits on a red cushion under a glowing string of Christmas lights, and now and then he kneads it. Each answer makes a bulb flash, and one loose bulb flickers now and then (a different one each time the app opens).
 
 It works in any browser and can be added to the home screen like an app. Results are saved on the phone that took the quiz, and the "Send my day to Loi" button shares them.
 
@@ -47,6 +47,6 @@ After any change, run `node tools/check.js` and edit `VERSION` in `sw.js` so pho
 
 New questions go at the end of a plan, so answers saved before still line up. A plan can have up to 30 questions; the light string fits them all.
 
-Sound and vibration are in `feel.js`. The bell in the top corner turns both off, and tapping Bubutchki makes her purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
+Sound and vibration are in `feel.js`. The bell in the top corner turns both off, and tapping Bubutchki makes him purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
 
 Plain HTML, CSS and JavaScript, no build step. Fonts: Atkinson Hyperlegible and Fredoka (SIL Open Font License, see `fonts/`).

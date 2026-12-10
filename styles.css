@@ -166,7 +166,7 @@ h1:focus,h2:focus{outline:none}
 }
 .ans button:active,.chip:active,.btn:active,.feel:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
 
-/* now and then Bubutchki kneads her cushion: her front paws push down in turn, eyes shut, and the cushion dents */
+/* now and then Bubutchki kneads his cushion: his front paws push down in turn, eyes shut, and the cushion dents */
 .paw{transform-box:fill-box;transform-origin:50% 100%}
 .dent{opacity:0}
 .scene.kneading .pl{animation:knead .5s ease-in-out 4}
