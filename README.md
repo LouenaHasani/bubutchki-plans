@@ -30,7 +30,7 @@ The museums are in `plans.js` like every other place, with `kind: "museum"` so a
 
 `taste` in the plan holds what Loi knows about him (not into old masters or very conceptual art, loves clever things). It counts like a small quiz answer, so his own answers always win.
 
-Every Monday morning a scheduled Claude task checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost. To check by hand, ask Claude to check what's on for the day planner.
+To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost.
 
 ## Change of plans
 

@@ -1,6 +1,6 @@
-/* What's on: exhibitions and closures for the places in plans.js. They change through the year, so a weekly
-   check (a scheduled Claude task) reads the museums' own websites and rewrites this file. To check by hand,
-   ask Claude to check what's on for the day planner. After any change, run: node tools/check.js
+/* What's on: exhibitions and closures for the places in plans.js. They change through the year, so they get
+   checked against the museums' own websites and this file is rewritten: ask Claude to check what's on for the
+   day planner, or let a weekly scheduled Claude task do it. After any change, run: node tools/check.js
 
    checked: the day everything here was last checked. Museum cards show it.
    places: one entry per place id from plans.js.
