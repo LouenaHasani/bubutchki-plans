@@ -11,6 +11,8 @@
     var d = date.slice(5);
     return r[0] <= r[1] ? d >= r[0] && d <= r[1] : d >= r[0] || d <= r[1];
   }
+  // Is the date inside one of these periods? No periods means always.
+  function during(date, list) { return !list || !date || list.some(function (r) { return inRange(date, r); }); }
   function listed(date, list) {
     return (list || []).some(function (x) { return x.length === 10 ? x === date : x === date.slice(5); });
   }
@@ -269,7 +271,7 @@
   }
 
   var api = {best: best, rebuild: rebuild, replan: replan, prepare: prepare, openAt: openAt, check: check,
-    tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm};
+    tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

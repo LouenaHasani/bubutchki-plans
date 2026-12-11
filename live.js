@@ -62,6 +62,8 @@ window.LIVE = {
     "neue-pinakothek": {closed: [
       {from: "2019-01-01", to: "", why: "The Neue Pinakothek is closed for renovation. Reopening is planned for 2029."}]},
     "alte-pinakothek": {},
-    "deutsches-museum": {}
+    "deutsches-museum": {},
+    "residenz": {},
+    "nymphenburg": {}
   }
 };

@@ -16,7 +16,9 @@ Everything you see is in `plans.js`.
 - **Special opening hours:** a date as a key in `hours` (`"12-24"`) gives that day its own hours, and `periods` gives other days and hours for part of the season, like school holidays.
 - **A place that means something else at night:** `slotTags` gives it other tags in one slot, so evening skating only comes up when he wants lights and noise.
 - **Two places that go well together:** add a line to `PAIRS`.
+- **A line that only holds part of the year:** write the fact as `{t: "...", dates: [["11-16", "12-22"]]}` and the card only shows it on days inside those dates, like the Christmas market in the Residenz courtyard.
 - **A new question:** copy a question block in the plan. Each answer adds points to the tags you list.
+- **A new answer:** add it at the end of its question, so answers saved before still line up. `last: true` keeps an answer like "Let's not end up in a museum" at the bottom of the list on screen.
 - **A new day:** copy the whole plan, give it a new `id` and `date`, and open the app with `#` and that id at the end of the address. Use `bookings` for tables you've reserved and `skip` to leave places out.
 
 Seasonal dates (Tollwood, the Christmas markets, the ice rinks) move a little every year, so check them before planning a new season.

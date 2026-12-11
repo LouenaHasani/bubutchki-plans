@@ -113,7 +113,7 @@ function quiz() {
   const q = plan.questions[step];
   view.innerHTML = `<section class="wrap quiz"><p class="qn">Question ${step + 1} of ${plan.questions.length}</p>
     <h2 id="qh" tabindex="-1">${esc(q.q)}</h2>
-    <div class="ans">${q.a.map((a, i) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[step] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
+    <div class="ans">${q.a.map((a, i) => [a, i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[step] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
     <div class="row">${step ? `<button type="button" class="link" id="back">Back to the last question</button>` : ""}</div></section>`;
   view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
     picks[step] = +b.dataset.i; cheer(); F.answer(step);
@@ -176,7 +176,8 @@ function card(x) {
   const warn = Planner.check(plan, o.id, o.at[x.slot]);
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
   const onNow = s ? `<div class="onnow"><p class="lab">On now, until ${esc(dateText(s.to))}</p><p class="ttl">${esc(s.title)}</p><p>${esc(s.what)}${s.tip ? " " + esc(s.tip) : ""}</p></div>` : "";
-  const facts = (o.facts || []).concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
+  const facts = (o.facts || []).filter(f => typeof f === "string" || Planner.during(plan.date, f.dates)).map(f => typeof f === "string" ? f : f.t)
+    .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
   return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
     <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p>
     ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}

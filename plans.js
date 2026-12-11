@@ -16,6 +16,8 @@
                  A date as the key ("12-24") gives that day its own hours.
        periods:  other days and hours for part of the season, e.g. school holidays. Each has dates,
                  and its own days and hours. Without days it is open every day of that period.
+   - facts: short lines on the card. A line that only holds for part of the year is written as
+     {t: "the line", dates: [["11-16", "12-22"]]} and only shows on days inside those dates.
    - link: an extra link on the card, as {href, text}.
    - needsShow: true for a place that only makes sense while it has an exhibition (the Kunsthalle).
      Exhibitions and closures that change through the year live in live.js, which is checked every week.
@@ -32,6 +34,8 @@
    PLANS holds the days. Each has a date, its own questions, and optional bookings:
    taste is what Loi knows he likes or doesn't, counted like a quiz answer before he starts.
    a booking fixes the time and shows a note, e.g. a table at 20:15. skip: [ids] hides places for that day.
+   New answers go at the end of their question, so answers saved before still line up. An answer with
+   last: true is still shown at the bottom of the list (e.g. "Let's not end up in a museum").
    To add a day, copy a plan, give it a new id and date, and open the app with #thatid at the end of the address.
 
    Dates and hours checked in December 2026. Seasonal dates move a little every year, so check them
@@ -125,6 +129,24 @@ window.PLACES = [
    facts: ["Sundays €1", "Open 10:00 to 18:00, Tuesdays and Wednesdays until 20:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {tue: ["10:00", "20:00"], wed: ["10:00", "20:00"], other: ["10:00", "18:00"]}, closedOn: ["05-01", "12-24", "12-25", "12-31", "2027-02-09"]},
    tags: {art: 3, oldmasters: 3, curious: 1, classic: 2, calm: 2, indoors: 2, value: 2}},
+  {id: "residenz", slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "Residenz", where: "Max-Joseph-Platz, Altstadt",
+   pitch: "Home to Bavaria's dukes, electors and kings for four hundred years, right in the old town. Room after room of palace, from the Antiquarium, a Renaissance hall almost 66 metres long, to a courtyard grotto covered in shells, and the Treasury full of crowns, jewels and goldsmiths' work.",
+   facts: ["€10, or €15 with the Treasury",
+           "Open 10:00 to 17:00 in winter, 9:00 to 18:00 in summer. Last entry is an hour before closing and some rooms shut earlier, so go early",
+           "On Residenzstraße, rub the nose of one of the bronze lions on the way in. Munich says it brings luck",
+           {t: "In Advent there's a Christmas market in the Residenz's own Kaiserhof courtyard, open until 21:00", dates: [["11-16", "12-22"]]}],
+   open: {hours: {other: ["09:00", "18:00"]}, periods: [{dates: [["10-19", "03-31"]], hours: {other: ["10:00", "17:00"]}}],
+          closedOn: ["01-01", "12-24", "12-25", "12-31", "2027-02-09"]},
+   tags: {royal: 3, curious: 2, story: 2, classic: 2, design: 1, art: 1, indoors: 2, calm: 1}},
+  {id: "nymphenburg", slots: ["afternoon"], at: {afternoon: "13:30"}, stay: 120, about: true, kind: "museum", name: "Royal sleighs at Schloss Nymphenburg", where: "Marstallmuseum, Schloss Nymphenburg",
+   pitch: "The Wittelsbachs' summer palace, out west. The palace rooms are mostly rococo halls and portraits, so head for the Marstallmuseum in the south wing: more than forty royal coaches and sleighs. Ludwig II's gala sleigh had a crown and lamps lit by light bulbs, run off a battery hidden in the seat, and it's said to be the first vehicle in Bavaria, maybe in the world, with electric light.",
+   facts: ["€8 for the Marstallmuseum and the porcelain museum upstairs. From mid October to March, €16 covers the palace rooms too",
+           "Open 10:00 to 16:00 from mid October to March, 9:00 to 18:00 the rest of the year. Last entry is half an hour before closing",
+           "The park is free. The little palaces in it are closed from mid October to March",
+           "Tram 17 from the Stachus or the Hauptbahnhof to Schloss Nymphenburg"],
+   open: {hours: {other: ["09:00", "18:00"]}, periods: [{dates: [["10-16", "03-31"]], hours: {other: ["10:00", "16:00"]}}],
+          closedOn: ["01-01", "12-24", "12-25", "12-31", "2027-02-09"]},
+   tags: {royal: 3, clever: 2, curious: 2, design: 1, story: 1, classic: 1, calm: 2, indoors: 1, outdoors: 1}},
   // Closed for renovation (see live.js). Check its hours and prices when it reopens.
   {id: "neue-pinakothek", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Neue Pinakothek", where: "Barer Straße 29, Maxvorstadt",
    pitch: "European painting from the late 18th century to the beginnings of modern art, with van Gogh, Gauguin and Cézanne.",
@@ -173,7 +195,11 @@ window.PAIRS = [
   {a: "kunsthalle", b: "pussers", bonus: 1, travel: 10, why: "Pusser's is a ten-minute walk from the Kunsthalle."},
   {a: "kunsthalle", b: "eiszauber", bonus: 1, travel: 15, why: "The Stachus is a short walk from the Kunsthalle."},
   {a: "deutsches-museum", b: "pussers", bonus: 1, travel: 20, why: "Pusser's is about 20 minutes on foot from the Museumsinsel, through the Isartor."},
-  {a: "archaeology", b: "pussers", bonus: 1, travel: 20, why: "Pusser's is about 20 minutes on foot, past the Hofgarten."}
+  {a: "archaeology", b: "pussers", bonus: 1, travel: 20, why: "Pusser's is about 20 minutes on foot, past the Hofgarten."},
+  {a: "ya", b: "residenz", bonus: 1, travel: 20, why: "The U3 and U6 run from Leopoldstraße straight down to Odeonsplatz, next to the Residenz."},
+  {a: "fraeulein", b: "residenz", bonus: 1, travel: 15, why: "The Residenz is a ten-minute walk from the Viktualienmarkt."},
+  {a: "residenz", b: "pussers", bonus: 1, travel: 10, why: "Pusser's is a five-minute walk from the Residenz."},
+  {a: "residenz", b: "eiszauber", bonus: 1, travel: 20, why: "The Stachus is a 15-minute walk from the Residenz through the old town."}
 ];
 
 /* MOODS are the answers for a change of plans. He taps the signpost at the top of his day, says how he
@@ -244,6 +270,7 @@ window.PLANS = [{
       {t: "Clever design I'd actually use", tags: {design: 3, clever: 1}},
       {t: "The big famous paintings", tags: {art: 3, oldmasters: 2}},
       {t: "Something strange I've never seen before", tags: {conceptual: 2, art: 1, adventurous: 1}},
-      {t: "Let's not end up in a museum", tags: {curious: -3, outdoors: 1}}]}
+      {t: "Let's not end up in a museum", tags: {curious: -3, outdoors: 1}, last: true},
+      {t: "Somewhere a real king lived", tags: {royal: 3, story: 1}}]}
   ]
 }];

@@ -42,6 +42,25 @@ for (const [id, v] of Object.entries((L && L.places) || {})) {
   });
 }
 
+// plans.js: the texts, facts that only show part of the year, and pairs
+const isDay = d => typeof d === "string" && (/^\d{2}-\d{2}$/.test(d) || isDate(d));
+for (const p of PLACES) {
+  const w = `plans.js ${p.id}`;
+  [p.name, p.where, p.pitch].forEach(t => style(w, t));
+  (p.facts || []).forEach((f, i) => {
+    if (typeof f === "string") return style(w, f);
+    if (!f || !f.t) return problems.push(`${w} fact ${i + 1}: needs t, the line itself`);
+    style(w, f.t);
+    if (!Array.isArray(f.dates) || !f.dates.length || !f.dates.every(r => Array.isArray(r) && r.length === 2 && r.every(isDay)))
+      problems.push(`${w} fact ${i + 1}: dates must be a list like [["11-16", "12-22"]]`);
+  });
+}
+for (const p of PAIRS) {
+  if (!ids.has(p.a) || !ids.has(p.b)) problems.push(`plans.js pair ${p.a} > ${p.b}: not a place in PLACES`);
+  style(`plans.js pair ${p.a} > ${p.b}`, p.why);
+}
+for (const plan of PLANS) plan.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`${plan.id} question ${i + 1}`, t)));
+
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (const plan of PLANS) {
   const qs = plan.questions, prepared = P.prepare(plan);
