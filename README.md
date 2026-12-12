@@ -19,6 +19,8 @@ Everything you see is in `plans.js`.
 - **A line that only holds part of the year:** write the fact as `{t: "...", dates: [["11-16", "12-22"]]}` and the card only shows it on days inside those dates, like the Christmas market in the Residenz courtyard.
 - **A new question:** copy a question block in the plan. Each answer adds points to the tags you list.
 - **A new answer:** add it at the end of its question, so answers saved before still line up. `last: true` keeps an answer like "Let's not end up in a museum" at the bottom of the list on screen.
+- **A place only for a change of plans:** give it `swapOnly: true`. The quiz never picks it, but it can be swapped in later. "A film at home" works like this: in a change of plans he taps "Let's go home and watch a film." and it takes the afternoon or the evening, whichever he lets change.
+- **The day's film:** add `film: {title: "...", year: 2011, what: "one line on it"}` to the plan, and "A film at home" shows it on its card. Swap it for another whenever you like. Without it, the card says you pick the film together.
 - **A new day:** copy the whole plan, give it a new `id` and `date`, and open the app with `#` and that id at the end of the address. Use `bookings` for tables you've reserved and `skip` to leave places out.
 
 Seasonal dates (Tollwood, the Christmas markets, the ice rinks) move a little every year, so check them before planning a new season.

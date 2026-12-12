@@ -143,6 +143,7 @@
   //           done = already over, so its time can't move.
   //   avoid:  {slot: id} a place not to use in that slot.   prefer: {slot: id} wins a tie in that slot.
   //   from:   no changeable stop starts before this (minutes since midnight).
+  //   swap:   a change of plans, so places marked swapOnly can come up too.
   function search(plan, t, opt) {
     opt = opt || {};
     var slots = plan.slots.map(function (s) { return s.id; }), fixed = opt.fixed || {}, top = null, memo = {};
@@ -158,6 +159,7 @@
         if (f) {
           start = f.done ? mins(f.at) : startAfter(plan, prev, times[i - 1], o, f.at ? [f.at] : (o.times && o.times[s]) || [o.at[s]], null);
         } else {
+          if (o.swapOnly && !opt.swap) return;
           if (opt.avoid && opt.avoid[s] === o.id) return;
           if (clash(o, chosen) || clash(o, later)) return;
           if (o.needs && !chosen.some(function (c) { return c.id === o.needs; })) return;
@@ -239,8 +241,8 @@
       else prefer[c.slot] = c.id;
     });
     var from = now == null ? null : Math.ceil((now + 20) / 15) * 15;
-    var top = search(plan, t, {fixed: fixed, avoid: avoid, prefer: prefer, from: from});
-    if (!top && fresh) top = search(plan, t, {fixed: fixed, prefer: prefer, from: from});
+    var top = search(plan, t, {fixed: fixed, avoid: avoid, prefer: prefer, from: from, swap: true});
+    if (!top && fresh) top = search(plan, t, {fixed: fixed, prefer: prefer, from: from, swap: true});
     if (!top) return null;
     var was = {};
     current.forEach(function (c) { was[c.slot] = c; });

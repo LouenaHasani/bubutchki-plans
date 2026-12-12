@@ -161,7 +161,7 @@ function dropped() {
 
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : [];
-  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : ""}\n` + r.map(x => `${x.option.at[x.slot]} ${x.option.name} (${x.option.where})`).join("\n")
+  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : ""}\n` + r.map(x => `${x.option.at[x.slot]} ${x.option.name}${x.option.film && plan.film ? `: ${plan.film.title}` : ""} (${x.option.where})`).join("\n")
     + off.map(o => `\nOff the plan: ${o.name} (${o.booked.note || "booked"})`).join("");
 }
 
@@ -176,12 +176,15 @@ function card(x) {
   const warn = Planner.check(plan, o.id, o.at[x.slot]);
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
   const onNow = s ? `<div class="onnow"><p class="lab">On now, until ${esc(dateText(s.to))}</p><p class="ttl">${esc(s.title)}</p><p>${esc(s.what)}${s.tip ? " " + esc(s.tip) : ""}</p></div>` : "";
+  const fl = o.film ? plan.film : null;
+  const filmBox = fl ? `<div class="onnow"><p class="lab">The film</p><p class="ttl">${esc(fl.title)}${fl.year ? ` (${esc(String(fl.year))})` : ""}</p>${fl.what ? `<p>${esc(fl.what)}</p>` : ""}</div>` : "";
   const facts = (o.facts || []).filter(f => typeof f === "string" || Planner.during(plan.date, f.dates)).map(f => typeof f === "string" ? f : f.t)
+    .concat(o.film && !fl ? ["You pick the film together"] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
   return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
     <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p>
     ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}
-    <p>${esc(o.pitch)}</p>${onNow}
+    <p>${esc(o.pitch)}</p>${onNow}${filmBox}
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
     <p class="why">${why}${x.pairWhy ? " " + esc(x.pairWhy) : ""}</p></article></li>`;

@@ -60,6 +60,13 @@ for (const p of PAIRS) {
   style(`plans.js pair ${p.a} > ${p.b}`, p.why);
 }
 for (const plan of PLANS) plan.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`${plan.id} question ${i + 1}`, t)));
+MOODS.forEach(m => style(`plans.js mood ${m.id}`, m.t));
+for (const plan of PLANS) if (plan.film) {
+  const f = plan.film;
+  if (!f.title || typeof f.title !== "string") problems.push(`${plan.id} film: needs a title`);
+  if (f.year != null && !/^\d{4}$/.test(String(f.year))) problems.push(`${plan.id} film: year should be like 2011`);
+  style(`${plan.id} film`, f.title); style(`${plan.id} film`, f.what);
+}
 
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (const plan of PLANS) {
@@ -67,13 +74,23 @@ for (const plan of PLANS) {
   let bad = 0;
   for (let n = 0; n < 3000; n++) {
     const d = P.best(plan, qs.map(q => Math.floor(rnd() * q.a.length)));
-    if (d.length !== prepared.slots.length) { bad++; continue; }
+    if (d.length !== prepared.slots.length || d.some(x => x.option.swapOnly)) { bad++; continue; }
     for (let k = 1; k < d.length; k++) {
       const a = d[k - 1].option, b = d[k].option;
       if (P.mins(b.at[d[k].slot]) < P.mins(a.at[d[k - 1].slot]) + (a.stay || 120)) bad++;
     }
   }
   if (bad) problems.push(`${plan.id}: ${bad} of 3000 sampled answer sets don't give a full day`);
+  // a change of plans to a film at home has to work for the afternoon and for the evening
+  const film = MOODS.find(m => m.id === "film"), swaps = PLACES.filter(p => p.swapOnly).map(p => p.id);
+  if (film && swaps.length) {
+    const picks = qs.map(() => 0), day = P.best(plan, picks);
+    const cur = day.map((x, i) => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, done: i === 0}));
+    day.slice(1).forEach(x => {
+      const next = P.replan(plan, picks, cur, [x.slot], [film], null);
+      if (!next || !next.some(y => y.slot === x.slot && swaps.includes(y.option.id))) problems.push(`${plan.id}: "${film.t}" doesn't bring a film into the ${x.slot}`);
+    });
+  }
   console.log(`${plan.id}, ${plan.date}: ${prepared.options.length} places open`);
   PLACES.filter(p => p.kind === "museum").forEach(m => {
     const o = prepared.options.find(x => x.id === m.id);

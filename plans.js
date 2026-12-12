@@ -27,6 +27,8 @@
      before runs long. Without it, the time is fixed (a booking, a start time).
    - kind: places of the same kind never appear twice in one day (e.g. two markets).
    - needs: only appears after another place the same day.
+   - swapOnly: true means it never comes up in the day the quiz picks, only in a change of plans.
+   - film: true shows the day's film on the card (film in PLANS, below).
 
    PAIRS gives a small bonus when two places follow each other, with a line saying why.
    travel: minutes between them, if not the usual 30.
@@ -34,6 +36,8 @@
    PLANS holds the days. Each has a date, its own questions, and optional bookings:
    taste is what Loi knows he likes or doesn't, counted like a quiz answer before he starts.
    a booking fixes the time and shows a note, e.g. a table at 20:15. skip: [ids] hides places for that day.
+   film is the film for "A film at home" that day, as {title: "...", year: 2011, what: "one line on it"}.
+   Swap it for another whenever you like. Without it, the card says you pick one together.
    New answers go at the end of their question, so answers saved before still line up. An answer with
    last: true is still shown at the bottom of the list (e.g. "Let's not end up in a museum").
    To add a day, copy a plan, give it a new id and date, and open the app with #thatid at the end of the address.
@@ -171,7 +175,13 @@ window.PLACES = [
    pitch: "Takeaway, blankets and this year's Home Alone.",
    facts: ["Nothing to book"],
    open: {dates: [["12-01", "12-31"]]},
-   tags: {homebody: 3, cozy: 2, festive: 1, calm: 1, value: 1}}
+   tags: {homebody: 3, cozy: 2, festive: 1, calm: 1, value: 1}},
+  // Only for a change of plans: he can swap it in for whatever is still ahead, afternoon or evening.
+  {id: "filmnight", slots: ["afternoon", "evening"], at: {afternoon: "13:00", evening: "18:00"}, stay: 150, about: true, swapOnly: true, film: true, kind: "film",
+   name: "A film at home", where: "Home",
+   pitch: "Head home, get the blankets out and put on a film.",
+   facts: ["Nothing to book"],
+   tags: {film: 3, homebody: 2, cozy: 1, calm: 1}}
 ];
 
 window.PAIRS = [
@@ -211,6 +221,7 @@ window.MOODS = [
   {id: "energy", t: "I've got energy to burn.", tags: {active: 3, games: 2, outdoors: 1, lively: 1, homebody: -3}},
   {id: "hungry", t: "I'm hungry again.", tags: {hearty: 3, sharing: 2}},
   {id: "festive", t: "More Christmas, please.", tags: {festive: 3}},
+  {id: "film", t: "Let's go home and watch a film.", tags: {film: 3, homebody: 1}},
   {id: "else", t: "Just something different.", tags: {}, fresh: true}
 ];
 
