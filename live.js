@@ -21,13 +21,19 @@
              museum's own tags, and the card says what's on. A place with needsShow (the Kunsthalle) is only
              suggested while it has a show. */
 window.LIVE = {
-  checked: "2026-12-10",
+  checked: "2026-12-14",
   places: {
-    "kunsthalle": {shows: [
+    "kunsthalle": {closed: [
+      {from: "2026-12-24", to: "2026-12-24", why: "The Kunsthalle is closed on Christmas Eve."}],
+     shows: [
       {title: "Barcelona moderna. From Gaudí to Picasso", from: "2026-10-23", to: "2027-02-21",
        what: "About 160 paintings, prints, furniture and architecture models from Barcelona between 1880 and 1914, from Gaudí to the young Picasso.",
        tip: "More story than theory: a whole city reinventing itself, with furniture and building models next to the paintings.",
-       tags: {art: 3, design: 2, story: 2}}]},
+       tags: {art: 3, design: 2, story: 2}},
+      {title: "Herlinde Koelbl. Points of View", from: "2027-03-12", to: "2027-08-29",
+       what: "Five decades of photographs by Herlinde Koelbl, from The German Living Room to Traces of Power and Targets, shown with her interviews and some pictures never published before.",
+       tip: "Head for Traces of Power: she photographed the same people in power, Angela Merkel among them, every year for eight years to see what power did to them.",
+       tags: {story: 3, art: 2}}]},
     "pdm": {shows: [
       {title: "Robotic Worlds", from: "2025-11-28", to: "2027-11-28",
        what: "Die Neue Sammlung looks at robots and robotics through design.",
@@ -46,22 +52,45 @@ window.LIVE = {
        what: "The Architekturmuseum on buildings between comfort and climate change.",
        tags: {design: 2, clever: 1, story: 1}},
       {title: "Can You Imagine?", from: "2026-07-03", to: "2029-12-31",
-       what: "The modern art collection, shown in two parts.",
+       what: "The modern art collection in a new hang across 27 rooms upstairs, now from Picasso, Matisse and Beckmann to Bacon, Richter and Warhol.",
        tags: {art: 3, conceptual: 1}},
       {title: "Between and Beyond", from: "2026-07-03", to: "2027-08-15",
        what: "Art since 1960 about in-between spaces and transitions.",
        tags: {art: 2, conceptual: 3}},
       {title: "The Night Touches the Earth", from: "2026-10-09", to: "2027-02-21",
        what: "Fritz Winter's abstract pictures from the 1930s and 1940s.",
-       tags: {art: 3, conceptual: 2}}]},
+       tags: {art: 3, conceptual: 2}},
+      {title: "Conny Maier. Searching for Paradise", from: "2026-10-21", to: "2027-01-17",
+       what: "Paintings, drawings, collages and wall paintings by Conny Maier, full of plants and nature after old botanical pictures, with a round room tiled in blue and white.",
+       tags: {art: 3}},
+      {title: "Frederick Ebenezer Okai. Butterfly I", from: "2026-10-28", to: "2027-01-31",
+       what: "A single installation in the design museum, in which the butterfly stands for change, identity and belonging.",
+       tip: "It's one piece, so it's a quick stop on the way round Die Neue Sammlung.",
+       tags: {art: 2, conceptual: 2}},
+      {title: "Zu Gast am Bauhaus. Florence Henri and Alfred Ehrhardt", from: "2026-12-11", to: "2027-04-25",
+       what: "Photographs by Florence Henri and Alfred Ehrhardt, both guest students at the Bauhaus, who turned its ideas of space, rhythm, form and contrast into pictures.",
+       tags: {art: 2, design: 2}},
+      {title: "Marcel Odenbach. when false tongues sting me", from: "2026-12-11", to: "2028-11-26",
+       what: "Marcel Odenbach's room on antisemitism and remembrance, with a big collage, a sound piece, old family papers and an empty frame for a Picasso the museum can't show right now.",
+       tags: {art: 2, story: 2, conceptual: 2}}]},
     "archaeology": {shows: [
-      {title: "Stonehenge. Ancient mysteries, new discoveries", from: "2026-09-18", to: "2027-08-28",
+      {title: "Stonehenge. Ancient mysteries, new discoveries", from: "2026-09-18", to: "2027-08-29",
        what: "About 600 finds, replicas and immersive installations on the stone circle, the people who built it and what new research says it was for.",
        tip: "On Sundays one €9 ticket covers the exhibition and the museum.",
        tags: {mystery: 3, story: 2, clever: 1}}]},
     "neue-pinakothek": {closed: [
       {from: "2019-01-01", to: "", why: "The Neue Pinakothek is closed for renovation. Reopening is planned for 2029."}]},
-    "alte-pinakothek": {},
+    "alte-pinakothek": {shows: [
+      {title: "From Turner to van Gogh. Masterpieces from the Neue Pinakothek", from: "2024-12-18", to: "2027-12-31",
+       what: "The highlights of the closed Neue Pinakothek: 19th century paintings by Turner, Caspar David Friedrich, Manet, Monet, Cézanne and van Gogh.",
+       tip: "Head here rather than the old masters upstairs. It's in the east wing of the ground floor.",
+       tags: {art: 3, oldmasters: 1}},
+      {title: "Images of People. Portrait and Genre Photographs from the Dietmar Siegert Collection", from: "2026-10-13", to: "2027-01-31",
+       what: "About fifty early photographs from the 19th century: small portrait cards and posed pictures of everyday people in Italy.",
+       tags: {art: 2, story: 1}},
+      {title: "Liaisons françaises. French Art in Bavaria from Claude Lorrain to François Boucher", from: "2026-11-26", to: "2027-04-04",
+       what: "French painting in Bavaria from Claude Lorrain and Poussin to Boucher, with about 50 artists in 13 chapters and loans from Germany and abroad.",
+       tags: {oldmasters: 3, art: 2, story: 1}}]},
     "deutsches-museum": {},
     "residenz": {},
     "nymphenburg": {}

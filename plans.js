@@ -109,7 +109,7 @@ window.PLACES = [
   // Museums. What's on and when they're closed for building work is in live.js.
   {id: "deutsches-museum", slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "Deutsches Museum", where: "Museumsinsel, by the Isar",
    pitch: "One of the biggest science and technology museums in the world: planes, ships, a mine, robots, musical instruments and the machines behind everyday things, with plenty to try out yourself.",
-   facts: ["€16, last entry 16:30", "Parts are being renovated until 2028, so not every hall is open", "S-Bahn or tram 16 to Isartor"],
+   facts: ["€18, last entry 16:30", "Parts are being renovated until 2028, so not every hall is open", "S-Bahn or tram 16 to Isartor"],
    open: {hours: {other: ["09:00", "17:00"]}, closedOn: ["01-01", "05-01", "11-01", "12-24", "12-25", "12-31", "2027-02-09", "2027-03-26"]},
    tags: {curious: 3, clever: 4, playful: 2, indoors: 2, lively: 1}},
   {id: "archaeology", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Archäologische Staatssammlung", where: "Lerchenfeldstraße 2, by the Englischer Garten",
@@ -130,7 +130,7 @@ window.PLACES = [
    tags: {curious: 2, art: 1, indoors: 2, calm: 1}},
   {id: "alte-pinakothek", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Alte Pinakothek", where: "Barer Straße 27, Maxvorstadt",
    pitch: "One of the great old masters galleries: around 700 paintings from the 14th to the 18th century, with Dürer, Raphael and Rubens, in huge skylit halls. While the Neue Pinakothek is shut, some of its best 19th century paintings hang on the ground floor.",
-   facts: ["Sundays €1", "Open 10:00 to 18:00, Tuesdays and Wednesdays until 20:00, closed on Mondays"],
+   facts: ["Sundays €4 until 4 April 2027, with the French exhibition included", "Open 10:00 to 18:00, Tuesdays and Wednesdays until 20:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {tue: ["10:00", "20:00"], wed: ["10:00", "20:00"], other: ["10:00", "18:00"]}, closedOn: ["05-01", "12-24", "12-25", "12-31", "2027-02-09"]},
    tags: {art: 3, oldmasters: 3, curious: 1, classic: 2, calm: 2, indoors: 2, value: 2}},
   {id: "residenz", slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "Residenz", where: "Max-Joseph-Platz, Altstadt",
