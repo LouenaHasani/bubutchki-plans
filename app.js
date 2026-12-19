@@ -217,7 +217,7 @@ const bagOn = () => !!CHALLENGES && plan.challenges !== false;
 function draw(o, slot) {
   const C = CHALLENGES, key = slot + ":" + o.id, bags = store.bag[plan.id] || (store.bag[plan.id] = {});
   const b = bags[key] || (bags[key] = {t: "", used: []});
-  const own = [].concat((C.place || {})[o.id] || [], (o.kind && (C.kind || {})[o.kind]) || [], (C.slot || {})[slot] || []), any = C.any || [];
+  const own = [].concat((C.place || {})[o.id] || [], ...[].concat(o.kind || []).map(k => (C.kind || {})[k] || []), (C.slot || {})[slot] || []), any = C.any || [];
   let left = own.filter(t => !b.used.includes(t));
   if (!left.length) left = any.filter(t => !b.used.includes(t));
   if (!left.length) { b.used = []; left = own.concat(any).filter(t => t !== b.t); }

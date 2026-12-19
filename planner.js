@@ -158,7 +158,9 @@
     opt = opt || {};
     var slots = plan.slots.map(function (s) { return s.id; }), fixed = opt.fixed || {}, top = null, memo = {};
     function fitOf(o, s) { var k = o.id + "|" + s; return k in memo ? memo[k] : (memo[k] = fit(o, t, s)); }
-    function clash(o, others) { return others.some(function (c) { return c.id === o.id || (o.kind && c.kind === o.kind); }); }
+    // kind can be one word or a list: a stop that is two things at once clashes with either
+    function kinds(o) { return [].concat(o.kind || []); }
+    function clash(o, others) { var k = kinds(o); return others.some(function (c) { return c.id === o.id || kinds(c).some(function (x) { return k.indexOf(x) >= 0; }); }); }
     function walk(i, chosen, times, score) {
       if (i === slots.length) { if (!top || score > top.score) top = {score: score, chosen: chosen.slice(), times: times.slice()}; return; }
       var s = slots[i], f = fixed[s], prev = chosen[i - 1];

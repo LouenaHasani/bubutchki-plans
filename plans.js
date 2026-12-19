@@ -25,7 +25,8 @@
      after that plus travel time, so a day never overlaps.
    - about: true means the time is flexible. It is shown as "about" and moves later if the stop
      before runs long. Without it, the time is fixed (a booking, a start time).
-   - kind: places of the same kind never appear twice in one day (e.g. two markets).
+   - kind: places of the same kind never appear twice in one day (e.g. two markets). A place that is two things
+     at once can have a list, e.g. kind: ["market", "ice"] keeps it apart from other markets and other rinks.
    - needs: only appears after another place the same day.
    - swapOnly: true means it never comes up in the day the quiz picks, only in a change of plans.
      A list of slots, e.g. ["afternoon"], means that only in those slots.
@@ -163,7 +164,7 @@ window.PLACES = [
    facts: ["Sundays €1"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}},
    tags: {art: 3, oldmasters: 1, curious: 1, classic: 2, calm: 2, indoors: 2, value: 2}},
-  {id: "werksviertel", slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "17:30"}, stay: 120, about: true, kind: "market", name: "WinterWunderWERK in the Werksviertel", where: "Werksviertel-Mitte, by the Ostbahnhof",
+  {id: "werksviertel", slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "17:30"}, stay: 120, about: true, kind: ["market", "ice"], name: "WinterWunderWERK in the Werksviertel", where: "Werksviertel-Mitte, by the Ostbahnhof",
    pitch: "A Christmas market a few stops from home, with ice skating, five covered Eisstock lanes and the Umadum Ferris wheel turning above it all. Best at dusk, when the lights come on.",
    facts: ["Sundays 11:00 to 20:00", {t: "Today is its last day this year", dates: [["2026-12-20", "2026-12-20"]]}],
    open: {dates: [["2026-11-12", "2026-12-20"]], closedOn: ["2026-11-15", "2026-11-18", "2026-11-22"],

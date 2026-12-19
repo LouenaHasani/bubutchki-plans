@@ -90,7 +90,7 @@ for (const plan of PLANS) for (const [id, v] of Object.entries(plan.times || {})
 }
 // the challenge bag: every line follows the same writing rules, and places and kinds have to exist
 if (window.CHALLENGES) {
-  const C = CHALLENGES, kinds = new Set(PLACES.map(p => p.kind).filter(Boolean)), slotIds = new Set(PLANS.flatMap(p => p.slots.map(s => s.id)));
+  const C = CHALLENGES, kinds = new Set(PLACES.flatMap(p => [].concat(p.kind || []))), slotIds = new Set(PLANS.flatMap(p => p.slots.map(s => s.id)));
   const lines = (w, list) => { if (!Array.isArray(list)) return problems.push(`${w}: needs a list of lines`); list.forEach(t => style(w, t)); };
   for (const [k, list] of Object.entries(C.place || {})) { if (!ids.has(k)) problems.push(`CHALLENGES place ${k}: not a place in PLACES`); lines(`CHALLENGES place ${k}`, list); }
   for (const [k, list] of Object.entries(C.kind || {})) { if (!kinds.has(k)) problems.push(`CHALLENGES kind ${k}: no place has this kind`); lines(`CHALLENGES kind ${k}`, list); }
@@ -140,7 +140,7 @@ for (const plan of PLANS) {
     });
   }
   console.log(`${plan.id}, ${plan.date}: ${prepared.options.length} places open`);
-  PLACES.filter(p => p.kind === "museum").forEach(m => {
+  PLACES.filter(p => [].concat(p.kind || []).includes("museum")).forEach(m => {
     const o = prepared.options.find(x => x.id === m.id);
     const why = o ? "" : (P.check(plan, m.id, [].concat(m.at.afternoon || "14:30")[0]) || "closed that day");
     console.log(`  ${m.name}: ${o ? (o.shows.length ? o.shows.map(s => s.title).join("; ") : "open, no special exhibition") : "not offered. " + why}`);
