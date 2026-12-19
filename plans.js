@@ -30,6 +30,9 @@
    - swapOnly: true means it never comes up in the day the quiz picks, only in a change of plans.
      A list of slots, e.g. ["afternoon"], means that only in those slots.
    - film: true shows the film on the card, and a link to the film questions (FILMS, below).
+   - needsFree: {site, room, where} for a place with sessions that sell out, such as an escape room. It only comes
+     up at start times that slots.json lists as free for that day, from a check in the last three hours. site is
+     the page with the free times, room the name it uses there, where the address heading it sits under.
 
    PAIRS gives a small bonus when two places follow each other, with a line saying why.
    travel: minutes between them, if not the usual 30.
@@ -164,24 +167,25 @@ window.PLACES = [
    pitch: "Head home, put the kettle on and do nothing at all for a while.",
    facts: ["A good moment for the next chapter of Lupin", "Café Fräulein sells its cinnamon buns until 18:00, if you pass the Viktualienmarkt"],
    tags: {homebody: 3, cozy: 2, sweet: 1, calm: 1}},
-  // Puzzles and detective work. The two escape rooms have fixed start times; the free ones for a day go in
-  // that plan's times. Bookings can only be changed for free up to 48 hours before, so Loi books once he has picked.
+  // Puzzles and detective work. The two escape rooms have fixed start times (at), and needsFree says where to see
+  // which of them are still free. They only come up at times slots.json lists as free from a recent check.
+  // Bookings can only be changed for free up to 48 hours before, so Loi books once he has picked.
   {id: "sherlock", slots: ["afternoon"], at: {afternoon: ["13:15", "14:30", "16:15", "17:45"]}, stay: 90, kind: "puzzle",
+   needsFree: {site: "https://escapegame-muenchen.de/zeitplan/", room: "Sherlock", where: "Lilienstraße 2"},
    name: "Sherlock escape room", where: "EscapeGame, Lilienstraße 2, by the Ludwigsbrücke",
    pitch: "Sherlock Holmes has vanished. You get 60 minutes in his Baker Street study to decode the clues he left behind and solve the case. Tricky rather than scary.",
    facts: ["Loi books it once you've picked it, so send her your day straight away",
      "From €96 for the two of you, played in English or German",
-     {t: "13:15 was still free on Saturday night", dates: [["2026-12-20", "2026-12-20"]]},
      "The Deutsches Museum and the Isar are right there if you want to stay out afterwards"],
    link: {href: "https://escapegame-muenchen.de/sherlock/", text: "See free times"},
    open: {hours: {sat: ["10:00", "23:00"], sun: ["10:00", "23:00"], other: ["10:00", "22:00"]}},
    tags: {mystery: 4, clever: 1, games: 2, story: 1, indoors: 2, treat: 1, value: -1}},
   {id: "tresor", slots: ["afternoon"], at: {afternoon: ["12:45", "14:15", "15:45", "17:15"]}, stay: 90, kind: "puzzle",
+   needsFree: {site: "https://escapegame-muenchen.de/zeitplan/", room: "Die Tresor Knacker", where: "Barer Str. 65"},
    name: "The Safe Crackers escape room", where: "EscapeGame, Barer Straße 65, Maxvorstadt",
    pitch: "You're a crew after the diamond in a bank vault: get past the cameras and laser beams, crack the safe and get out before the night guard is back. Mechanical locks, number codes and wiring puzzles. Lupin would approve.",
    facts: ["Loi books it once you've picked it, so send her your day straight away",
      "From €96 for the two of you, played in English or German",
-     {t: "Every afternoon time was still free on Saturday night", dates: [["2026-12-20", "2026-12-20"]]},
      "The Pinakotheken are round the corner if you want to stay out afterwards"],
    link: {href: "https://escapegame-muenchen.de/tresor-knacker/", text: "See free times"},
    open: {hours: {sat: ["10:00", "23:00"], sun: ["10:00", "23:00"], other: ["10:00", "22:00"]}},
@@ -274,8 +278,6 @@ window.PLANS = [{
   intro: "Loi found a few ways to spend Sunday, 20 December. Answer ten questions and your answers pick the day.",
   slots: [{id: "brunch", label: "Brunch"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening"}],
   bookings: {pussers: {slot: "evening", at: "20:15", note: "Table booked for 20:15"}},
-  // checked on Saturday 19 December at 23:30
-  times: {sherlock: {afternoon: ["13:15"]}},
   taste: {oldmasters: -1, conceptual: -1, clever: 1},
 
   questions: [

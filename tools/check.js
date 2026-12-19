@@ -6,6 +6,8 @@ const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
 require(path.join(dir, "plans.js"));
 require(path.join(dir, "live.js"));
+// the free times for escape rooms; the check plans with them as if they were fresh
+global.SLOTS = JSON.parse(require("fs").readFileSync(path.join(dir, "slots.json"), "utf8"));
 const P = require(path.join(dir, "planner.js"));
 
 const TAGS = ["art", "oldmasters", "conceptual", "design", "clever", "mystery", "story", "playful"];
@@ -67,6 +69,23 @@ for (const plan of PLANS) for (const [id, v] of Object.entries(plan.times || {})
   for (const [s, list] of Object.entries(v)) {
     if (!o.slots.includes(s)) problems.push(`${plan.id} times ${id}: ${o.name} has no ${s} slot`);
     if (!Array.isArray(list) || !list.length || !list.every(t => /^\d{2}:\d{2}$/.test(t))) problems.push(`${plan.id} times ${id} ${s}: needs a list like ["13:15"]`);
+  }
+}
+// slots.json: a check time, and per day only places with needsFree, with times like "13:15"
+{
+  const S = global.SLOTS;
+  if (!S || isNaN(Date.parse(S.checked)) || !/[+-]\d{2}:\d{2}$|Z$/.test(S.checked)) problems.push('slots.json: checked must be a time with its offset, like "2026-12-20T09:41:00+01:00"');
+  for (const [d, places] of Object.entries((S && S.days) || {})) {
+    if (!isDate(d)) problems.push(`slots.json: ${d} is not a date like 2026-12-20`);
+    for (const [id, list] of Object.entries(places || {})) {
+      const o = PLACES.find(p => p.id === id);
+      if (!o || !o.needsFree) problems.push(`slots.json ${d}: ${id} is not a place with needsFree`);
+      if (!Array.isArray(list) || !list.every(t => /^\d{2}:\d{2}$/.test(t))) problems.push(`slots.json ${d} ${id}: needs a list of times like ["13:15"]`);
+    }
+  }
+  for (const o of PLACES.filter(p => p.needsFree)) {
+    const f = o.needsFree;
+    if (!f.site || !f.room) problems.push(`plans.js ${o.id}: needsFree needs site and room`);
   }
 }
 // the challenge bag: every line follows the same writing rules, and places and kinds have to exist

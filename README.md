@@ -36,6 +36,14 @@ The museums are in `plans.js` like every other place, with `kind: "museum"` so a
 
 To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost.
 
+## Escape rooms and free times
+
+The two escape rooms (`needsFree` in `plans.js`) sell out, so they only come up at start times that are still free. `slots.json` lists the free times per day, and the app fetches it fresh right before it plans a day. It only trusts a check from the last three hours: without one, the escape rooms simply don't come up. On a planned day an hourly scheduled Claude task reads the free times from EscapeGame's schedule page and rewrites `slots.json`. Once his day has an escape room in it, it stays in his day even when the next check shows the time as taken (that's usually Loi's own booking).
+
+## Taking the quiz again on the day
+
+On the day itself, "Take the quiz again" plans only what's still ahead. Stops he has already started stay as they are, nothing new starts in the next 20 minutes, and "Go back to the day before" undoes it. If a booked stop, or an escape room Loi may have booked, drops out, the app tells him to let Loi know. Before the day, "Start over" plans the whole day again.
+
 ## Change of plans
 
 Once his day is planned, a signpost button sits at the top next to the bell. He taps it, says how he feels now (the `MOODS` in `plans.js`) and ticks what may change. The planner keeps what still fits and reworks the rest:

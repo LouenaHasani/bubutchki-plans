@@ -58,6 +58,13 @@
     return true;
   }
 
+  /* free start times from slots.json, for places with needsFree (the escape rooms): the list for that day, or
+     null if nobody checked that day. The app only hands the planner a recent check; without one it's null. */
+  function freeOn(id, date) {
+    var d = root.SLOTS && root.SLOTS.days && date && root.SLOTS.days[date];
+    return d ? (d[id] || []) : null;
+  }
+
   // Builds the day's options from the shared library: open places only, with bookings and exhibitions.
   // times[slot] lists every start time that works; at[slot] is the first of them.
   function prepare(plan) {
@@ -69,10 +76,12 @@
       var shows = plan.date ? showsOn(o.id, plan.date) : [];
       if (o.needsShow && !shows.length) return;
       var b = book[o.id], at = {}, times = {}, slots = [];
+      // a place that has to have a free slot only comes up at the times that were still free at the last check
+      var open = o.needsFree && !b ? freeOn(o.id, plan.date) || [] : null;
       o.slots.forEach(function (s) {
         if (b && b.slot && b.slot !== s) return;
         // a booking fixes the time; otherwise the day's free start times, if Loi checked them, or the usual ones
-        var ok = many(b && b.at ? b.at : (free[o.id] && free[o.id][s]) || o.at[s]).filter(function (t) { return openAt(o, plan.date, t, o.stay || 120); });
+        var ok = many(b && b.at ? b.at : (free[o.id] && free[o.id][s]) || o.at[s]).filter(function (t) { return openAt(o, plan.date, t, o.stay || 120) && (!open || open.indexOf(t) >= 0); });
         if (ok.length) { slots.push(s); at[s] = ok[0]; times[s] = ok; }
       });
       if (!slots.length) return;
@@ -83,7 +92,7 @@
     });
     var slots = plan.slots.filter(function (s) { return opts.some(function (o) { return o.slots.indexOf(s.id) >= 0; }); });
     var out = copy(plan);
-    out.options = opts; out.slots = slots; out.pairs = plan.pairs || root.PAIRS || []; out._ready = true;
+    out.options = opts; out.slots = slots; out.pairs = plan.pairs || root.PAIRS || []; out.library = places; out._ready = true;
     return out;
   }
 
@@ -205,16 +214,47 @@
     });
   }
 
-  function best(raw, picks) {
-    var plan = prepare(raw), t = tally(plan, picks), top = search(plan, t, {});
-    return top ? build(plan, top, t, function (o, s) { return quizReasons(plan, picks, o, s, t); }) : [];
+  // A stop that is already in his day, even if it wouldn't be offered now: an escape room Loi has booked
+  // shows as taken at the next check, and it still has to stay in his day.
+  function known(plan, id, slot, at) {
+    var o = plan.options.filter(function (x) { return x.id === id && x.slots.indexOf(slot) >= 0; })[0];
+    if (o) return o;
+    var base = (plan.library || []).filter(function (x) { return x.id === id; })[0];
+    if (!base || base.slots.indexOf(slot) < 0 || !at) return null;
+    var c = copy(base);
+    c.slots = [slot]; c.at = {}; c.at[slot] = at; c.times = {}; c.times[slot] = [at]; c.shows = showsOn(id, plan.date); c.about = false;
+    return c;
+  }
+
+  // The best day for his answers.
+  //   keep: when he takes the quiz again on the day, the stops already done or under way, [{slot, id, at, reasons}].
+  //         They stay as they are and the rest of the day is planned around them.
+  //   now:  minutes since midnight on the day itself, so nothing new starts in the past.
+  function best(raw, picks, opt) {
+    opt = opt || {};
+    var plan = prepare(raw), t = tally(plan, picks), fixed = {}, kept = {};
+    (opt.keep || []).forEach(function (c) {
+      var o = known(plan, c.id, c.slot, c.at);
+      if (o) { fixed[c.slot] = {o: o, at: c.at, done: true}; kept[c.slot] = c; }
+    });
+    var from = opt.now == null ? null : Math.ceil((opt.now + 20) / 15) * 15;
+    var top = search(plan, t, {fixed: fixed, from: from});
+    // on the day itself, a part of the day that can't happen any more is left out, earliest first, so a quiz
+    // taken at lunchtime plans the afternoon and evening without a brunch
+    while (!top && from != null) {
+      var gone = plan.slots.filter(function (s) { return !fixed[s.id]; })[0];
+      if (!gone) break;
+      plan = copy(plan); plan.slots = plan.slots.filter(function (s) { return s !== gone; });
+      top = search(plan, t, {fixed: fixed, from: from});
+    }
+    return top ? build(plan, top, t, function (o, s) { return kept[s] ? kept[s].reasons || [] : quizReasons(plan, picks, o, s, t); }) : [];
   }
 
   // The day for answers given before, with the same places: ids is {slot: id}. null if a place is gone.
   function rebuild(raw, picks, ids) {
     var plan = prepare(raw), t = tally(plan, picks), fixed = {}, ok = true;
     for (var s in ids) {
-      var o = plan.options.filter(function (x) { return x.id === ids[s] && x.slots.indexOf(s) >= 0; })[0];
+      var o = known(plan, ids[s], s, (plan.library || []).filter(function (x) { return x.id === ids[s]; }).map(function (x) { return [].concat(x.at[s] || [])[0]; })[0]);
       if (o) fixed[s] = {o: o}; else ok = false;
     }
     if (!ok || plan.slots.some(function (s) { return !fixed[s.id]; })) return null;
@@ -236,8 +276,9 @@
       if (m.fresh) fresh = true;
     });
     current.forEach(function (c) {
-      var o = plan.options.filter(function (x) { return x.id === c.id && x.slots.indexOf(c.slot) >= 0; })[0];
-      if (o && (c.done || change.indexOf(c.slot) < 0)) fixed[c.slot] = {o: o, at: c.at, done: !!c.done};
+      var keep = c.done || change.indexOf(c.slot) < 0;
+      var o = keep ? known(plan, c.id, c.slot, c.at) : plan.options.filter(function (x) { return x.id === c.id && x.slots.indexOf(c.slot) >= 0; })[0];
+      if (o && keep) fixed[c.slot] = {o: o, at: c.at, done: !!c.done};
       else if (fresh) avoid[c.slot] = c.id;
       else prefer[c.slot] = c.id;
     });

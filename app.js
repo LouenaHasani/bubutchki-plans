@@ -23,13 +23,34 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
 
 /* last: his answers. days: the day those answers picked, kept as it was so new places never change it.
    changes: every change of plans on top of that day, newest last. history: finished quizzes and changes.
-   film: the film he picked for "A film at home", per day. bag: the challenges drawn on each stop, per day. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}};
+   film: the film he picked for "A film at home", per day. bag: the challenges drawn on each stop, per day.
+   retake: when he takes the quiz again on the day itself: the stops that stay, the day before, and when. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+
+/* free times for the escape rooms, from slots.json, which an hourly check keeps up to date on the day. Only a
+   check from the last three hours counts. Without one the escape rooms don't come up, so he never gets a room
+   that might have sold out. It is fetched again right before a day is planned. */
+const SLOT_AGE = 3 * 60 * 60 * 1000;
+let slotData = null;
+const useSlots = () => {
+  const c = slotData && Date.parse(slotData.checked);
+  window.SLOTS = c && now().getTime() - c < SLOT_AGE ? slotData : null;
+};
+async function loadSlots() {
+  try {
+    const res = await Promise.race([fetch("slots.json", {cache: "no-store"}), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000))]);
+    if (res.ok) { const j = await res.json(); if (j && j.days && j.checked) slotData = j; }
+  } catch (e) {}
+  useSlots();
+}
+const checkedAt = () => window.SLOTS ? clock(new Date(Date.parse(window.SLOTS.checked))) : "";
+const freeNow = (o, at) => { const d = window.SLOTS && window.SLOTS.days[plan.date]; return !!(d && (d[o.id] || []).includes(at)); };
+const onDay = () => !!plan && plan.date === dayOf(now());
 
 let plan = PLANS[0], picks = [], step = 0, done = null, saveMsg = "", unsub = null;
 
@@ -110,7 +131,9 @@ const SIGN = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M
 
 function quiz() {
   showReplan(false);
-  hero(plan.title, plan.intro); drawBulbs(step); if (cat) cat.dataset.face = "open";
+  const rt = onDay() && store.retake[plan.id];
+  hero(plan.title, rt ? (rt.keep.length ? "Answer again and Bubutchki plans the rest of your day from now. Anything that has started, or starts in the next few minutes, stays." : "Answer again and Bubutchki plans your day from now.") : plan.intro);
+  drawBulbs(step); if (cat) cat.dataset.face = "open";
   const q = plan.questions[step];
   view.innerHTML = `<section class="wrap quiz"><p class="qn">Question ${step + 1} of ${plan.questions.length}</p>
     <h2 id="qh" tabindex="-1">${esc(q.q)}</h2>
@@ -160,15 +183,26 @@ function dropped() {
   return first.filter(x => x.option.booked && !ids.includes(x.option.id)).map(x => x.option);
 }
 
+/* after he took the quiz again on the day: what was in his day before and isn't now, and needs a word to Loi */
+function retakeDropped() {
+  const rt = onDay() && store.retake[plan.id];
+  if (!rt || lastChange()) return [];
+  let before = [];
+  try { before = unpack(rt.before); } catch (e) {}
+  const ids = (done || []).map(x => x.option.id);
+  return before.filter(x => (x.option.booked || x.option.needsFree) && !ids.includes(x.option.id)).map(x => x.option);
+}
+const offLine = o => o.booked ? `${o.name} (${o.booked.note || "booked"})` : `${o.name} (if Loi already booked it)`;
+
 /* the film for "A film at home": the one set in the plan, or the one he picked with the film questions */
 const FILMS = window.FILMS || [], FILM_QUIZ = window.FILM_QUIZ || null;
 const filmNow = () => plan.film || FILMS.find(f => store.film[plan.id] && f.id === store.film[plan.id].id) || null;
 const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
 
 function planText(r) {
-  const ch = lastChange(), off = ch ? dropped() : [];
-  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : ""}\n` + r.map(x => `${x.option.at[x.slot]} ${x.option.name}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${x.option.where})`).join("\n")
-    + off.map(o => `\nOff the plan: ${o.name} (${o.booked.note || "booked"})`).join("");
+  const ch = lastChange(), off = ch ? dropped() : retakeDropped(), rt = !ch && onDay() && store.retake[plan.id];
+  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}\n` + r.map(x => `${x.option.at[x.slot]} ${x.option.name}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${x.option.where})`).join("\n")
+    + off.map(o => `\nOff the plan: ${offLine(o)}`).join("");
 }
 
 const COUNT = ["No stops", "One stop", "Two stops", "Three stops", "Four stops", "Five stops"];
@@ -209,6 +243,7 @@ function card(x) {
     : FILM_QUIZ && FILMS.length ? `<p class="more"><a href="#film">Help me pick the film</a></p>` : "";
   const facts = (o.facts || []).filter(f => typeof f === "string" || Planner.during(plan.date, f.dates)).map(f => typeof f === "string" ? f : f.t)
     .concat(o.film && !fl && !(FILM_QUIZ && FILMS.length) ? ["You pick the film together"] : [])
+    .concat(o.needsFree && freeNow(o, o.at[x.slot]) ? [`${o.at[x.slot]} was still free when Bubutchki checked at ${checkedAt()}`] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
   return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
     <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p>
@@ -223,18 +258,23 @@ function card(x) {
 function result() {
   showReplan(true);
   const r = done, ch = lastChange(), off = ch ? dropped() : [], inClaude = !!claudeApi();
-  hero("Your " + plan.day, ch ? `Changed at ${ch.time}. The new stops are marked.` : "This is the day your answers picked.");
+  const rt = !ch && onDay() && store.retake[plan.id], offR = rt ? retakeDropped() : [];
+  hero("Your " + plan.day, ch ? `Changed at ${ch.time}. The new stops are marked.` : rt ? `New answers at ${rt.time}.` : "This is the day your answers picked.");
   drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "happy";
   const top = ch
     ? `<div class="note"><p><b>Change of plans.</b> You said ${said(ch.moods)}.</p>
         ${off.map(o => `<p>Off the plan now: ${esc(o.name)} (${esc(o.booked.note || "booked")}). Send Loi the new plan so she can cancel it.</p>`).join("")}
         <p>If you feel different again, tap the signpost ${SIGN} at the top.</p>
         <button type="button" class="link" id="undo">Undo this change</button></div>`
+    : rt ? `<div class="note"><p><b>New answers at ${esc(rt.time)}.</b> ${rt.keep.length ? "What had already started stays, and the rest of the day is new." : "Your new answers planned the day from now."}</p>
+        ${offR.map(o => `<p>Off the plan now: ${esc(o.name)}. ${o.booked ? `${esc(o.booked.note || "It was booked")}, so send Loi the new plan so she can cancel it.` : "If Loi already booked it, tell her before you go with the new plan, because it can't be cancelled for free any more."}</p>`).join("")}
+        <p>Tap the bag ${BAG} at any stop to draw a challenge, and the signpost ${SIGN} at the top if you feel different later.</p>
+        <button type="button" class="link" id="unretake">Go back to the day before</button></div>`
     : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
   view.innerHTML = `<section class="wrap">${top}
     <ol class="route">${r.map(card).join("")}</ol>
     <p class="status" id="status">${esc(saveMsg)}</p>
-    <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : ch ? "Send the new plan to Loi" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">Start over</button></div>
+    <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : ch || rt ? "Send the new plan to Loi" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">${onDay() ? "Take the quiz again" : "Start over"}</button></div>
     <div id="shareBox"></div></section>`;
   $("send").addEventListener("click", () => { F.tap(); sendDay(r); });
   view.querySelectorAll(".bagbtn").forEach(btn => btn.addEventListener("click", () => {
@@ -245,9 +285,23 @@ function result() {
     F.tap(); btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
   }));
   $("again").addEventListener("click", () => {
-    F.tap(); picks = []; step = 0; done = null; saveMsg = "";
-    delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; delete store.film[plan.id]; persist();
+    F.tap();
+    // on the day itself the quiz plans only what's ahead: stops already started stay, and the day before is
+    // kept so he can go back to it, and so Loi hears about bookings that drop out
+    if (onDay()) {
+      // what has started, or starts too soon to change (the planner starts nothing new in the next 20 minutes)
+      const soon = Math.ceil((Planner.mins(clock(now())) + 20) / 15) * 15;
+      store.retake[plan.id] = {keep: pack(r.filter(x => Planner.mins(x.option.at[x.slot]) < soon)), before: pack(r), picks: picks.slice(), time: clock(now())};
+    } else { delete store.retake[plan.id]; delete store.film[plan.id]; }
+    picks = []; step = 0; done = null; saveMsg = "";
+    delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; persist();
     quiz(); window.scrollTo({top: 0});
+  });
+  const unretake = $("unretake");
+  if (unretake) unretake.addEventListener("click", () => {
+    F.back();
+    store.days[plan.id] = rt.before; store.last[plan.id] = rt.picks; picks = rt.picks.slice(); delete store.retake[plan.id]; persist();
+    done = currentDay(); saveMsg = ""; result(); window.scrollTo({top: 0});
   });
   const undo = $("undo");
   if (undo) undo.addEventListener("click", () => {
@@ -290,7 +344,7 @@ function changeView() {
     b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); F.tap();
   }));
   view.querySelectorAll(".pick input").forEach(i => i.addEventListener("change", () => F.tap()));
-  $("go").addEventListener("click", () => rework(rows, today, nm, false));
+  $("go").addEventListener("click", async () => { await loadSlots(); rework(rows, today, nm, false); });
   window.scrollTo({top: 0});
   $("ch").focus({preventScroll: true});
 }
@@ -392,9 +446,19 @@ async function record(extra, saving, saved, local) {
   catch (e) { clearTimeout(timer); setStatus("Couldn't save. Tap Copy my day and send it to Loi."); }
 }
 
-function finish() {
+async function finish() {
   shownLit = 0;
-  done = Planner.best(plan, picks);
+  view.innerHTML = `<section class="wrap"><p class="lead" role="status">Bubutchki is planning your day...</p></section>`;
+  await loadSlots();
+  const rt = onDay() && store.retake[plan.id];
+  const day = Planner.best(plan, picks, onDay() ? {now: Planner.mins(clock(now())), keep: rt ? rt.keep : []} : {});
+  if (!day.length || (rt && day.every(x => rt.keep.some(k => k.id === x.option.id)))) {
+    // nothing new fits at this time of day: keep the day he had
+    if (rt) { store.days[plan.id] = rt.before; store.last[plan.id] = rt.picks; picks = rt.picks.slice(); delete store.retake[plan.id]; persist(); done = currentDay(); saveMsg = "Nothing new fits at this time of day, so your day stays as it was."; result(); return; }
+    view.innerHTML = `<section class="wrap"><p class="lead">Nothing fits at this time of day any more. Bubutchki hopes it was a good one.</p></section>`;
+    return;
+  }
+  done = day;
   store.last[plan.id] = picks.slice(); store.days[plan.id] = pack(done); delete store.changes[plan.id]; persist();
   record({answers: picks.map((ai, qi) => ({q: plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))},
     "Saving your answers for Loi...", "Saved. Loi can see your result.", "Your day is saved on this phone. Send it to Loi so she knows.");
@@ -498,6 +562,7 @@ if (replanBtn) replanBtn.addEventListener("click", () => { F.tap(); location.has
 if (!plan) { view.textContent = "No plans found."; return; }
 window.addEventListener("hashchange", route);
 route();
+loadSlots();
 
 /* works offline once installed, on a normal website only */
 if (!claudeApi() && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

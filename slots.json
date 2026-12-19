@@ -1,0 +1,10 @@
+{
+  "about": "Free start times for places with needsFree in plans.js, per day (Munich time). Rewritten by the hourly free times check. The app only uses a check from the last three hours.",
+  "checked": "2026-12-20T00:16:00+01:00",
+  "days": {
+    "2026-12-20": {
+      "sherlock": ["10:15", "13:15", "19:15", "20:45"],
+      "tresor": ["09:45", "11:15", "12:45", "14:15", "15:45", "17:15", "18:45", "20:15"]
+    }
+  }
+}
