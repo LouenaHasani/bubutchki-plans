@@ -93,6 +93,8 @@ window.LIVE = {
        tags: {oldmasters: 3, art: 2, story: 1}}]},
     "deutsches-museum": {},
     "residenz": {},
-    "nymphenburg": {}
+    "nymphenburg": {},
+    "bmw-museum": {},
+    "verkehrszentrum": {}
   }
 };

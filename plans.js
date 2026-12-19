@@ -163,6 +163,22 @@ window.PLACES = [
    facts: ["Sundays €1"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}},
    tags: {art: 3, oldmasters: 1, curious: 1, classic: 2, calm: 2, indoors: 2, value: 2}},
+  {id: "werksviertel", slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "17:30"}, stay: 120, about: true, kind: "market", name: "WinterWunderWERK in the Werksviertel", where: "Werksviertel-Mitte, by the Ostbahnhof",
+   pitch: "A Christmas market a few stops from home, with ice skating, five covered Eisstock lanes and the Umadum Ferris wheel turning above it all. Best at dusk, when the lights come on.",
+   facts: ["Sundays 11:00 to 20:00", {t: "Today is its last day this year", dates: [["2026-12-20", "2026-12-20"]]}],
+   open: {dates: [["2026-11-12", "2026-12-20"]], closedOn: ["2026-11-15", "2026-11-18", "2026-11-22"],
+          hours: {sat: ["11:00", "22:00"], sun: ["11:00", "20:00"], other: ["16:00", "22:00"]}},
+   tags: {festive: 3, near: 2, cozy: 1, lively: 1, games: 1, active: 1, outdoors: 2, value: 1}},
+  {id: "bmw-museum", slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "BMW Museum and BMW Welt", where: "Am Olympiapark 2, by the Olympiapark",
+   pitch: "A century of cars and motorbikes in a building shaped like a giant bowl, with the design studios' sketches and clay models along the way. BMW Welt next door shows the newest ones and is free.",
+   facts: ["€10, last entry 17:30", "U3 to Olympiazentrum"],
+   open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}, closedOn: ["12-24", "12-25", "12-26", "12-31", "01-01"]},
+   tags: {curious: 2, design: 3, clever: 2, indoors: 2}},
+  {id: "verkehrszentrum", slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 120, about: true, kind: "museum", name: "Deutsches Museum Verkehrszentrum", where: "Am Bavariapark 5, by the Theresienwiese",
+   pitch: "The Deutsches Museum's transport halls: steam locomotives, trams, the first Benz motor car, the teardrop shaped Rumpler car and the BMW record motorbike from 1935, all in three old exhibition halls.",
+   facts: ["Open every day 9:00 to 17:00", "U4 or U5 to Schwanthalerhöhe"],
+   open: {hours: {other: ["09:00", "17:00"]}, closedOn: ["01-01", "05-01", "11-01", "12-24", "12-25", "12-31", "2027-02-09", "2027-03-26"]},
+   tags: {curious: 2, clever: 3, playful: 1, indoors: 2, calm: 1}},
   {id: "nap", slots: ["afternoon"], at: {afternoon: "15:00"}, stay: 180, about: true, name: "Slow afternoon at home", where: "Home",
    pitch: "Head home, put the kettle on and do nothing at all for a while.",
    facts: ["A good moment for the next chapter of Lupin", "Café Fräulein sells its cinnamon buns until 18:00, if you pass the Viktualienmarkt"],
@@ -254,7 +270,9 @@ window.PAIRS = [
   {a: "ya", b: "tresor", bonus: 1, travel: 25, why: "The U3 and U6 take you from Leopoldstraße to Universität, a short walk from Barer Straße."},
   {a: "tresor", b: "pussers", bonus: 1, travel: 25, why: "Two U-Bahn stops from Universität to Odeonsplatz, then a short walk to Pusser's."},
   {a: "puck", b: "krimitrail", bonus: 2, travel: 15, why: "Königsplatz is a short walk from Türkenstraße."},
-  {a: "krimitrail", b: "pussers", bonus: 1, travel: 25, why: "Pusser's is about 25 minutes on foot along Brienner Straße, past Odeonsplatz."}
+  {a: "krimitrail", b: "pussers", bonus: 1, travel: 25, why: "Pusser's is about 25 minutes on foot along Brienner Straße, past Odeonsplatz."},
+  {a: "werksviertel", b: "filmnight", bonus: 1, travel: 20, why: "Home is only a few stops from the Ostbahnhof."},
+  {a: "werksviertel", b: "pussers", bonus: 0, travel: 25, why: "The S-Bahn gets you from the Ostbahnhof into the old town in a few minutes."}
 ];
 
 /* MOODS are the answers for a change of plans. He taps the signpost at the top of his day, says how he
@@ -278,6 +296,8 @@ window.PLANS = [{
   intro: "Loi found a few ways to spend Sunday, 20 December. Answer ten questions and your answers pick the day.",
   slots: [{id: "brunch", label: "Brunch"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening"}],
   bookings: {pussers: {slot: "evening", at: "20:15", note: "Table booked for 20:15"}},
+  // kept for another day: today is about Christmas and time together
+  skip: ["bmw-museum", "verkehrszentrum"],
   taste: {oldmasters: -1, conceptual: -1, clever: 1},
 
   questions: [
@@ -342,8 +362,8 @@ window.PLANS = [{
    Tags: festive (3 Christmas, 1 wintry), funny, warm, mystery, clever, exciting, machines (inventions and how
    things work), design (beautifully designed), animated, classic (an old classic).
    Take a film out once you've seen it together. Left out on purpose: films already planned for another
-   day, films you've seen (It's a Wonderful Life, The Shop Around the Corner, the Paddington films), Elf and
-   Love Actually (not your kind of film), anything Harry Potter, and anything scary, dark or violent: the
+   day, films you've seen (It's a Wonderful Life, The Shop Around the Corner, the Paddington films), Elf,
+   Love Actually and anything by Agatha Christie (not your kind of film), anything Harry Potter, and anything scary, dark or violent: the
    feeling to go for is It's a Wonderful Life, Home Alone and Klaus.
    FILM_QUIZ: the questions he answers to pick one. taste counts like an answer before he starts. */
 window.FILMS = [
@@ -404,9 +424,6 @@ window.FILMS = [
   {id: "apollo-13", title: "Apollo 13", year: 1995, mins: 140,
    what: "An oxygen tank explodes on the way to the moon, and engineers on the ground have to work out how to bring three astronauts home.",
    tags: {clever: 3, exciting: 3, machines: 2}},
-  {id: "orient-express", title: "Murder on the Orient Express", year: 1974, mins: 128,
-   what: "A train is stuck in a snowdrift, a passenger is murdered, and Poirot has one night to work out which of the others did it.",
-   tags: {mystery: 3, classic: 2, clever: 1, festive: 1}}
 ];
 
 window.FILM_QUIZ = {
@@ -445,6 +462,8 @@ window.CHALLENGES = {
     nap: ["Read the next chapter of Lupin aloud, taking turns every page.",
       "Do one page of the puzzle book together. Only one of you holds the pen."],
     utting: ["Find a spot by the fire and tell each other your best memory from this year."],
+    werksviertel: ["Ride the Ferris wheel and take turns pointing out places in Munich that are part of your story together.",
+      "Whoever loses the first round of Eisstock tells the other a memory of the two of you they've never said out loud."],
     tollwood: ["Find a spot by a fire and tell each other your best memory from this year.",
       "Buy the other a treat without saying what it is. They have to guess it by taste."]
   },
