@@ -37,6 +37,8 @@
    PLANS holds the days. Each has a date, its own questions, and optional bookings:
    taste is what Loi knows he likes or doesn't, counted like a quiz answer before he starts.
    a booking fixes the time and shows a note, e.g. a table at 20:15. skip: [ids] hides places for that day.
+   times: {id: {slot: [...]}} the start times still free that day, for a place with fixed sessions such as an
+   escape room. Without it, the place's usual times count. challenges: false hides the challenge bag that day.
    film fixes the film for "A film at home" that day, as {title: "...", year: 2011, what: "one line on it"}.
    Leave it out and he picks one on the day with the film questions.
    New answers go at the end of their question, so answers saved before still line up. An answer with
@@ -160,8 +162,41 @@ window.PLACES = [
    tags: {art: 3, oldmasters: 1, curious: 1, classic: 2, calm: 2, indoors: 2, value: 2}},
   {id: "nap", slots: ["afternoon"], at: {afternoon: "15:00"}, stay: 180, about: true, name: "Slow afternoon at home", where: "Home",
    pitch: "Head home, put the kettle on and do nothing at all for a while.",
-   facts: ["Café Fräulein sells its cinnamon buns until 18:00, if you pass the Viktualienmarkt"],
+   facts: ["A good moment for the next chapter of Lupin", "Café Fräulein sells its cinnamon buns until 18:00, if you pass the Viktualienmarkt"],
    tags: {homebody: 3, cozy: 2, sweet: 1, calm: 1}},
+  // Puzzles and detective work. The two escape rooms have fixed start times; the free ones for a day go in
+  // that plan's times. Bookings can only be changed for free up to 48 hours before, so Loi books once he has picked.
+  {id: "sherlock", slots: ["afternoon"], at: {afternoon: ["13:15", "14:30", "16:15", "17:45"]}, stay: 90, kind: "puzzle",
+   name: "Sherlock escape room", where: "EscapeGame, Lilienstraße 2, by the Ludwigsbrücke",
+   pitch: "Sherlock Holmes has vanished. You get 60 minutes in his Baker Street study to decode the clues he left behind and solve the case. Tricky rather than scary.",
+   facts: ["Loi books it once you've picked it, so send her your day straight away",
+     "From €96 for the two of you, played in English or German",
+     {t: "13:15 was still free on Saturday night", dates: [["2026-12-20", "2026-12-20"]]},
+     "The Deutsches Museum and the Isar are right there if you want to stay out afterwards"],
+   link: {href: "https://escapegame-muenchen.de/sherlock/", text: "See free times"},
+   open: {hours: {sat: ["10:00", "23:00"], sun: ["10:00", "23:00"], other: ["10:00", "22:00"]}},
+   tags: {mystery: 4, clever: 1, games: 2, story: 1, indoors: 2, treat: 1, value: -1}},
+  {id: "tresor", slots: ["afternoon"], at: {afternoon: ["12:45", "14:15", "15:45", "17:15"]}, stay: 90, kind: "puzzle",
+   name: "The Safe Crackers escape room", where: "EscapeGame, Barer Straße 65, Maxvorstadt",
+   pitch: "You're a crew after the diamond in a bank vault: get past the cameras and laser beams, crack the safe and get out before the night guard is back. Mechanical locks, number codes and wiring puzzles. Lupin would approve.",
+   facts: ["Loi books it once you've picked it, so send her your day straight away",
+     "From €96 for the two of you, played in English or German",
+     {t: "Every afternoon time was still free on Saturday night", dates: [["2026-12-20", "2026-12-20"]]},
+     "The Pinakotheken are round the corner if you want to stay out afterwards"],
+   link: {href: "https://escapegame-muenchen.de/tresor-knacker/", text: "See free times"},
+   open: {hours: {sat: ["10:00", "23:00"], sun: ["10:00", "23:00"], other: ["10:00", "22:00"]}},
+   tags: {heist: 4, games: 3, clever: 1, mystery: 1, playful: 1, indoors: 2, treat: 1, value: -1}},
+  // Self-guided on the phone, any day and time. Outdoors, so in winter it has to finish before dark.
+  {id: "krimitrail", slots: ["afternoon"], at: {afternoon: "12:30"}, stay: 150, about: true, kind: "puzzle",
+   name: "Art theft detective trail", where: "Starts at the Propyläen, Königsplatz",
+   pitch: "Drawings meant for an exhibition at the Museum Brandhorst have been stolen. Around Königsplatz you question suspects, check alibis and get new leads from an investigation chat on your phone until you can name the thief.",
+   facts: ["€39 for the two of you, bought online. No booking and no fixed start time",
+     "Takes 2 to 2.5 hours, mostly outside",
+     {t: "It gets dark around 16:30, so start by 14:00", dates: [["11-01", "02-28"]]},
+     "Some players found a clue or two out of date, so use the hints in the chat if something doesn't add up"],
+   link: {href: "https://krimi-trails.de/produkt/krimi-trail-muenchen-maxvorstadt/", text: "Get the case"},
+   open: {hours: {other: ["09:00", "20:30"]}, periods: [{dates: [["11-01", "02-28"]], hours: {other: ["09:00", "16:30"]}}]},
+   tags: {mystery: 3, heist: 1, games: 2, story: 1, clever: 1, outdoors: 2, active: 1, value: 1}},
   {id: "vazi", slots: ["evening"], at: {evening: "19:00"}, stay: 120, name: "Georgian dinner at VAZI", where: "Valleystraße 28, Sendling",
    pitch: "Khinkali dumplings, cheese-filled khachapuri, grilled skewers and Georgian wine, shared across the table.",
    facts: ["Open Sundays from 12:30", "Georgian cooking uses a lot of coriander, so ask for dishes without it"],
@@ -207,7 +242,15 @@ window.PAIRS = [
   {a: "ya", b: "residenz", bonus: 1, travel: 20, why: "The U3 and U6 run from Leopoldstraße straight down to Odeonsplatz, next to the Residenz."},
   {a: "fraeulein", b: "residenz", bonus: 1, travel: 15, why: "The Residenz is a ten-minute walk from the Viktualienmarkt."},
   {a: "residenz", b: "pussers", bonus: 1, travel: 10, why: "Pusser's is a five-minute walk from the Residenz."},
-  {a: "residenz", b: "eiszauber", bonus: 1, travel: 20, why: "The Stachus is a 15-minute walk from the Residenz through the old town."}
+  {a: "residenz", b: "eiszauber", bonus: 1, travel: 20, why: "The Stachus is a 15-minute walk from the Residenz through the old town."},
+  {a: "keko", b: "sherlock", bonus: 2, travel: 15, why: "Lilienstraße is a ten-minute walk from Mariahilfplatz."},
+  {a: "fraeulein", b: "sherlock", bonus: 1, travel: 20, why: "Lilienstraße is a 15-minute walk from the Viktualienmarkt, over the Ludwigsbrücke."},
+  {a: "sherlock", b: "pussers", bonus: 1, travel: 20, why: "Pusser's is about 20 minutes on foot, over the Ludwigsbrücke and through the Isartor."},
+  {a: "puck", b: "tresor", bonus: 2, travel: 10, why: "Barer Straße is a few minutes' walk from Türkenstraße."},
+  {a: "ya", b: "tresor", bonus: 1, travel: 25, why: "The U3 and U6 take you from Leopoldstraße to Universität, a short walk from Barer Straße."},
+  {a: "tresor", b: "pussers", bonus: 1, travel: 25, why: "Two U-Bahn stops from Universität to Odeonsplatz, then a short walk to Pusser's."},
+  {a: "puck", b: "krimitrail", bonus: 2, travel: 15, why: "Königsplatz is a short walk from Türkenstraße."},
+  {a: "krimitrail", b: "pussers", bonus: 1, travel: 25, why: "Pusser's is about 25 minutes on foot along Brienner Straße, past Odeonsplatz."}
 ];
 
 /* MOODS are the answers for a change of plans. He taps the signpost at the top of his day, says how he
@@ -228,9 +271,11 @@ window.PLANS = [{
   date: "2026-12-20",
   day: "Sunday, 20 December",
   title: "How should Sunday go?",
-  intro: "Loi found a few ways to spend Sunday, 20 December. Answer nine questions and your answers pick the day.",
+  intro: "Loi found a few ways to spend Sunday, 20 December. Answer ten questions and your answers pick the day.",
   slots: [{id: "brunch", label: "Brunch"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening"}],
   bookings: {pussers: {slot: "evening", at: "20:15", note: "Table booked for 20:15"}},
+  // checked on Saturday 19 December at 23:30
+  times: {sherlock: {afternoon: ["13:15"]}},
   taste: {oldmasters: -1, conceptual: -1, clever: 1},
 
   questions: [
@@ -280,7 +325,12 @@ window.PLANS = [{
       {t: "The big famous paintings", tags: {art: 3, oldmasters: 2}},
       {t: "Something strange I've never seen before", tags: {conceptual: 2, art: 1, adventurous: 1}},
       {t: "Let's not end up in a museum", tags: {curious: -3, outdoors: 1}, last: true},
-      {t: "Somewhere a real king lived", tags: {royal: 3, story: 1}}]}
+      {t: "Somewhere a real king lived", tags: {royal: 3, story: 1}}]},
+    {q: "Pick your hero for the day.", a: [
+      {t: "Sherlock Holmes", tags: {mystery: 4, clever: 1}},
+      {t: "Arsène Lupin", tags: {heist: 5, clever: 1, classic: 1}},
+      {t: "Kevin from Home Alone", tags: {homebody: 2, festive: 2, film: 1}},
+      {t: "Nobody. Today I'm the hero.", tags: {adventurous: 2, active: 1}}]}
   ]
 }];
 
@@ -382,4 +432,49 @@ window.FILM_QUIZ = {
       {t: "Something beautifully designed", tags: {design: 3}},
       {t: "Don't care. Just a good story.", tags: {}}]}
   ]
+};
+
+/* CHALLENGES fill the little bag on each stop, like the city challenge date: he taps it and draws one.
+   A stop draws from its own place first, then its kind (museum, market, ice, puzzle, film), then its time of
+   day, then the ones that fit anywhere. Add or remove lines freely. A plan with challenges: false has no bag. */
+window.CHALLENGES = {
+  place: {
+    pussers: ["Order each other's drink using only the menu descriptions, then guess what's in it.",
+      "Toast to something that went wrong this year and turned out fine."],
+    vazi: ["Order one dish neither of you can pronounce, and ask for it without coriander."],
+    nap: ["Read the next chapter of Lupin aloud, taking turns every page.",
+      "Do one page of the puzzle book together. Only one of you holds the pen."],
+    utting: ["Find a spot by the fire and tell each other your best memory from this year."],
+    tollwood: ["Find a spot by a fire and tell each other your best memory from this year.",
+      "Buy the other a treat without saying what it is. They have to guess it by taste."]
+  },
+  kind: {
+    museum: ["Lupin challenge: pick the one thing you'd steal from here and plan the heist out loud. The other one has to find the flaw.",
+      "Pick one object and invent the secret story behind it. The best story wins the first drink tonight.",
+      "Give each other a one minute tour of one room as the world's most confident guide. Facts optional."],
+    market: ["Buy the other a treat under €5 without saying what it is. They have to guess it by taste.",
+      "Stand still, close your eyes and name everything you can smell. Most smells wins."],
+    ice: ["Hold hands for a whole lap. If one falls, both fall.",
+      "Invent a figure skating move, give it a name and try it once."],
+    puzzle: ["Before you start, each of you bets on who cracks the last puzzle. The loser buys the first drink tonight.",
+      "Holmes and Watson rule: whoever has an idea has to explain it out loud before trying it.",
+      "Afterwards, each of you names the moment the other was cleverest."],
+    film: ["Call the twist before it happens. A point for every one you get right.",
+      "Pick the snacks for each other, without asking."]
+  },
+  slot: {
+    brunch: ["Each of you picks one thing for the other to try. No swapping.",
+      "Guess what the other will order before they say it. A wrong guess pays a compliment.",
+      "Tell the story of how you met, but from the other one's side."],
+    evening: ["Tell each other the best moment of today, then the funniest."]
+  },
+  any: ["Give each other a new nickname for the rest of the day. No vetoes.",
+    "Each of you tells the other something small you've never mentioned before.",
+    "Holmes rule: work out one thing about the other's week that they haven't told you. A right guess wins.",
+    "Agree on a secret code word. The first one to slip it into a sentence with a stranger wins.",
+    "Say three things from this year you're proud of the other for.",
+    "Each of you predicts how tonight ends. Save it in your notes and compare at bedtime.",
+    "For the next hour the word actually is banned. Whoever slips owes the other a compliment.",
+    "Plan your next trip together in five minutes flat, out loud and without phones.",
+    "Ask each other what a perfectly lazy Sunday would look like. Both answer properly."]
 };

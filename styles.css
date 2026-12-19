@@ -175,3 +175,13 @@ h1:focus,h2:focus{outline:none}
 .scene.kneading .dr{animation:dent .5s ease-in-out .25s 4}
 @keyframes knead{0%,100%{transform:translateY(0)}45%{transform:translateY(-4.5px) scaleY(1.06)}}
 @keyframes dent{0%,100%{opacity:.6}45%{opacity:0}}
+/* the challenge bag on each stop */
+.bag{margin:0 0 12px}
+.bagbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:999px;border:2.5px dashed var(--line);background:transparent;cursor:pointer;font-weight:700;text-align:left;transition:border-color .15s,box-shadow .25s}
+.bagbtn .ico{width:1.5em;height:1.5em;color:var(--red);transform-origin:50% 25%}
+.bagbtn.shake .ico{animation:bagshake .55s}
+@keyframes bagshake{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(4deg)}}
+@media (hover:hover){.bagbtn:hover{border-color:var(--neon);border-style:solid;box-shadow:var(--neon-glow)}}
+.bagbtn:active{border-color:var(--neon);border-style:solid;box-shadow:var(--neon-glow)}
+.challenge{margin:10px 0 0;padding:10px 14px;border-left:6px solid var(--gold);border-radius:12px;background:var(--bg);font-weight:700}
+.challenge:empty{margin:0;padding:0;border:0}

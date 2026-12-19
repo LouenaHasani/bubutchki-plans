@@ -23,11 +23,11 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
 
 /* last: his answers. days: the day those answers picked, kept as it was so new places never change it.
    changes: every change of plans on top of that day, newest last. history: finished quizzes and changes.
-   film: the film he picked for "A film at home", per day. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}};
+   film: the film he picked for "A film at home", per day. bag: the challenges drawn on each stop, per day. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 
@@ -175,6 +175,28 @@ const COUNT = ["No stops", "One stop", "Two stops", "Three stops", "Four stops",
 const LIVE = window.LIVE || {places: {}};
 const dateText = d => { const t = new Date(d + "T12:00:00"); return t.toLocaleDateString("en-GB", {day: "numeric", month: "long", ...(d.slice(0, 4) !== plan.date.slice(0, 4) ? {year: "numeric"} : {})}); };
 const said = list => `<b>${list.map(t => esc(String(t).replace(/\.$/, ""))).join("</b> and <b>")}</b>`;
+
+/* the challenge bag, like the city challenge date: one challenge at a time, from the stop's own place first,
+   then its kind and time of day, then the ones that fit anywhere. All of them come out before one comes back. */
+const CHALLENGES = window.CHALLENGES || null;
+const bagOn = () => !!CHALLENGES && plan.challenges !== false;
+function draw(o, slot) {
+  const C = CHALLENGES, key = slot + ":" + o.id, bags = store.bag[plan.id] || (store.bag[plan.id] = {});
+  const b = bags[key] || (bags[key] = {t: "", used: []});
+  const own = [].concat((C.place || {})[o.id] || [], (o.kind && (C.kind || {})[o.kind]) || [], (C.slot || {})[slot] || []), any = C.any || [];
+  let left = own.filter(t => !b.used.includes(t));
+  if (!left.length) left = any.filter(t => !b.used.includes(t));
+  if (!left.length) { b.used = []; left = own.concat(any).filter(t => t !== b.t); }
+  if (left.length) { b.t = left[Math.floor(Math.random() * left.length)]; b.used.push(b.t); persist(); }
+  return b.t;
+}
+const BAG = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5h7l-2 3.5h-3z"/><path d="M10.5 7C6.5 8.5 4 12.5 4 16c0 3.2 3 4.5 8 4.5s8-1.3 8-4.5c0-3.5-2.5-7.5-6.5-9"/><path d="M9.5 7h5"/></svg>`;
+function bagBox(o, slot) {
+  if (!bagOn()) return "";
+  const b = (store.bag[plan.id] || {})[slot + ":" + o.id], t = b && b.t ? b.t : "";
+  return `<div class="bag"><button type="button" class="bagbtn" data-slot="${esc(slot)}">${BAG}<span>${t ? "Draw another challenge" : "Draw a challenge"}</span></button><p class="challenge" role="status">${esc(t)}</p></div>`;
+}
+
 function card(x) {
   const o = x.option, lab = (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
   const why = x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
@@ -194,6 +216,7 @@ function card(x) {
     <p>${esc(o.pitch)}</p>${onNow}${filmBox}
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
+    ${bagBox(o, x.slot)}
     <p class="why">${why}${x.pairWhy ? " " + esc(x.pairWhy) : ""}</p></article></li>`;
 }
 
@@ -207,13 +230,20 @@ function result() {
         ${off.map(o => `<p>Off the plan now: ${esc(o.name)} (${esc(o.booked.note || "booked")}). Send Loi the new plan so she can cancel it.</p>`).join("")}
         <p>If you feel different again, tap the signpost ${SIGN} at the top.</p>
         <button type="button" class="link" id="undo">Undo this change</button></div>`
-    : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>`;
+    : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
   view.innerHTML = `<section class="wrap">${top}
     <ol class="route">${r.map(card).join("")}</ol>
     <p class="status" id="status">${esc(saveMsg)}</p>
     <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : ch ? "Send the new plan to Loi" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">Start over</button></div>
     <div id="shareBox"></div></section>`;
   $("send").addEventListener("click", () => { F.tap(); sendDay(r); });
+  view.querySelectorAll(".bagbtn").forEach(btn => btn.addEventListener("click", () => {
+    const x = r.find(y => y.slot === btn.dataset.slot);
+    if (!x) return;
+    btn.parentNode.querySelector(".challenge").textContent = draw(x.option, x.slot);
+    btn.querySelector("span").textContent = "Draw another challenge";
+    F.tap(); btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
+  }));
   $("again").addEventListener("click", () => {
     F.tap(); picks = []; step = 0; done = null; saveMsg = "";
     delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; delete store.film[plan.id]; persist();

@@ -60,6 +60,24 @@ for (const p of PAIRS) {
   style(`plans.js pair ${p.a} > ${p.b}`, p.why);
 }
 for (const plan of PLANS) plan.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`${plan.id} question ${i + 1}`, t)));
+// free start times for one day: only for places that exist, in a slot they have, as HH:MM
+for (const plan of PLANS) for (const [id, v] of Object.entries(plan.times || {})) {
+  const o = PLACES.find(p => p.id === id);
+  if (!o) { problems.push(`${plan.id} times: ${id} is not a place in PLACES`); continue; }
+  for (const [s, list] of Object.entries(v)) {
+    if (!o.slots.includes(s)) problems.push(`${plan.id} times ${id}: ${o.name} has no ${s} slot`);
+    if (!Array.isArray(list) || !list.length || !list.every(t => /^\d{2}:\d{2}$/.test(t))) problems.push(`${plan.id} times ${id} ${s}: needs a list like ["13:15"]`);
+  }
+}
+// the challenge bag: every line follows the same writing rules, and places and kinds have to exist
+if (window.CHALLENGES) {
+  const C = CHALLENGES, kinds = new Set(PLACES.map(p => p.kind).filter(Boolean)), slotIds = new Set(PLANS.flatMap(p => p.slots.map(s => s.id)));
+  const lines = (w, list) => { if (!Array.isArray(list)) return problems.push(`${w}: needs a list of lines`); list.forEach(t => style(w, t)); };
+  for (const [k, list] of Object.entries(C.place || {})) { if (!ids.has(k)) problems.push(`CHALLENGES place ${k}: not a place in PLACES`); lines(`CHALLENGES place ${k}`, list); }
+  for (const [k, list] of Object.entries(C.kind || {})) { if (!kinds.has(k)) problems.push(`CHALLENGES kind ${k}: no place has this kind`); lines(`CHALLENGES kind ${k}`, list); }
+  for (const [k, list] of Object.entries(C.slot || {})) { if (!slotIds.has(k)) problems.push(`CHALLENGES slot ${k}: no plan has this slot`); lines(`CHALLENGES slot ${k}`, list); }
+  lines("CHALLENGES any", C.any || []);
+}
 MOODS.forEach(m => style(`plans.js mood ${m.id}`, m.t));
 // films for "A film at home", and the questions that pick one
 const FILM_TAGS = ["festive", "funny", "warm", "mystery", "clever", "exciting", "machines", "design", "animated", "classic"];

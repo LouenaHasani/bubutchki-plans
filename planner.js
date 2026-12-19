@@ -62,7 +62,7 @@
   // times[slot] lists every start time that works; at[slot] is the first of them.
   function prepare(plan) {
     if (plan._ready) return plan;
-    var places = plan.options || root.PLACES || [], book = plan.bookings || {}, skip = plan.skip || [], opts = [];
+    var places = plan.options || root.PLACES || [], book = plan.bookings || {}, skip = plan.skip || [], free = plan.times || {}, opts = [];
     places.forEach(function (o) {
       if (skip.indexOf(o.id) >= 0) return;
       if (plan.date && closure(o.id, plan.date)) return;
@@ -71,7 +71,8 @@
       var b = book[o.id], at = {}, times = {}, slots = [];
       o.slots.forEach(function (s) {
         if (b && b.slot && b.slot !== s) return;
-        var ok = many(b && b.at ? b.at : o.at[s]).filter(function (t) { return openAt(o, plan.date, t, o.stay || 120); });
+        // a booking fixes the time; otherwise the day's free start times, if Loi checked them, or the usual ones
+        var ok = many(b && b.at ? b.at : (free[o.id] && free[o.id][s]) || o.at[s]).filter(function (t) { return openAt(o, plan.date, t, o.stay || 120); });
         if (ok.length) { slots.push(s); at[s] = ok[0]; times[s] = ok; }
       });
       if (!slots.length) return;
