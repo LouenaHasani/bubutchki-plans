@@ -288,20 +288,42 @@ window.PLANS = [{
    line for him), and tags for what it's like. Films under 100 minutes count as short and from 125 minutes as
    long, so the "How awake are you?" answers work on their own.
    Tags: festive (3 Christmas, 1 wintry), funny, warm, mystery, clever, exciting, machines (inventions and how
-   things work), design (beautifully designed), animated, classic (old black and white).
+   things work), design (beautifully designed), animated, classic (an old classic).
    Take a film out once you've seen it together. Left out on purpose: films already planned for another
-   day, It's a Wonderful Life (seen), Love Actually (neither of you liked it) and anything Harry Potter.
+   day, films you've seen (It's a Wonderful Life, The Shop Around the Corner, the Paddington films), Elf and
+   Love Actually (not your kind of film), and anything Harry Potter.
    FILM_QUIZ: the questions he answers to pick one. taste counts like an answer before he starts. */
 window.FILMS = [
   {id: "klaus", title: "Klaus", year: 2019, mins: 96,
    what: "A lazy postman sent to a frozen island befriends a lonely toymaker, and between them they end up inventing Christmas. Hand drawn and beautiful.",
    tags: {festive: 3, warm: 3, funny: 2, animated: 3, design: 2}},
+  {id: "tokyo-godfathers", title: "Tokyo Godfathers", year: 2003, mins: 92,
+   what: "Three homeless friends find a baby abandoned on Christmas Eve and search snowy Tokyo for her parents. Animated, funny and full of coincidences.",
+   tags: {festive: 3, warm: 3, funny: 2, mystery: 1, animated: 3}},
+  {id: "jingle-jangle", title: "Jingle Jangle: A Christmas Journey", year: 2020, mins: 122,
+   what: "A toymaker whose best invention was stolen by his apprentice gets his spark back when his clever granddaughter turns up. A musical full of clockwork toys.",
+   tags: {festive: 3, machines: 3, design: 2, warm: 2}},
+  {id: "nightmare-before-christmas", title: "The Nightmare Before Christmas", year: 1993, mins: 76,
+   what: "The king of Halloween Town stumbles into Christmas Town and decides to run Christmas himself. Stop motion, and every frame is handmade.",
+   tags: {festive: 3, animated: 3, design: 3, funny: 1}},
+  {id: "miracle-34th-street", title: "Miracle on 34th Street", year: 1947, mins: 96,
+   what: "A department store Santa says he really is Santa Claus, and it ends up in court. Black and white.",
+   tags: {festive: 3, warm: 2, funny: 2, classic: 3, clever: 1}},
+  {id: "man-who-invented-christmas", title: "The Man Who Invented Christmas", year: 2017, mins: 104,
+   what: "Charles Dickens is broke and has six weeks to write A Christmas Carol, while Scrooge keeps turning up in his study to argue.",
+   tags: {festive: 3, warm: 2, clever: 1, funny: 1}},
+  {id: "joyeux-noel", title: "Joyeux Noël", year: 2005, mins: 116,
+   what: "On Christmas Eve 1914, French, Scottish and German soldiers in the trenches stop fighting and celebrate together. In French, German and English.",
+   tags: {festive: 3, warm: 3}},
+  {id: "gremlins", title: "Gremlins", year: 1984, mins: 106,
+   what: "An inventor brings home a strange little pet as a Christmas present, the three rules for keeping it get broken, and the town is overrun. Funny and a bit scary.",
+   tags: {festive: 2, funny: 2, exciting: 2, machines: 1}},
+  {id: "edward-scissorhands", title: "Edward Scissorhands", year: 1990, mins: 105,
+   what: "An inventor's unfinished creation, a gentle young man with scissors for hands, comes down to live in a pastel suburb. A wintry fairy tale.",
+   tags: {festive: 2, design: 3, warm: 2, machines: 1}},
   {id: "muppet-christmas-carol", title: "The Muppet Christmas Carol", year: 1992, mins: 85,
    what: "Dickens' ghost story told by the Muppets, with Michael Caine playing Scrooge completely straight.",
    tags: {festive: 3, funny: 2, warm: 2, classic: 1}},
-  {id: "elf", title: "Elf", year: 2003, mins: 97,
-   what: "A man raised by Santa's elves at the North Pole goes to New York to find his real father.",
-   tags: {festive: 3, funny: 3, warm: 1}},
   {id: "arthur-christmas", title: "Arthur Christmas", year: 2011, mins: 97,
    what: "Santa's high tech delivery operation misses one child, so his clumsy younger son sets off in an old sleigh to put it right.",
    tags: {festive: 3, funny: 3, machines: 2, animated: 3, warm: 1}},
@@ -311,12 +333,6 @@ window.FILMS = [
   {id: "die-hard", title: "Die Hard", year: 1988, mins: 132,
    what: "A New York cop is trapped in a Los Angeles office tower on Christmas Eve when a gang takes it over.",
    tags: {festive: 2, exciting: 3, funny: 1}},
-  {id: "shop-around-the-corner", title: "The Shop Around the Corner", year: 1940, mins: 99,
-   what: "Two clerks in a Budapest shop can't stand each other, without knowing they're secretly writing each other love letters. Black and white.",
-   tags: {festive: 2, warm: 2, funny: 2, classic: 3}},
-  {id: "paddington-2", title: "Paddington 2", year: 2017, mins: 103,
-   what: "Paddington is jailed for a theft he didn't commit and has to catch the real thief, a vain actor played by Hugh Grant.",
-   tags: {warm: 3, funny: 3, clever: 1, design: 1}},
   {id: "hugo", title: "Hugo", year: 2011, mins: 126,
    what: "A boy who secretly keeps the clocks running in a Paris station tries to fix a broken clockwork man, and finds a mystery about a forgotten film pioneer.",
    tags: {machines: 3, mystery: 2, design: 2, warm: 2, festive: 1}},
@@ -361,8 +377,8 @@ window.FILM_QUIZ = {
       {t: "Awake enough for a normal film", tags: {long: -1}},
       {t: "Half asleep. Keep it short.", tags: {short: 3, long: -3}}]},
     {q: "Pick a look.", a: [
-      {t: "Drawn or made of clay", tags: {animated: 3}},
-      {t: "Old black and white", tags: {classic: 3}},
+      {t: "Drawn or stop motion", tags: {animated: 3}},
+      {t: "An old classic", tags: {classic: 3}},
       {t: "Something beautifully designed", tags: {design: 3}},
       {t: "Don't care. Just a good story.", tags: {}}]}
   ]
