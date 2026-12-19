@@ -175,6 +175,8 @@
           if (opt.avoid && opt.avoid[s] === o.id) return;
           if (clash(o, chosen) || clash(o, later)) return;
           if (o.needs && !chosen.some(function (c) { return c.id === o.needs; })) return;
+          // a place with routes (the walk) only comes after a stop it has a route from
+          if (o.routes && !(prev && o.routes[prev.id])) return;
           start = startAfter(plan, prev, times[i - 1], o, (o.times && o.times[s]) || [o.at[s]], opt.from);
         }
         if (start == null) return;

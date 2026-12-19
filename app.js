@@ -201,7 +201,8 @@ const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
 
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : retakeDropped(), rt = !ch && onDay() && store.retake[plan.id];
-  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}\n` + r.map(x => `${x.option.at[x.slot]} ${x.option.name}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${x.option.where})`).join("\n")
+  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
+      return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})`; }).join("\n")
     + off.map(o => `\nOff the plan: ${offLine(o)}`).join("");
 }
 
@@ -231,8 +232,11 @@ function bagBox(o, slot) {
   return `<div class="bag"><button type="button" class="bagbtn" data-slot="${esc(slot)}">${BAG}<span>${t ? "Draw another challenge" : "Draw a challenge"}</span></button><p class="challenge" role="status">${esc(t)}</p></div>`;
 }
 
-function card(x) {
+function card(x, i, day) {
   const o = x.option, lab = (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
+  // the walk: the loop from wherever the car is parked after the stop before
+  const prevId = i && day && day[i - 1] ? day[i - 1].option.id : null, rt = o.routes && prevId ? o.routes[prevId] : null;
+  const routeBox = rt ? `<div class="onnow"><p class="lab">Your loop</p><p class="ttl">${esc(rt.title)}</p><p>${esc(rt.path)}</p><p>${esc(rt.length)}. You end up back at the car.</p></div>` : "";
   const why = x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
   const badge = x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
   const warn = Planner.check(plan, o.id, o.at[x.slot]);
@@ -246,9 +250,9 @@ function card(x) {
     .concat(o.needsFree && freeNow(o, o.at[x.slot]) ? [`${o.at[x.slot]} was still free when Bubutchki checked at ${checkedAt()}`] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
   return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
-    <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p>
+    <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(rt ? "Starts and ends at " + rt.from : o.where)}</p>
     ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}
-    <p>${esc(o.pitch)}</p>${onNow}${filmBox}
+    <p>${esc(o.pitch)}</p>${onNow}${filmBox}${routeBox}
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
     ${bagBox(o, x.slot)}

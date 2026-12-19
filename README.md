@@ -36,6 +36,10 @@ The museums are in `plans.js` like every other place, with `kind: "museum"` so a
 
 To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost.
 
+## Going by car
+
+They usually go by car, so the travel lines between stops say how far it is to drive, not to walk. The walk is a loop that starts and ends where they parked for breakfast: `routes` in its entry has one route per breakfast place, the card shows the right one, and it only comes up after a stop it has a route for. A new breakfast place needs a route there too, or the walk won't follow it.
+
 ## Escape rooms and free times
 
 The two escape rooms (`needsFree` in `plans.js`) sell out, so they only come up at start times that are still free. `slots.json` lists the free times per day, and the app fetches it fresh right before it plans a day. It only trusts a check from the last three hours: without one, the escape rooms simply don't come up. On a planned day an hourly scheduled Claude task reads the free times from EscapeGame's schedule page and rewrites `slots.json`. Once his day has an escape room in it, it stays in his day even when the next check shows the time as taken (that's usually Loi's own booking).
@@ -59,6 +63,6 @@ After any change, run `node tools/check.js` and edit `VERSION` in `sw.js` so pho
 
 New questions go at the end of a plan, so answers saved before still line up. A plan can have up to 30 questions; the light string fits them all.
 
-Sound and vibration are in `feel.js`. The bell in the top corner turns both off, and tapping Bubutchki makes him purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
+Sound and vibration are in `feel.js`. Bubutchki's purr is the same real cat recording as in Bubutchki's Kitchen (`purr.mp3`), with a made-up purr if the file can't load. The bell in the top corner turns both off, and tapping Bubutchki makes him purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
 
 Plain HTML, CSS and JavaScript, no build step. Fonts: Atkinson Hyperlegible and Fredoka (SIL Open Font License, see `fonts/`).
