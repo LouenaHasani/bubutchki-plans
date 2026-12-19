@@ -133,7 +133,7 @@ window.PLACES = [
    facts: ["Open every day 10:00 to 20:00"],
    link: {href: "https://www.kunsthalle-muc.de/en/", text: "Tickets and what's on"},
    open: {hours: {other: ["10:00", "20:00"]}},
-   tags: {curious: 2, art: 1, indoors: 2, calm: 1}},
+   tags: {curious: 2, art: 1, indoors: 2, calm: 1, central: 1, adventurous: 1}},
   {id: "alte-pinakothek", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Alte Pinakothek", where: "Barer Straße 27, Maxvorstadt",
    pitch: "One of the great old masters galleries: around 700 paintings from the 14th to the 18th century, with Dürer, Raphael and Rubens, in huge skylit halls. While the Neue Pinakothek is shut, some of its best 19th century paintings hang on the ground floor.",
    facts: ["Sundays €4 until 4 April 2027, with the French exhibition included", "Open 10:00 to 18:00, Tuesdays and Wednesdays until 20:00, closed on Mondays"],

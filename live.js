@@ -29,7 +29,7 @@ window.LIVE = {
       {title: "Barcelona moderna. From Gaudí to Picasso", from: "2026-10-23", to: "2027-02-21",
        what: "About 160 paintings, prints, furniture and architecture models from Barcelona between 1880 and 1914, from Gaudí to the young Picasso.",
        tip: "More story than theory: a whole city reinventing itself, with furniture and building models next to the paintings.",
-       tags: {art: 3, design: 2, story: 2}},
+       tags: {art: 3, design: 3, story: 3}},
       {title: "Herlinde Koelbl. Points of View", from: "2027-03-12", to: "2027-08-29",
        what: "Five decades of photographs by Herlinde Koelbl, from The German Living Room to Traces of Power and Targets, shown with her interviews and some pictures never published before.",
        tip: "Head for Traces of Power: she photographed the same people in power, Angela Merkel among them, every year for eight years to see what power did to them.",
