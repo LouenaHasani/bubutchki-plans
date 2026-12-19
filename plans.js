@@ -28,7 +28,8 @@
    - kind: places of the same kind never appear twice in one day (e.g. two markets).
    - needs: only appears after another place the same day.
    - swapOnly: true means it never comes up in the day the quiz picks, only in a change of plans.
-   - film: true shows the day's film on the card (film in PLANS, below).
+     A list of slots, e.g. ["afternoon"], means that only in those slots.
+   - film: true shows the film on the card, and a link to the film questions (FILMS, below).
 
    PAIRS gives a small bonus when two places follow each other, with a line saying why.
    travel: minutes between them, if not the usual 30.
@@ -36,8 +37,8 @@
    PLANS holds the days. Each has a date, its own questions, and optional bookings:
    taste is what Loi knows he likes or doesn't, counted like a quiz answer before he starts.
    a booking fixes the time and shows a note, e.g. a table at 20:15. skip: [ids] hides places for that day.
-   film is the film for "A film at home" that day, as {title: "...", year: 2011, what: "one line on it"}.
-   Swap it for another whenever you like. Without it, the card says you pick one together.
+   film fixes the film for "A film at home" that day, as {title: "...", year: 2011, what: "one line on it"}.
+   Leave it out and he picks one on the day with the film questions.
    New answers go at the end of their question, so answers saved before still line up. An answer with
    last: true is still shown at the bottom of the list (e.g. "Let's not end up in a museum").
    To add a day, copy a plan, give it a new id and date, and open the app with #thatid at the end of the address.
@@ -171,17 +172,14 @@ window.PLACES = [
    facts: ["Opens at 18:00"],
    open: {hours: {other: ["18:00", "02:00"]}},
    tags: {cocktails: 3, classic: 3, treat: 2, cozy: 1, central: 1, lively: 1}},
-  {id: "homealone", slots: ["evening"], at: {evening: "19:00"}, stay: 150, about: true, name: "Home Alone night", where: "Home",
-   pitch: "Takeaway, blankets and this year's Home Alone.",
-   facts: ["Nothing to book"],
-   open: {dates: [["12-01", "12-31"]]},
-   tags: {homebody: 3, cozy: 2, festive: 1, calm: 1, value: 1}},
-  // Only for a change of plans: he can swap it in for whatever is still ahead, afternoon or evening.
-  {id: "filmnight", slots: ["afternoon", "evening"], at: {afternoon: "13:00", evening: "18:00"}, stay: 150, about: true, swapOnly: true, film: true, kind: "film",
+  // The quiz can pick it for the evening. In the afternoon it only comes up when he swaps it in during a change of plans.
+  // Which film is decided on the day, with the film questions below (or set one in the plan).
+  {id: "filmnight", slots: ["afternoon", "evening"], at: {afternoon: "13:00", evening: "18:30"}, stay: 150, about: true, swapOnly: ["afternoon"], film: true, kind: "film",
    name: "A film at home", where: "Home",
    pitch: "Head home, get the blankets out and put on a film.",
    facts: ["Nothing to book"],
-   tags: {film: 3, homebody: 2, cozy: 1, calm: 1}}
+   tags: {film: 3, homebody: 2, cozy: 1, calm: 1},
+   slotTags: {evening: {film: 3, homebody: 3, cozy: 2, calm: 1, value: 1}}}
 ];
 
 window.PAIRS = [
@@ -265,7 +263,7 @@ window.PLANS = [{
       {t: "Dinner out with a glass of wine", tags: {wine: 3, sharing: 1}},
       {t: "A proper cocktail somewhere classic", tags: {cocktails: 3, classic: 1, treat: 1}},
       {t: "Outside by a fire, late", tags: {fire: 3, alternative: 1}},
-      {t: "On the couch with a Christmas film", tags: {homebody: 3, festive: 1, cozy: 1}},
+      {t: "On the couch with a Christmas film", tags: {homebody: 3, festive: 1, cozy: 1, film: 1}},
       {t: "Right in the middle of the lights and noise", tags: {lively: 2, festive: 1}}]},
     {q: "Budget mood?", a: [
       {t: "Keep it sensible", tags: {value: 3}},
@@ -285,3 +283,87 @@ window.PLANS = [{
       {t: "Somewhere a real king lived", tags: {royal: 3, story: 1}}]}
   ]
 }];
+
+/* FILMS are the films "A film at home" can suggest. Each has: title, year, mins (how long it runs), what (one
+   line for him), and tags for what it's like. Films under 100 minutes count as short and from 125 minutes as
+   long, so the "How awake are you?" answers work on their own.
+   Tags: festive (3 Christmas, 1 wintry), funny, warm, mystery, clever, exciting, machines (inventions and how
+   things work), design (beautifully designed), animated, classic (old black and white).
+   Take a film out once you've seen it together. Left out on purpose: films already planned for another
+   day, It's a Wonderful Life (seen), Love Actually (neither of you liked it) and anything Harry Potter.
+   FILM_QUIZ: the questions he answers to pick one. taste counts like an answer before he starts. */
+window.FILMS = [
+  {id: "klaus", title: "Klaus", year: 2019, mins: 96,
+   what: "A lazy postman sent to a frozen island befriends a lonely toymaker, and between them they end up inventing Christmas. Hand drawn and beautiful.",
+   tags: {festive: 3, warm: 3, funny: 2, animated: 3, design: 2}},
+  {id: "muppet-christmas-carol", title: "The Muppet Christmas Carol", year: 1992, mins: 85,
+   what: "Dickens' ghost story told by the Muppets, with Michael Caine playing Scrooge completely straight.",
+   tags: {festive: 3, funny: 2, warm: 2, classic: 1}},
+  {id: "elf", title: "Elf", year: 2003, mins: 97,
+   what: "A man raised by Santa's elves at the North Pole goes to New York to find his real father.",
+   tags: {festive: 3, funny: 3, warm: 1}},
+  {id: "arthur-christmas", title: "Arthur Christmas", year: 2011, mins: 97,
+   what: "Santa's high tech delivery operation misses one child, so his clumsy younger son sets off in an old sleigh to put it right.",
+   tags: {festive: 3, funny: 3, machines: 2, animated: 3, warm: 1}},
+  {id: "holdovers", title: "The Holdovers", year: 2023, mins: 133,
+   what: "A grumpy teacher is stuck at his boarding school over Christmas 1970 with one student and the cook. Funny and bittersweet.",
+   tags: {festive: 2, warm: 3, funny: 1}},
+  {id: "die-hard", title: "Die Hard", year: 1988, mins: 132,
+   what: "A New York cop is trapped in a Los Angeles office tower on Christmas Eve when a gang takes it over.",
+   tags: {festive: 2, exciting: 3, funny: 1}},
+  {id: "shop-around-the-corner", title: "The Shop Around the Corner", year: 1940, mins: 99,
+   what: "Two clerks in a Budapest shop can't stand each other, without knowing they're secretly writing each other love letters. Black and white.",
+   tags: {festive: 2, warm: 2, funny: 2, classic: 3}},
+  {id: "paddington-2", title: "Paddington 2", year: 2017, mins: 103,
+   what: "Paddington is jailed for a theft he didn't commit and has to catch the real thief, a vain actor played by Hugh Grant.",
+   tags: {warm: 3, funny: 3, clever: 1, design: 1}},
+  {id: "hugo", title: "Hugo", year: 2011, mins: 126,
+   what: "A boy who secretly keeps the clocks running in a Paris station tries to fix a broken clockwork man, and finds a mystery about a forgotten film pioneer.",
+   tags: {machines: 3, mystery: 2, design: 2, warm: 2, festive: 1}},
+  {id: "knives-out", title: "Knives Out", year: 2019, mins: 130,
+   what: "A famous crime writer is found dead after his birthday party, and everyone in his awful family has a motive.",
+   tags: {mystery: 3, clever: 3, funny: 2}},
+  {id: "prestige", title: "The Prestige", year: 2006, mins: 130,
+   what: "Two rival magicians in Victorian London try to ruin each other over one trick, and Nikola Tesla builds a machine for one of them. Dark and full of twists.",
+   tags: {mystery: 3, clever: 3, machines: 2, exciting: 1}},
+  {id: "back-to-the-future", title: "Back to the Future", year: 1985, mins: 116,
+   what: "A teenager lands in 1955 in a scientist's time machine and has to make sure his parents still fall in love.",
+   tags: {machines: 3, funny: 2, exciting: 2, clever: 1}},
+  {id: "grand-budapest", title: "The Grand Budapest Hotel", year: 2014, mins: 99,
+   what: "A hotel concierge and his lobby boy get caught up in a stolen painting and a murder, up in the snowy mountains. Every shot looks designed.",
+   tags: {design: 3, funny: 3, mystery: 1, festive: 1}},
+  {id: "vengeance-most-fowl", title: "Wallace & Gromit: Vengeance Most Fowl", year: 2024, mins: 79,
+   what: "Wallace invents a smart garden gnome, and an old enemy, the penguin, has plans for it.",
+   tags: {machines: 3, funny: 3, animated: 3, clever: 1}},
+  {id: "apollo-13", title: "Apollo 13", year: 1995, mins: 140,
+   what: "An oxygen tank explodes on the way to the moon, and engineers on the ground have to work out how to bring three astronauts home.",
+   tags: {clever: 3, exciting: 3, machines: 2}},
+  {id: "orient-express", title: "Murder on the Orient Express", year: 1974, mins: 128,
+   what: "A train is stuck in a snowdrift, a passenger is murdered, and Poirot has one night to work out which of the others did it.",
+   tags: {mystery: 3, classic: 2, clever: 1, festive: 1}}
+];
+
+window.FILM_QUIZ = {
+  taste: {clever: 1},
+  questions: [
+    {q: "What kind of film night is it?", a: [
+      {t: "Christmas, all the way", tags: {festive: 3}},
+      {t: "Wintry is enough", tags: {festive: 1}},
+      {t: "No Christmas for once", tags: {festive: -2}}]},
+    {q: "What should the film do?", a: [
+      {t: "Make me laugh", tags: {funny: 3}},
+      {t: "Keep me guessing", tags: {mystery: 3, clever: 1}},
+      {t: "Get my pulse up", tags: {exciting: 3}},
+      {t: "Warm my heart", tags: {warm: 3}},
+      {t: "Show me how something works", tags: {machines: 3, clever: 1}}]},
+    {q: "How awake are you?", a: [
+      {t: "Wide awake. Long and twisty is fine.", tags: {long: 1, clever: 1}},
+      {t: "Awake enough for a normal film", tags: {long: -1}},
+      {t: "Half asleep. Keep it short.", tags: {short: 3, long: -3}}]},
+    {q: "Pick a look.", a: [
+      {t: "Drawn or made of clay", tags: {animated: 3}},
+      {t: "Old black and white", tags: {classic: 3}},
+      {t: "Something beautifully designed", tags: {design: 3}},
+      {t: "Don't care. Just a good story.", tags: {}}]}
+  ]
+};

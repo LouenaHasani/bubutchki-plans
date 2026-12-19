@@ -22,11 +22,12 @@ let dbPromise = null;
 const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null); if (!dbPromise) dbPromise = c.use("db").catch(() => null); return dbPromise; };
 
 /* last: his answers. days: the day those answers picked, kept as it was so new places never change it.
-   changes: every change of plans on top of that day, newest last. history: finished quizzes and changes. */
-let store = {last: {}, days: {}, changes: {}, history: []};
+   changes: every change of plans on top of that day, newest last. history: finished quizzes and changes.
+   film: the film he picked for "A film at home", per day. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : []};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 
@@ -159,9 +160,14 @@ function dropped() {
   return first.filter(x => x.option.booked && !ids.includes(x.option.id)).map(x => x.option);
 }
 
+/* the film for "A film at home": the one set in the plan, or the one he picked with the film questions */
+const FILMS = window.FILMS || [], FILM_QUIZ = window.FILM_QUIZ || null;
+const filmNow = () => plan.film || FILMS.find(f => store.film[plan.id] && f.id === store.film[plan.id].id) || null;
+const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
+
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : [];
-  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : ""}\n` + r.map(x => `${x.option.at[x.slot]} ${x.option.name}${x.option.film && plan.film ? `: ${plan.film.title}` : ""} (${x.option.where})`).join("\n")
+  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : ""}\n` + r.map(x => `${x.option.at[x.slot]} ${x.option.name}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${x.option.where})`).join("\n")
     + off.map(o => `\nOff the plan: ${o.name} (${o.booked.note || "booked"})`).join("");
 }
 
@@ -176,10 +182,11 @@ function card(x) {
   const warn = Planner.check(plan, o.id, o.at[x.slot]);
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
   const onNow = s ? `<div class="onnow"><p class="lab">On now, until ${esc(dateText(s.to))}</p><p class="ttl">${esc(s.title)}</p><p>${esc(s.what)}${s.tip ? " " + esc(s.tip) : ""}</p></div>` : "";
-  const fl = o.film ? plan.film : null;
-  const filmBox = fl ? `<div class="onnow"><p class="lab">The film</p><p class="ttl">${esc(fl.title)}${fl.year ? ` (${esc(String(fl.year))})` : ""}</p>${fl.what ? `<p>${esc(fl.what)}</p>` : ""}</div>` : "";
+  const fl = o.film ? filmNow() : null;
+  const filmBox = !o.film ? "" : fl ? `<div class="onnow"><p class="lab">The film</p><p class="ttl">${esc(fl.title)}${fl.year ? ` (${esc(String(fl.year))})` : ""}</p>${fl.what ? `<p>${esc(fl.what)}</p>` : ""}${fl.mins ? `<p>${runs(fl.mins)}</p>` : ""}</div>${plan.film || !FILM_QUIZ ? "" : `<p class="more"><a href="#film">Pick a different film</a></p>`}`
+    : FILM_QUIZ && FILMS.length ? `<p class="more"><a href="#film">Help me pick the film</a></p>` : "";
   const facts = (o.facts || []).filter(f => typeof f === "string" || Planner.during(plan.date, f.dates)).map(f => typeof f === "string" ? f : f.t)
-    .concat(o.film && !fl ? ["You pick the film together"] : [])
+    .concat(o.film && !fl && !(FILM_QUIZ && FILMS.length) ? ["You pick the film together"] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
   return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
     <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(o.where)}</p>
@@ -209,7 +216,7 @@ function result() {
   $("send").addEventListener("click", () => { F.tap(); sendDay(r); });
   $("again").addEventListener("click", () => {
     F.tap(); picks = []; step = 0; done = null; saveMsg = "";
-    delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; persist();
+    delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; delete store.film[plan.id]; persist();
     quiz(); window.scrollTo({top: 0});
   });
   const undo = $("undo");
@@ -280,6 +287,44 @@ function rework(rows, today, nm, fresh) {
   apply(next, use.length ? use : MOODS.filter(m => m.fresh).slice(0, 1));
 }
 
+/* the film questions: a few answers, then Bubutchki suggests a film. "Show me another" goes down his list. */
+let fpicks = [], fstep = 0, franked = null, fshown = 0;
+function filmView() {
+  showReplan(false);
+  hero("Pick the film", "A few questions, and Bubutchki finds a film for you.");
+  drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "open";
+  const qs = FILM_QUIZ.questions, q = qs[fstep];
+  view.innerHTML = `<section class="wrap quiz"><p class="qn">Film question ${fstep + 1} of ${qs.length}</p>
+    <h2 id="qh" tabindex="-1">${esc(q.q)}</h2>
+    <div class="ans">${q.a.map((a, i) => `<button type="button" data-i="${i}" class="${fpicks[fstep] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
+    <div class="row">${fstep ? `<button type="button" class="link" id="back">Back to the last question</button>` : `<a class="link" href="#">Back to my day</a>`}</div></section>`;
+  view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
+    fpicks[fstep] = +b.dataset.i; cheer(); F.answer(fstep);
+    if (fstep < qs.length - 1) { fstep++; filmView(); $("qh").focus({preventScroll: true}); }
+    else { franked = Planner.films(FILMS, FILM_QUIZ, fpicks); fshown = 0; filmPick(); F.done(); }
+  }));
+  const back = $("back"); if (back) back.addEventListener("click", () => { F.back(); fstep--; filmView(); });
+}
+function filmPick() {
+  const r = franked[fshown % franked.length], f = r.film;
+  hero("Pick the film", fshown ? "Here's another one." : "Here's Bubutchki's pick.");
+  if (cat) cat.dataset.face = "happy";
+  const why = r.reasons.length ? `Because you said ${said(r.reasons)}.` : "It's the next best fit.";
+  view.innerHTML = `<section class="wrap">
+    <div class="onnow"><p class="lab">${fshown ? "Another idea" : "Bubutchki's pick"}</p><p class="ttl" id="fh" tabindex="-1">${esc(f.title)} (${esc(String(f.year))})</p><p>${esc(f.what)}</p><p>${runs(f.mins)}</p></div>
+    <p class="why">${why}</p>
+    <div class="row"><button type="button" class="btn gold" id="take">That's the one</button><button type="button" class="btn" id="another">Show me another</button></div>
+    <div class="row"><button type="button" class="link" id="redo">Answer again</button><a class="link" href="#">Back to my day</a></div></section>`;
+  $("take").addEventListener("click", () => {
+    store.film[plan.id] = {id: f.id, picks: fpicks.slice(), at: Date.now()}; persist();
+    record({film: `${f.title} (${f.year})`}, "Saving the film for Loi...", "Saved. Loi can see the film.", "Saved on this phone. Send your day to Loi so she knows.");
+    F.done(); cheer(); location.hash = "";
+  });
+  $("another").addEventListener("click", () => { F.tap(); fshown++; filmPick(); });
+  $("redo").addEventListener("click", () => { F.back(); fpicks = []; fstep = 0; filmView(); });
+  window.scrollTo({top: 0}); $("fh").focus({preventScroll: true});
+}
+
 function apply(next, moods) {
   const t = now(), list = store.changes[plan.id] || (store.changes[plan.id] = []);
   list.push({day: pack(next), moods: moods.map(m => m.t), time: clock(t), at: Date.now()});
@@ -327,7 +372,8 @@ function finish() {
 }
 
 function listHTML(items) {
-  return items.map(v => `<li><h3>${esc(v.when)}${v.change ? ` <span class="badge">Change of plans</span>` : ""}</h3>
+  return items.map(v => `<li><h3>${esc(v.when)}${v.change ? ` <span class="badge">Change of plans</span>` : ""}${v.film ? ` <span class="badge">Film</span>` : ""}</h3>
+    ${v.film ? `<p class="said">${esc(v.film)}</p>` : ""}
     ${v.change ? `<p class="said">${esc(v.change)}</p>` : ""}
     ${(v.picks || []).map(p => `<div><b>${esc(p.slot)}:</b> ${esc(p.name)}</div>`).join("")}
     ${(v.off || []).map(n => `<div><b>Off the plan:</b> ${esc(n)}</div>`).join("")}
@@ -383,6 +429,7 @@ function route() {
   if (p && p !== plan) { plan = p; picks = []; step = 0; done = null; saveMsg = ""; }
   if (!done) restore();
   if (h === "change" && done) return changeView();
+  if (h === "film" && done && FILM_QUIZ && FILMS.length) { fpicks = []; fstep = 0; return filmView(); }
   done ? result() : quiz();
 }
 

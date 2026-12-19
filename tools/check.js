@@ -61,6 +61,17 @@ for (const p of PAIRS) {
 }
 for (const plan of PLANS) plan.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`${plan.id} question ${i + 1}`, t)));
 MOODS.forEach(m => style(`plans.js mood ${m.id}`, m.t));
+// films for "A film at home", and the questions that pick one
+const FILM_TAGS = ["festive", "funny", "warm", "mystery", "clever", "exciting", "machines", "design", "animated", "classic"];
+const filmIds = new Set();
+for (const f of (typeof FILMS !== "undefined" ? FILMS : [])) {
+  const w = `plans.js film ${f.id}`;
+  if (!f.id || filmIds.has(f.id)) problems.push(`${w}: needs its own id`); filmIds.add(f.id);
+  if (!f.title || !/^\d{4}$/.test(String(f.year)) || !(f.mins > 0) || !f.what) problems.push(`${w}: needs title, year, mins and what`);
+  Object.keys(f.tags || {}).forEach(k => { if (!FILM_TAGS.includes(k)) problems.push(`${w}: unknown tag ${k}`); });
+  style(w, f.title); style(w, f.what);
+}
+if (typeof FILM_QUIZ !== "undefined") FILM_QUIZ.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`plans.js film question ${i + 1}`, t)));
 for (const plan of PLANS) if (plan.film) {
   const f = plan.film;
   if (!f.title || typeof f.title !== "string") problems.push(`${plan.id} film: needs a title`);
@@ -74,7 +85,7 @@ for (const plan of PLANS) {
   let bad = 0;
   for (let n = 0; n < 3000; n++) {
     const d = P.best(plan, qs.map(q => Math.floor(rnd() * q.a.length)));
-    if (d.length !== prepared.slots.length || d.some(x => x.option.swapOnly)) { bad++; continue; }
+    if (d.length !== prepared.slots.length || d.some(x => x.option.swapOnly && (x.option.swapOnly === true || x.option.swapOnly.includes(x.slot)))) { bad++; continue; }
     for (let k = 1; k < d.length; k++) {
       const a = d[k - 1].option, b = d[k].option;
       if (P.mins(b.at[d[k].slot]) < P.mins(a.at[d[k - 1].slot]) + (a.stay || 120)) bad++;

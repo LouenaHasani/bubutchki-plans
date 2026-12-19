@@ -159,7 +159,7 @@
         if (f) {
           start = f.done ? mins(f.at) : startAfter(plan, prev, times[i - 1], o, f.at ? [f.at] : (o.times && o.times[s]) || [o.at[s]], null);
         } else {
-          if (o.swapOnly && !opt.swap) return;
+          if (o.swapOnly && !opt.swap && (o.swapOnly === true || o.swapOnly.indexOf(s) >= 0)) return;
           if (opt.avoid && opt.avoid[s] === o.id) return;
           if (clash(o, chosen) || clash(o, later)) return;
           if (o.needs && !chosen.some(function (c) { return c.id === o.needs; })) return;
@@ -272,7 +272,28 @@
     return null;
   }
 
-  var api = {best: best, rebuild: rebuild, replan: replan, prepare: prepare, openAt: openAt, check: check,
+  // The films for "A film at home", best first, each with the two answers that count most for it.
+  // Films under 100 minutes count as short, from 125 minutes as long.
+  function films(list, quiz, picks) {
+    var qs = quiz.questions, t = {}, base = quiz.taste || {};
+    for (var k in base) t[k] = base[k];
+    picks.forEach(function (ai, qi) { var a = qs[qi] && qs[qi].a[ai]; if (a) for (var k in a.tags) t[k] = (t[k] || 0) + a.tags[k]; });
+    return list.map(function (f, i) {
+      var g = copy(f.tags || {});
+      g.short = f.mins <= 100 ? 2 : 0; g.long = f.mins >= 125 ? 2 : 0;
+      var reasons = [];
+      picks.forEach(function (ai, qi) {
+        var a = qs[qi] && qs[qi].a[ai], c = 0;
+        if (!a) return;
+        for (var k in a.tags) c += a.tags[k] * (g[k] || 0);
+        if (c > 0) reasons.push({t: a.t, c: c});
+      });
+      reasons.sort(function (x, y) { return y.c - x.c; });
+      return {film: f, score: score(g, t), order: i, reasons: reasons.slice(0, 2).map(function (r) { return r.t; })};
+    }).sort(function (x, y) { return y.score - x.score || x.order - y.order; });
+  }
+
+  var api = {films: films, best: best, rebuild: rebuild, replan: replan, prepare: prepare, openAt: openAt, check: check,
     tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;
