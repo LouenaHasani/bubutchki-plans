@@ -177,6 +177,8 @@
     for (var i = 0; i < wants.length; i++) { var w = mins(wants[i]); if (w >= earliest) return w; }
     if (!o.about) return null;
     var m = Math.ceil(earliest / 15) * 15;
+    // nothing starts after midnight: that would be the next day
+    if (m >= 24 * 60) return null;
     return openAt(o, plan.date, hhmm(m), o.stay || 120) ? m : null;
   }
 
@@ -194,11 +196,21 @@
     // kind can be one word or a list: a stop that is two things at once clashes with either
     function kinds(o) { return [].concat(o.kind || []); }
     function clash(o, others) { var k = kinds(o); return others.some(function (c) { return c.id === o.id || kinds(c).some(function (x) { return k.indexOf(x) >= 0; }); }); }
+    // the places for each slot, and the most each slot could still add: a branch that can't beat the best day
+    // found so far stops early. It only skips days that would lose or tie, so the day it finds stays the same.
+    var cand = slots.map(function (s) { return fixed[s] ? [fixed[s].o] : plan.options.filter(function (o) { return o.slots.indexOf(s) >= 0; }); });
+    var bonus = (opt.prefer ? 0.5 : 0) + Math.max.apply(null, [0].concat((plan.pairs || []).map(function (p) { return p.bonus || 0; })));
+    var rest = [0];
+    for (var j = slots.length - 1; j >= 0; j--) {
+      var m = Math.max.apply(null, [-Infinity].concat(cand[j].map(function (o) { return fitOf(o, slots[j]); })));
+      rest.unshift(rest[0] + (m === -Infinity ? 0 : m) + bonus);
+    }
     function walk(i, chosen, times, score) {
       if (i === slots.length) { if (!top || score > top.score) top = {score: score, chosen: chosen.slice(), times: times.slice()}; return; }
+      if (top && score + rest[i] <= top.score) return;
       var s = slots[i], f = fixed[s], prev = chosen[i - 1];
       var later = slots.slice(i + 1).map(function (x) { return fixed[x] && fixed[x].o; }).filter(Boolean);
-      var cands = f ? [f.o] : plan.options.filter(function (o) { return o.slots.indexOf(s) >= 0; });
+      var cands = cand[i];
       cands.forEach(function (o) {
         var start;
         if (f) {

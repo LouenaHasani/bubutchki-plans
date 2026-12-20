@@ -652,6 +652,37 @@ window.CHALLENGES = {
    note says to book ahead. The Aosta quiz is in CITIES.aosta, below. */
 
 window.AOSTA = [
+  // Breakfast
+  {id: "ao-breakfast", again: true, slots: ["breakfast"], at: {breakfast: "09:00"}, stay: 45, about: true, kind: "breakfast", drive: 0,
+   name: "Breakfast at the flat", where: "Where you're staying",
+   pitch: "Coffee from the moka pot, bread and jam, and the day ahead over a second cup.",
+   facts: ["Nothing to book", {t: "Shops are shut today, so buy breakfast the day before", dates: [["12-25", "12-26"], ["01-01", "01-01"]]}],
+   tags: {pyjamas: 4, homebody: 1, calm: 1, value: 2}},
+  {id: "ao-slow", again: true, slots: ["breakfast"], at: {breakfast: "09:00"}, stay: 180, about: true, kind: "home", drive: 0,
+   name: "A slow morning", where: "Where you're staying",
+   pitch: "No alarm and no plans until lunch. Sleep in, have breakfast whenever, read the next chapter of Lupin together, or do a page of the puzzle book.",
+   facts: ["Nothing to book"],
+   open: {hours: {other: ["07:00", "14:30"]}},
+   tags: {sleepin: 4, homebody: 2, calm: 2, cozy: 1, active: -2}},
+  {id: "ao-mafrica", slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+   name: "Pasticceria Mafrica", where: "Via de Tillier 38, in the old town", maps: "Pasticceria Mafrica, Via Jean Baptiste de Tillier 38, Aosta",
+   pitch: "A family pastry shop and bar in the middle of the old town, one of the four bars in Aosta that Gambero Rosso says not to miss. Strong espresso, butter croissants, krapfen, kipferl and pain au chocolat, and upstairs a little room with a big window onto the mountains. Across the street, at number 31, the same family has a chocolate shop and gelateria.",
+   facts: ["Two Torte, the second highest mark, in Gambero Rosso's guide to Italy's pastry shops", "Its holiday opening hours weren't published, so check before you go"],
+   tags: {coffee: 4, sweet: 2, classic: 2, views: 1, town: 1},
+   slotTags: {afternoon: {sweet: 4, cozy: 2, treat: 1, classic: 1, views: 1, town: 2, indoors: 1}}},
+  {id: "ao-bovio", slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+   name: "La Pâtisserie Bovio", where: "Piazza Chanoux 34, the main square", maps: "La Pâtisserie Bovio, Piazza Émile Chanoux 34, Aosta",
+   pitch: "Bakers in Aosta since 1927. Their bar and pastry shop on the main square does breakfast looking out at the Christmas market, and in the afternoon hot chocolate and ice cream.",
+   facts: ["Vegan croissants and plant milk too", "Another of the four bars in Aosta that Gambero Rosso says not to miss", "Its holiday opening hours weren't published, so check before you go"],
+   tags: {coffee: 4, classic: 2, sweet: 1, veggie: 1, festive: 1, town: 1},
+   slotTags: {afternoon: {sweet: 4, cozy: 2, classic: 1, festive: 1, veggie: 1, town: 2, indoors: 1}}},
+  {id: "ao-quot", slots: ["breakfast"], at: {breakfast: "10:00"}, stay: 75, about: true, kind: "cafe", drive: 0,
+   name: "A late breakfast at Quot", where: "Piazza Chanoux 12, the main square", maps: "Quot Café Green Bar, Piazza Émile Chanoux 12, Aosta",
+   pitch: "The closest Aosta gets to brunch. A café bar on the main square with a green menu: vegetarian sandwiches, quinoa salads and fresh pasta as well as coffee and pastries, so a slow breakfast can turn into an early lunch.",
+   facts: ["Plenty of vegetarian dishes", "Closed on Thursdays, according to the tourist board"],
+   open: {days: ["mon", "tue", "wed", "fri", "sat", "sun"], hours: {sun: ["08:00", "23:59"], other: ["07:30", "23:59"]}},
+   tags: {brunch: 4, veggie: 2, calm: 1, town: 1}},
+
   // The day out
   {id: "ao-skyway", once: true, slots: ["out"], at: {out: "10:00"}, stay: 270, about: true, kind: "mountain", drive: 45, side: "west",
    name: "Skyway Monte Bianco", where: "Pontal d'Entrèves, just past Courmayeur", maps: "Skyway Monte Bianco, Strada Statale 26 dir 48, Courmayeur",
@@ -663,7 +694,7 @@ window.AOSTA = [
    tags: {clear: 4, views: 4, adventurous: 2, treat: 2, clever: 1, outdoors: 1, active: 1, drive: 2, homebody: -3}},
   {id: "ao-pila", once: true, slots: ["out"], at: {out: "10:00"}, stay: 240, about: true, kind: "mountain", drive: 0,
    name: "Up to the Stella di Pila by gondola", where: "The gondola leaves from Aosta itself", maps: "Telecabina Aosta Pila, Aosta",
-   pitch: "No driving today. A gondola takes you from Aosta up to Pila in 18 minutes, and since last winter a second one carries on to the Stella di Pila at 2,700 m, on the ridge towards the Cogne valley. Lunch up top with the whole valley below you, a walk in the snow at Pila, then float back down into town.",
+   pitch: "No driving today. A gondola takes you from Aosta up to Pila in 18 minutes, and since last winter a second one carries on to the Stella di Pila at 2,723 m, on the ridge towards the Cogne valley. Lunch up top with the whole valley below you, a walk in the snow at Pila, then float back down into town.",
    facts: ["Two gondolas, about half an hour from town to the top", "There's a gondola only ticket for people who don't ski. Last winter it came with a three course lunch at the bistro up top",
      "The gondolas run from about 8:30 to 17:30, the upper one stops a little earlier"],
    open: {dates: [["2026-11-28", "2027-05-02"]], hours: {other: ["08:30", "16:45"]}},
@@ -703,33 +734,44 @@ window.AOSTA = [
    facts: ["Ten minutes' drive from Aosta", "€8 each, with guided visits every half hour", "Open 10:00 to 13:00 and 14:00 to 17:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "17:00"]}, closedOn: ["12-25", "01-01"]},
    tags: {royal: 3, castle: 3, story: 2, curious: 1, indoors: 1, near: 3}},
+  {id: "ao-aymavilles", once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 75, about: true, kind: "castle", drive: 10, side: "south",
+   name: "Aymavilles Castle", where: "Aymavilles, where the road to Cogne starts", maps: "Castello di Aymavilles, Aymavilles",
+   pitch: "A white castle on a hill of vineyards: a medieval fortress with four round towers that the Challant family turned into an elegant home in the 1700s, with balustrades and balconies. It reopened in 2022 after 18 years of restoration. Inside are 18 rooms on four floors with the collections of the Académie Saint-Anselme, the valley's old learned society, and round it a terraced park.",
+   facts: ["Ten minutes' drive from Aosta", "€10 each, and you go round on your own. Allow about an hour", "Open 10:00 to 18:00, closed on Mondays"],
+   open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}, closedOn: ["12-25", "01-01"]},
+   tags: {castle: 4, story: 2, curious: 2, views: 1, near: 3, indoors: 1}},
+  {id: "ao-catwalk", slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "13:30"}, stay: 90, about: true, kind: "walk", drive: 15, side: "east",
+   name: "A walk with the cat along the Ru Souverou", where: "Quart, from the monastery car park", maps: "Monastero Mater Misericordiae, Quart",
+   pitch: "Above Quart an old irrigation channel, a ru, runs along the hillside, and the wide farm track beside it climbs only 40 m in all. It's quiet, there's something to sniff at every step and the whole valley lies below, so the cat can walk on the lead while it's curious and ride in the backpack when it's had enough. It starts at the Carmelite monastery, and a flat path behind it leads on to Quart castle.",
+   facts: ["About 15 minutes' drive from Aosta", "3.5 km there and back, about an hour at a human pace. Plan for more with a cat",
+     "Easy, on a wide farm track, and walkable all year", "Free",
+     "Go around midday, when it's warmest. If there's snow or ice, the backpack does the walking",
+     "Other walkers may have dogs, so keep the backpack ready"],
+   open: {hours: {other: ["10:00", "16:00"]}},
+   tags: {cat: 4, outdoors: 1, calm: 1, nature: 1, value: 1, near: 1}},
 
   // In town, morning or afternoon
   {id: "ao-roman", once: true, slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "14:30"}, stay: 105, about: true, kind: "museum", drive: 0,
    name: "Roman Aosta underground", where: "The cathedral square and Piazza Roncas", maps: "Criptoportico forense, Aosta",
    pitch: "Aosta was a Roman town, and some of it is still down below. Under the cathedral square runs the Criptoportico, a long, dim, vaulted gallery 2,000 years old, and nobody knows for sure what it was for. Five minutes away the archaeology museum, the MAR, shows how the town was laid out, with the foundations of a Roman gate in its basement.",
-   facts: ["One €5 ticket gets you into both, and into the church of San Lorenzo", "The Criptoportico is open 10:00 to 13:00 and 14:00 to 17:00, the museum until 18:00"],
+   facts: ["One €5 ticket gets you into both, and into the church of San Lorenzo", "The Criptoportico is open 10:00 to 13:00 and 14:00 to 17:00, the museum until 18:00",
+     "The MAR was one of the first museums here with a route for blind visitors: Braille panels, a guide path in the floor, magnifying glasses and copies of finds to touch"],
    open: {hours: {other: ["10:00", "17:00"]}, closedOn: ["12-25", "01-01"]},
    tags: {mystery: 3, curious: 3, story: 2, clever: 1, indoors: 2, calm: 1, value: 3, town: 2}},
   {id: "ao-megalith", once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 90, about: true, kind: "museum", drive: 0,
-   name: "The megalithic site of Saint-Martin-de-Corléans", where: "The west side of Aosta", maps: "Area megalitica, Corso Saint-Martin-de-Corléans, Aosta",
-   pitch: "Found by chance in 1969, when diggers started on a block of flats: a sacred site used for thousands of years, from more than 5,000 years ago. Under one huge roof are standing stones carved as people with belts, necklaces and daggers, stone tombs, and the furrows a ritual plough left in the ground.",
-   facts: ["€7 each. Open 10:00 to 18:00, closed on Mondays", "Ten minutes by car from the centre, or about 25 minutes on foot"],
+   name: "The MegaMuseo, the megalithic site of Saint-Martin-de-Corléans", where: "The west side of Aosta", maps: "Area megalitica, Corso Saint-Martin-de-Corléans, Aosta",
+   pitch: "Found by chance in 1969, when diggers started on a block of flats: a sacred site used for thousands of years, from more than 5,000 years ago. Under one huge roof, with 500 lights that go from dawn to dusk to night, are standing stones carved as people with belts, necklaces and daggers, stone tombs, and the furrows a plough left in the ground more than 6,300 years ago.",
+   facts: ["€7 each. Open 10:00 to 18:00, closed on Mondays. Last entry an hour and a half before closing", "Ten minutes by car from the centre, or about 25 minutes on foot",
+     "Tactile models and Braille texts, for visitors who can't see"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}, closedOn: ["12-25", "01-01"]},
    tags: {mystery: 4, curious: 3, clever: 1, story: 1, indoors: 2, calm: 1, town: 1}},
   {id: "ao-wander", again: true, slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "15:30"}, stay: 90, about: true, kind: "wander", drive: 0,
    name: "A wander through the old town", where: "Starting at the Arco d'Augusto", maps: "Arco d'Augusto, Aosta",
-   pitch: "Through the Roman arch of Augustus and the double Porta Praetoria gate, along the pedestrian Via Sant'Anselmo and Via de Tillier with their little shops, cafés and delis, past the 22 m high wall of the Roman theatre to the old church and cloister of Sant'Orso. No plan, just looking in windows.",
-   facts: ["Free, and as long or short as you like",
+   pitch: "Through the Roman arch of Augustus and the double Porta Praetoria gate, along the pedestrian Via Sant'Anselmo and Via de Tillier with their little shops, cafés and delis, past the 22 m high wall of the Roman theatre to Sant'Orso, whose cloister has carved capitals telling Bible stories, and on to the cathedral. Just past the arch, the Roman bridge Pont de Pierre now crosses dry ground, because the river moved. No plan, just looking in windows.",
+   facts: ["Free, and as long or short as you like", "After dark the Roman ruins are lit up, so they're worth passing again in the evening",
      {t: "Most shops are shut today, so it's a walk for the streets and the lights, not the shops", dates: [["12-25", "12-26"], ["01-01", "01-01"]]},
      {t: "The middle of the old town is for walking, so park at the edge", mode: "car"}],
    tags: {wander: 4, calm: 2, outdoors: 2, value: 3, town: 3, story: 1, festive: 1, curious: 1}},
-  {id: "ao-slow", again: true, slots: ["out"], at: {out: "10:00"}, stay: 180, about: true, kind: "home", drive: 0,
-   name: "A slow morning", where: "Where you're staying",
-   pitch: "No alarm and no plans until the afternoon. Sleep in, read the next chapter of Lupin together, or do a page of the puzzle book.",
-   facts: ["Nothing to book"],
-   open: {hours: {other: ["07:00", "14:30"]}},
-   tags: {homebody: 4, calm: 3, cozy: 2, active: -2, drive: -2}},
 
   // Afternoon
   {id: "ao-bard", once: true, slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 195, about: true, kind: "museum", drive: 45, side: "east",
@@ -752,17 +794,32 @@ window.AOSTA = [
    tags: {wander: 3, views: 2, festive: 1, sweet: 1, treat: 1, lively: 1, clear: 1, drive: 1}},
   {id: "ao-market", again: true, slots: ["afternoon"], at: {afternoon: "16:00"}, stay: 90, about: true, kind: "market", drive: 0,
    name: "Marché Vert Noël", where: "Piazza Chanoux, the main square", maps: "Piazza Émile Chanoux, Aosta",
-   pitch: "Aosta's Christmas market turns the main square into an alpine village of wooden chalets, with local crafts, cheese, sweets and something hot to drink, under the big tree.",
-   facts: ["Free, every day 10:00 to 20:00", {t: "On Christmas Day it opens at 15:00", dates: [["12-25", "12-25"]]}, {t: "On New Year's Day it opens at 11:00", dates: [["01-01", "01-01"]]},
+   pitch: "Aosta's Christmas market turns the main square into an alpine village of wooden chalets under the big tree: wood carvers turning logs into figures, fontina and mountain cheeses, pastries, and something hot to drink.",
+   facts: ["Free, every day 10:00 to 20:00", "In past years the Alpini poured vin brulé and apple juice for a donation to charity",
+     "Last winter there was also an outdoor ice rink in Piazza Narbonne, a few minutes away", {t: "On Christmas Day it opens at 15:00", dates: [["12-25", "12-25"]]}, {t: "On New Year's Day it opens at 11:00", dates: [["01-01", "01-01"]]},
      {t: "The middle of the old town is for walking, so park at the edge", mode: "car"}],
    open: {dates: [["2026-11-21", "2027-01-06"]], hours: {other: ["10:00", "20:00"], "12-25": ["15:00", "20:00"], "01-01": ["11:00", "20:00"]}},
    tags: {festive: 4, lights: 2, lively: 2, outdoors: 2, value: 2, town: 2, sweet: 1, wander: 1, snow: 1}},
-  {id: "ao-nazionale", slots: ["afternoon"], at: {afternoon: "16:00"}, stay: 60, about: true, kind: "cafe", drive: 0,
+  {id: "ao-nazionale", slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 60, about: true, kind: "cafe", drive: 0,
    name: "Pastries at Caffè Nazionale", where: "Piazza Chanoux 9", maps: "Paolo Griffa al Caffè Nazionale, Piazza Chanoux 9, Aosta",
    pitch: "Aosta's grand old café on the main square, brought back to life in 2022 by the chef and pastry chef Paolo Griffa. Sit down for his pastries, chocolates and a hot chocolate while the square outside does Christmas.",
    facts: ["Top marks in Gambero Rosso's guide to Italy's bars", "Open every day from 7:00"],
    open: {hours: {tue: ["07:00", "20:30"], wed: ["07:00", "20:30"], other: ["07:00", "21:00"]}},
-   tags: {sweet: 4, treat: 2, cozy: 2, classic: 2, town: 2, calm: 1, indoors: 1}},
+   tags: {sweet: 4, treat: 2, cozy: 2, classic: 2, town: 2, calm: 1, indoors: 1},
+   slotTags: {breakfast: {coffee: 4, treat: 2, sweet: 1, classic: 1, town: 1}}},
+  {id: "ao-erbavoglio", slots: ["afternoon"], at: {afternoon: "15:30"}, stay: 60, about: true, kind: "cheese", drive: 0,
+   name: "Cheese tasting at ErbaVoglio's Antica Latteria", where: "Rue Monseigneur de Sales 14, on the corner of the cathedral square", maps: "ErbaVoglio Antica Latteria, Via Monsignor de Sales 14, Aosta",
+   pitch: "An old dairy shop by the cathedral with the last cheese ageing cellar left in Aosta. Its owner, Stefano Lunardi, knows his cheeses and his mountain herbs, and the shop sells the alpine fontinas that win the valley's yearly Modon d'Or prize. Book a tasting and try fontina young and well aged, side by side.",
+   facts: ["Book the tasting ahead: +39 0165 31187 or info@erbavoglio.food", "Prices and opening hours weren't published, so ask when you book"],
+   open: {closedOn: ["12-25", "12-26", "01-01"]},
+   tags: {cheese: 4, fondue: 1, curious: 2, classic: 1, treat: 1, town: 2, indoors: 1}},
+  {id: "ao-grosjean", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "wine", drive: 15, side: "east",
+   name: "Wine tasting at Grosjean Vins", where: "Ollignan, above Quart", maps: "Grosjean Vins, Quart",
+   pitch: "A family winery on the slopes above Quart, started by grandfather Dauphin Grosjean in 1968 and organic since 2011. A walk through the cellar, then the valley's own grapes in the heated tasting room: Fumin, Cornalin and Prëmetta, with cheese and cured meats to go with them.",
+   facts: ["About 15 minutes' drive from Aosta", "Three wines from about €28 each, five from about €38", "Monday to Saturday, booked at least a day ahead on their website or by WhatsApp on +39 379 1289169",
+     "Whoever drives only sips"],
+   open: {days: ["mon", "tue", "wed", "thu", "fri", "sat"], hours: {other: ["14:00", "18:00"]}, closedOn: ["12-25", "12-26", "01-01"]},
+   tags: {wine: 3, curious: 2, story: 1, treat: 1, near: 2, indoors: 1}},
   {id: "ao-voltaire", slots: ["afternoon", "evening"], at: {afternoon: "18:00", evening: "19:30"}, stay: 90, about: true, kind: "wine", drive: 0,
    name: "Wine at Cabernet Voltaire", where: "Via Trottechien 14b, at the edge of the old town", maps: "Cabernet Voltaire, Via Trottechien 14b, Aosta",
    pitch: "A small wine bar and shop for wines with character: small growers from the valley and good French and Italian bottles, lots of them by the glass, with plates of cheese and small dishes to go with them.",
@@ -783,6 +840,19 @@ window.AOSTA = [
    facts: ["Book ahead", "Closed on Sunday evenings and Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat"], hours: {other: ["19:30", "22:00"]}},
    tags: {veggie: 4, adventurous: 2, calm: 2, cozy: 1, indoors: 1, town: 2}},
+  {id: "ao-sapori", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+   name: "Valley food without meat at Sapori di Casa", where: "Via Marché-Vaudan 15, old town", maps: "Sapori di Casa, Via Marché-Vaudan 15, Aosta",
+   pitch: "A cosy, good value trattoria with a separate vegan menu over several courses, so the valley's dishes come without meat: chestnut gnocchi with a mushroom sauce, polenta with porcini, a chickpea cream to start and a warm cake to finish.",
+   facts: ["Ask for the vegan menu and say clearly what you want: diners have had dishes mixed up", "Closed on Tuesdays", "Book ahead"],
+   open: {days: ["mon", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:00", "22:00"]}},
+   tags: {veggie: 3, classic: 2, hearty: 2, cozy: 2, value: 2, town: 2}},
+  {id: "ao-forum", slots: ["evening", "late"], at: {evening: "19:30", late: "21:30"}, stay: 105, about: true, kind: "forum", drive: 0,
+   name: "Ad Forum, in the old Roman forum", where: "Via Monsignor de Sales 11, by the cathedral", maps: "Ad Forum, Via Monsignor de Sales 11, Aosta",
+   pitch: "A restaurant, wine bar and cocktail bar that rises out of the ruins of the Roman forum, with a garden ringed by old monuments and the mountains behind. The cooking is from the valley, gnocchi is the house dish, and the vegan and vegetarian dishes are clearly marked. It's also a good place for a last cocktail or a glass of wine from the valley.",
+   facts: ["Several clearly marked vegan dishes, with seitan and tempeh", "Most dishes about €20 to €30", "Closed on Mondays", "Book ahead for dinner"],
+   open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:00", "23:59"]}},
+   tags: {veggie: 2, story: 3, treat: 2, wine: 1, cozy: 1, town: 2},
+   slotTags: {late: {cocktails: 3, wine: 2, story: 1, cozy: 1, town: 1}}},
   {id: "ao-nando", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Fondue at Osteria da Nando", where: "Via Sant'Anselmo 99, old town", maps: "Osteria da Nando, Via Sant'Anselmo 99, Aosta",
    pitch: "The same family has run it since 1957, in the pedestrian heart of the old town. Food from the valley: cheese fondue, polenta, cured meats with fontina, fondue bourguignonne, and rothia for dessert, a white wine custard over spiced bread.",
@@ -800,6 +870,24 @@ window.AOSTA = [
    pitch: "Takeaway or something good from a deli, the sofa, a blanket and a film.",
    facts: ["Nothing to book", {t: "Shops are shut today, so get the food in the day before", dates: [["12-25", "12-26"], ["01-01", "01-01"]]}],
    tags: {film: 3, homebody: 3, cozy: 2, calm: 2, value: 2}},
+
+  // After dinner
+  {id: "ao-101bar", slots: ["late"], at: {late: "21:30"}, stay: 60, about: true, kind: "bar", drive: 0,
+   name: "Cocktails at 101bar", where: "Via Édouard Aubert, in the old town", maps: "101bar, Via Edouard Aubert, Aosta",
+   pitch: "A cocktail bar in the middle of the old town with good music, low lights and a certificate of excellence from the Italian Barista Federation. Ask for a gin and tonic with Gin-Up, a gin made for the bar that you only get here.",
+   facts: ["Open every evening until 2:00", "Cocktails about €9 to €22"],
+   open: {hours: {other: ["16:00", "23:59"]}},
+   tags: {cocktails: 4, gin: 2, lively: 2, music: 1, town: 1}},
+  {id: "ao-baretto", slots: ["late"], at: {late: "21:30"}, stay: 60, about: true, kind: "bar", drive: 0,
+   name: "Gin at Il Baretto di Sant'Orso", where: "Via Sant'Orso 1A, by the church of Sant'Orso", maps: "Il Baretto di Sant'Orso, Via Sant'Orso 1, Aosta",
+   pitch: "A little gin bar in the old Sant'Orso quarter, with friendly hosts and careful drinks. Try the wasabi gin with ginger beer.",
+   facts: ["Its opening hours weren't published, so check it's open before you go"],
+   tags: {gin: 4, cocktails: 2, cozy: 2, calm: 1, town: 1}},
+  {id: "ao-bed", again: true, slots: ["late"], at: {late: "21:30"}, stay: 30, about: true, kind: "bed", drive: 0,
+   name: "Off to bed", where: "Where you're staying",
+   pitch: "Nothing more tonight. A cup of tea, a chapter of Lupin, and sleep.",
+   facts: ["Nothing to book"],
+   tags: {bed: 4, homebody: 1, calm: 1}},
 
   // Midnight, on New Year's Eve
   {id: "ao-nye-town", again: true, slots: ["midnight"], at: {midnight: "22:30"}, stay: 150, about: true, kind: "nye", drive: 0,
@@ -833,7 +921,11 @@ window.AOSTA_PAIRS = [
   {a: "ao-market", b: "ao-cibo", bonus: 1, travel: 5, why: "Via de Tillier runs off Piazza Chanoux, a minute from the market.", walk: "Via de Tillier runs off Piazza Chanoux, a minute from the market."},
   {a: "ao-market", b: "ao-nando", bonus: 1, travel: 10, why: "Via Sant'Anselmo is a few minutes' walk from the square.", walk: "Via Sant'Anselmo is a few minutes' walk from the square."},
   {a: "ao-nazionale", b: "ao-cibo", bonus: 1, travel: 5, why: "Via de Tillier runs off Piazza Chanoux, a minute away.", walk: "Via de Tillier runs off Piazza Chanoux, a minute away."},
-  {a: "ao-voltaire", b: "ao-cibo", bonus: 1, travel: 10, why: "A short walk into the old town.", walk: "A short walk into the old town."}
+  {a: "ao-voltaire", b: "ao-cibo", bonus: 1, travel: 10, why: "A short walk into the old town.", walk: "A short walk into the old town."},
+  {a: "ao-roman", b: "ao-erbavoglio", bonus: 2, travel: 5, why: "The Criptoportico is under the cathedral square, and the cheese cellar is on its corner.", walk: "The Criptoportico is under the cathedral square, and the cheese cellar is on its corner."},
+  {a: "ao-erbavoglio", b: "ao-forum", bonus: 1, travel: 5, why: "Ad Forum is a few doors along the same street.", walk: "Ad Forum is a few doors along the same street."},
+  {a: "ao-bovio", b: "ao-market", bonus: 1, travel: 5, why: "The market is right outside.", walk: "The market is right outside."},
+  {a: "ao-market", b: "ao-sapori", bonus: 1, travel: 10, why: "A few minutes' walk from the square.", walk: "A few minutes' walk from the square."}
 ];
 
 (function () {
@@ -844,6 +936,11 @@ window.AOSTA_PAIRS = [
       {t: "It's snowing.", tags: {snow: 3, cozy: 1, clear: -2}},
       {t: "Grey, with low cloud", tags: {clear: -4, indoors: 2, cozy: 1}},
       {t: "No idea. We're still in bed.", tags: {homebody: 2, calm: 1}}]},
+    morning: {q: "How should the morning start?", a: [
+      {t: "Cappuccino and a cornetto at a real pastry bar", tags: {coffee: 4, classic: 1}},
+      {t: "A long, late breakfast that turns into lunch", tags: {brunch: 4}},
+      {t: "Breakfast in pyjamas", tags: {pyjamas: 4, value: 1}},
+      {t: "It shouldn't. Let us sleep.", tags: {sleepin: 4, active: -1}}]},
     drive: {q: "How far do you want to drive today?", a: [
       {t: "Not at all. Aosta is enough.", tags: {town: 3, drive: -3}},
       {t: "Half an hour, tops", tags: {near: 2, drive: -1}},
@@ -853,19 +950,26 @@ window.AOSTA_PAIRS = [
       {t: "Steam rising off a hot pool in the snow", tags: {spa: 4, calm: 1, treat: 1}},
       {t: "An old castle full of secrets", tags: {castle: 3, story: 2, curious: 1}},
       {t: "A frozen waterfall in a quiet valley", tags: {nature: 3, outdoors: 2, calm: 1}},
-      {t: "Cobbled streets and shop windows", tags: {wander: 3, town: 2}}]},
+      {t: "Cobbled streets and shop windows", tags: {wander: 3, town: 2}},
+      {t: "The cat on a lead, sniffing a mountain path", tags: {cat: 5, outdoors: 1, calm: 1}}]},
     dusk: {q: "It gets dark at five. Then what?", a: [
       {t: "Lights, a market and something warm in a cup", tags: {festive: 3, lights: 2, lively: 1}},
       {t: "Cake. Proper cake.", tags: {sweet: 3, cozy: 1}},
       {t: "Something clever to figure out", tags: {clever: 2, mystery: 2, curious: 1}},
       {t: "A glass of something good", tags: {wine: 3, calm: 1}},
+      {t: "Cheese, from an old ageing cellar", tags: {cheese: 4, curious: 1}},
       {t: "Feet up at the flat", tags: {homebody: 3, calm: 1}}]},
     dinner: {q: "And dinner?", a: [
       {t: "Fondue. We're in the Alps.", tags: {fondue: 4, classic: 1}},
       {t: "Pizza in a loud, happy room", tags: {pizza: 3, lively: 2, value: 1}},
       {t: "A menu full of vegetarian dishes", tags: {veggie: 4, adventurous: 1}},
+      {t: "The valley's own food, without the meat", tags: {veggie: 2, classic: 2, hearty: 1}},
       {t: "Wine first, then food to go with it", tags: {wine: 3, sharing: 1}},
       {t: "Takeaway on the sofa with a film", tags: {film: 3, homebody: 2}}]},
+    after: {q: "And after dinner?", not: [["12-31", "12-31"]], a: [
+      {t: "A cocktail in a proper bar", tags: {cocktails: 4, lively: 1}},
+      {t: "A gin and tonic somewhere small", tags: {gin: 4, cozy: 1}},
+      {t: "Bed.", tags: {bed: 4}}]},
     energy: {q: "How much energy have you got today?", not: [["01-01", "01-01"]], a: [
       {t: "Loads. Let's do a lot.", tags: {active: 2, adventurous: 1, homebody: -2}},
       {t: "Medium. A good day, no rush.", tags: {calm: 1}},
@@ -890,9 +994,10 @@ window.AOSTA_PAIRS = [
     // you're there from Christmas Eve to New Year's Day
     dates: [["2026-12-24", "2027-01-01"]],
     places: window.AOSTA, pairs: window.AOSTA_PAIRS, travel: 15, modes: ["car", "walk"],
-    slots: [{id: "out", label: "Day out"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening"}, {id: "midnight", label: "Midnight", dates: [["12-31", "12-31"]]}],
+    slots: [{id: "breakfast", label: "Breakfast"}, {id: "out", label: "Day out"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening"},
+            {id: "late", label: "After dinner", not: [["12-31", "12-31"]]}, {id: "midnight", label: "Midnight", dates: [["12-31", "12-31"]]}],
     taste: {clever: 1},
-    questions: [Q.sky, Q.drive, Q.view, Q.dusk, Q.dinner, Q.energy, Q.late, Q.hero, Q.midnight],
+    questions: [Q.sky, Q.morning, Q.drive, Q.view, Q.dusk, Q.dinner, Q.after, Q.energy, Q.late, Q.hero, Q.midnight],
     days: {
       mon: {about: "On Mondays the castles and the megalithic site are closed, but Roman Aosta is open every day."},
       "12-24": {about: "Christmas Eve.", note: "It's Christmas Eve, so many restaurants close early or only serve a set menu. " + book},
@@ -915,6 +1020,12 @@ window.AOSTA_PAIRS = [
   W.fondue = ["fondue", "cheese", "kase", "polenta", "fontina", "raclette"];
   W.pizza = ["pizza", "pasta", "italian"];
   W.veggie = ["vegetarian", "vegan", "vegetarisch", "veggie"];
+  W.coffee = (W.coffee || []).concat(["breakfast", "fruhstuck", "cornetto", "croissant", "pastry bar", "pasticceria"]);
+  W.brunch = ["brunch", "late breakfast", "savoury", "salads"];
+  W.cocktails = (W.cocktails || []).concat(["aperitivo", "spritz", "nightcap", "after dinner"]);
+  W.gin = ["gin", "gin tonic", "tonic"];
+  W.cat = ["cat", "cats", "katze", "kitty", "leash", "lead", "leine", "backpack", "rucksack", "pet"];
+  W.cheese = ["cheese", "kase", "fontina", "tasting", "cellar", "keller", "dairy", "latteria"];
   W.nature = ["waterfall", "waterfalls", "wasserfall", "nature", "snow", "schnee", "hike", "wandern"];
 
   // the challenge bag in Aosta
@@ -931,6 +1042,12 @@ window.AOSTA_PAIRS = [
     place["ao-megalith"] = ["Holmes challenge: work out what the carved stones were for before you read a single sign. The best theory wins."];
     place["ao-nando"] = ["Order one thing neither of you has heard of, and only ask what it is after the first bite."];
     place["ao-market"] = ["Find the oddest thing for sale and work out who would buy it."];
+    place["ao-catwalk"] = ["Let the cat choose the way at every fork, and see where you end up.",
+      "Take turns saying out loud what the cat is thinking. The other one has to keep a straight face."];
+    place["ao-erbavoglio"] = ["Taste the young and the old fontina with your eyes closed and guess which is which.",
+      "Each of you picks the cheese the other would be, and says why."];
+    place["ao-sapori"] = ["If they bring caffè alla valdostana, the carved wooden cup with several spouts, pass it round and don't put it down until it's empty."];
+    place["ao-forum"] = ["Find one Roman stone in the room and invent who walked past it 2,000 years ago."];
     place["ao-nye-flat"] = ["Each of you writes three predictions for 2027 on your phone. Read them next New Year's Eve."];
     kind.castle = ["Choose the room you'd live in and sell it to the other like an estate agent.",
       "Find the oddest face in the paintings and give it a name and a life story."];
@@ -938,6 +1055,9 @@ window.AOSTA_PAIRS = [
     kind.nature = ["Walk five minutes without talking, then each say three things you heard."];
     kind.wander = ["Each of you picks one shop window and chooses a present from it for the other. No buying, just choosing."];
     kind.nye = ["At midnight, each of you says one wish for the other for 2027, out loud."];
+    kind.cafe = ["Each of you picks a pastry for the other. The other guesses what's in it from the first bite."];
+    kind.bar = ["Order for each other from the menu, without looking at the prices.",
+      "Invent a cocktail named after today. The other one has to say what's in it."];
     kind.wine = ["Each of you describes the wine in three words without using a single wine word. The other guesses which glass it is."];
     kind.dinner = ["Guess what the other will order before they say it. A wrong guess pays a compliment."];
     slot.out = ["On the drive, take turns picking songs. The other has to find one thing they like about each.",
