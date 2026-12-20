@@ -79,6 +79,7 @@ for (const e of window.EXTRAS || []) {
   if (!(e.stay > 0)) problems.push(`${w}: stay must be minutes`);
   if (e.same && !ids.has(e.same)) problems.push(`${w}: same must be an id from PLACES`);
   if (!Array.isArray(e.words)) problems.push(`${w}: words must be a list`);
+  for (const [id, line] of Object.entries(e.near || {})) { if (!ids.has(id)) problems.push(`${w} near: ${id} is not a place in PLACES`); style(w, line); }
 }
 for (const [k, list] of Object.entries(window.SEARCH_WORDS || {})) if (!Array.isArray(list) || list.some(x => typeof x !== "string" || x !== x.toLowerCase())) problems.push(`plans.js SEARCH_WORDS ${k}: a list of words in small letters`);
 

@@ -38,7 +38,7 @@ To keep it current, ask Claude to check what's on for the day planner, or have a
 
 ## Looking for something
 
-On his day there's a search: "Looking for something?". He types a word, like sweet, cake, museum or walk, in English or German, and gets up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places), and `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
+On his day there's a search: "Looking for something?". He types a word, like sweet, cake, museum or walk, in English or German, and gets up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places); with `near`, one that's close to the stop before it comes first. `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
 
 ## Getting the app
 

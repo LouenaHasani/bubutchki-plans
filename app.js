@@ -371,7 +371,9 @@ function findHits(q, day) {
     if (!o) return;   // closed that day, sold out, or not on the list for this day
     // first into a gap, so nothing else changes; a place from the quiz can also take the place of a stop
     const gap = gapFor(o, day);
-    if (gap) return void hits.push({kind: "extra", o, score: score + 1, gap});
+    // close to the stop before it: it comes first, and says so
+    const close = gap && gap.prev && o.near && o.near[gap.prev.id];
+    if (gap) return void hits.push({kind: "extra", o, score: score + 1 + (close ? 4 : 0), gap, close});
     if (EXTRAS.includes(o)) return;
     const next = Planner.swapIn(plan, picks, cur, o.id, nowM);
     if (next) hits.push({kind: "swap", o: (next.find(x => x.option.id === o.id) || {}).option || o, score, next});
@@ -393,7 +395,7 @@ function swapText(h) {
 }
 function hitHTML(h, i) {
   const o = h.o, fit = h.kind === "extra"
-    ? `<b>${esc(h.gap.at)}</b>${h.gap.prev && h.gap.next ? `, between ${esc(short(h.gap.prev))} and ${esc(short(h.gap.next))}` : h.gap.prev ? `, after ${esc(short(h.gap.prev))}` : h.gap.next ? `, before ${esc(short(h.gap.next))}` : ""}. Nothing else in your day changes.`
+    ? `<b>${esc(h.gap.at)}</b>${h.gap.prev && h.gap.next ? `, between ${esc(short(h.gap.prev))} and ${esc(short(h.gap.next))}` : h.gap.prev ? `, after ${esc(short(h.gap.prev))}` : h.gap.next ? `, before ${esc(short(h.gap.next))}` : ""}. Nothing else in your day changes.${h.close ? ` ${esc(h.close)}` : ""}`
     : swapText(h);
   return `<li class="hit"><p class="slot">${h.kind === "extra" ? `Extra stop, about ${(o.stay || 60) >= 90 ? runs(o.stay) : (o.stay || 60) + " minutes"}` : "Changes your day"}</p><h3>${esc(o.name)}</h3>
     <p class="where">${esc(o.where)}</p><p>${esc(o.pitch)}</p><p class="fit">${fit}</p>

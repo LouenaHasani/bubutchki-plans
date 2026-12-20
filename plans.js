@@ -286,7 +286,8 @@ window.PLACES = [
    for something, one of these can go into a gap in his day, between two stops. Same fields as PLACES, without
    slots and at, plus:
    - words: more words someone might type to find it.
-   - same: the PLACES id of the same place, so it isn't offered when that place is already in his day. */
+   - same: the PLACES id of the same place, so it isn't offered when that place is already in his day.
+   - near: {id: line} for stops it's close to. Right after one of them it comes first, with that line. */
 window.EXTRAS = [
   {id: "luitpold", stay: 60, name: "Cake at Café Luitpold", where: "Brienner Straße 11, by the Odeonsplatz", maps: "Café Luitpold, Brienner Straße 11, München",
    pitch: "Munich's grand old coffee house, open since 1888, with a long counter of cakes, tortes and pralines from its own confectionery.",
@@ -302,6 +303,28 @@ window.EXTRAS = [
    open: {hours: {other: ["08:00", "19:00"]}},
    words: ["kaiserschmarrn", "cake", "torte", "krapfen", "pastry", "bakery", "coffee", "kuchen"],
    tags: {sweet: 3, treat: 2, classic: 1, lively: 2, central: 2, festive: 1}},
+  {id: "freiheit", stay: 60, name: "Cake at Café Münchner Freiheit", where: "Münchner Freiheit 20, Schwabing", maps: "Café Münchner Freiheit, Münchner Freiheit 20, München",
+   pitch: "Schwabing's big old Konditorei café, on the square since 1970, over several floors. Cakes, tortes, Krapfen and ice cream from their own bakery; their mango coconut cream torte is the one to try.",
+   facts: ["Open every day 8:00 to 18:00", {t: "U3 or U6 to Münchner Freiheit, it's right on the square", mode: "transit"}],
+   open: {hours: {other: ["08:00", "18:00"]}},
+   near: {ya: "About ten minutes up the Leopoldstraße from Ya, on foot.", puck: "Two U-Bahn stops or a short drive from Café Puck."},
+   words: ["cake", "torte", "kuchen", "krapfen", "ice cream", "eis", "konditorei", "coffee", "schwabing"],
+   tags: {sweet: 3, treat: 2, classic: 2, cozy: 2, lively: 1}},
+  {id: "reitschule", stay: 60, name: "Coffee and cake at Café Reitschule", where: "Königinstraße 34, by the Englischer Garten", maps: "Café Reitschule, Königinstraße 34, München",
+   pitch: "A café at the edge of the Englischer Garten, in the same building as the university riding school, so from the right table you watch the horses in the hall. Cakes from their own patisserie.",
+   facts: ["Open Sundays 9:00 to 19:00", "There may be a slight smell of horses, depending on where you sit"],
+   open: {hours: {sun: ["09:00", "19:00"]}},
+   near: {ya: "About ten minutes from Ya on foot, along the Giselastraße to the Englischer Garten.", puck: "A short drive from Café Puck, by the Englischer Garten."},
+   words: ["cake", "kuchen", "patisserie", "coffee", "horses", "englischer garten", "schwabing"],
+   tags: {sweet: 3, treat: 2, cozy: 2, calm: 2, outdoors: 1}},
+  {id: "fraeulein-sweet", same: "fraeulein", stay: 60, name: "Cake at Café Fräulein", where: "Frauenstraße 11, by the Viktualienmarkt", maps: "Café Fräulein, Frauenstraße 11, München",
+   pitch: "The little vintage café with the cinnamon buns, and homemade cakes like the Fräulein Blaubeere, a juicy cake with a blueberry cream cheese topping.",
+   facts: ["Open Sundays 10:00 to 18:00", "Small, with only a few tables",
+     {t: "Park in the Q-Park at the Schrannenhalle by the Viktualienmarkt", mode: "car"},
+     {t: "U3, U6 or any S-Bahn to Marienplatz, then a few minutes on foot", mode: "transit"}],
+   open: {hours: {sun: ["10:00", "18:00"]}},
+   words: ["cake", "kuchen", "cinnamon buns", "zimtschnecken", "blueberry", "cheesecake", "coffee", "viktualienmarkt"],
+   tags: {sweet: 3, treat: 2, cozy: 3, central: 2}},
   {id: "boulangerie-sweet", same: "boulangerie", stay: 45, name: "Pastries at the Münchner Boulangerie", where: "Bauerstraße 1, Schwabing", maps: "Münchner Boulangerie, Bauerstraße 1, München",
    pitch: "The little French bakery: pains au chocolat, tarts and croissants baked in house, with proper coffee.",
    facts: ["Open Sundays 8:00 to 17:00", "It's small, so if every seat is taken, take them along"],
