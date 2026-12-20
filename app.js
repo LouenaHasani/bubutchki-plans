@@ -24,11 +24,12 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
 /* last: his answers. days: the day those answers picked, kept as it was so new places never change it.
    changes: every change of plans on top of that day, newest last. history: finished quizzes and changes.
    film: the film he picked for "A film at home", per day. bag: the challenges drawn on each stop, per day.
-   retake: when he takes the quiz again on the day itself: the stops that stay, the day before, and when. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}};
+   retake: when he takes the quiz again on the day itself: the stops that stay, the day before, and when.
+   mode: how they get around that day: car, transit or walk. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 
@@ -201,9 +202,40 @@ const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
 
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : retakeDropped(), rt = !ch && onDay() && store.retake[plan.id];
-  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
+  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
       return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})`; }).join("\n")
     + off.map(o => `\nOff the plan: ${offLine(o)}`).join("");
+}
+
+/* how they get around, like the choice in Google Maps. The day is planned the same way whichever they pick. Each stop
+   then says how to get there that way, with a link that opens the directions in Google Maps. */
+const ICON = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const MODES = [
+  {id: "car", label: "Car", by: "by car", maps: "driving", icon: ICON(`<path d="M4 15.5v-3.5l2.2-5h11.6l2.2 5v3.5"/><path d="M3.5 12h17v4.5h-17z"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/>`)},
+  {id: "transit", label: "Public transport", by: "by public transport", maps: "transit", icon: ICON(`<rect x="5.5" y="3" width="13" height="13.5" rx="3"/><path d="M5.5 10h13"/><circle cx="9" cy="13.3" r=".9"/><circle cx="15" cy="13.3" r=".9"/><path d="M8.5 16.5 6.5 21M15.5 16.5l2 4.5"/>`)},
+  {id: "walk", label: "Walking", by: "on foot", maps: "walking", icon: ICON(`<circle cx="13" cy="4" r="1.9"/><path d="M12.5 7.5 9.5 12l3 2.5V21"/><path d="M12.5 7.5l3.5 4h2.5"/><path d="M9.5 12 7 15.5"/><path d="M12.5 14.5 16 21"/>`)}];
+const modeNow = () => MODES.find(m => m.id === store.mode[plan.id]) || MODES[0];
+// the walk's loop, for the stop before it
+const loopOf = (o, prev) => o.routes && prev ? o.routes[prev.id] || null : null;
+// where Google Maps goes for a stop: its address, or the start of the walk's loop. Home has none.
+const spot = (o, prev) => { const rt = loopOf(o, prev); return rt ? rt.start || "" : o.maps || ""; };
+function mapsUrl(travel, from, to, via) {
+  const q = new URLSearchParams({api: "1", destination: to, travelmode: travel});
+  if (from) q.set("origin", from);   // left out, Google Maps starts from where the phone is
+  if (via && via.length) q.set("waypoints", via.join("|"));
+  return "https://www.google.com/maps/dir/?" + q.toString();
+}
+// the "Getting there" box: the line for this way of getting around, and the directions
+function goBox(o, i, day) {
+  const m = modeNow(), prev = i && day && day[i - 1] ? day[i - 1].option : null, before = i > 1 && day[i - 2] ? day[i - 2].option : null;
+  const pair = prev ? (window.PAIRS || []).find(p => p.a === prev.id && p.b === o.id) : null;
+  const line = pair ? (m.id === "car" ? pair.why : pair[m.id] || "") : "";
+  const rt = loopOf(o, prev), to = spot(o, prev), from = prev ? spot(prev, before) : "";
+  let link = "";
+  if (rt && rt.start) link = `<a href="${esc(mapsUrl("walking", rt.start, rt.start, rt.via))}" target="_blank" rel="noopener">The loop in Google Maps</a>`;
+  else if (to) link = `<a href="${esc(mapsUrl(m.maps, from, to))}" target="_blank" rel="noopener">Directions in Google Maps</a>`;
+  if (!line && !link) return "";
+  return `<div class="go">${m.icon}<div><p class="lab">Getting there ${esc(m.by)}</p>${line ? `<p>${esc(line)}</p>` : ""}${link ? `<p>${link}</p>` : ""}</div></div>`;
 }
 
 const COUNT = ["No stops", "One stop", "Two stops", "Three stops", "Four stops", "Five stops"];
@@ -235,8 +267,8 @@ function bagBox(o, slot) {
 function card(x, i, day) {
   const o = x.option, lab = (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
   // the walk: the loop from wherever the car is parked after the stop before
-  const prevId = i && day && day[i - 1] ? day[i - 1].option.id : null, rt = o.routes && prevId ? o.routes[prevId] : null;
-  const routeBox = rt ? `<div class="onnow"><p class="lab">Your loop</p><p class="ttl">${esc(rt.title)}</p><p>${esc(rt.path)}</p><p>${esc(rt.length)}. You end up back at the car.</p></div>` : "";
+  const m = modeNow(), rt = loopOf(o, i && day && day[i - 1] ? day[i - 1].option : null);
+  const routeBox = rt ? `<div class="onnow"><p class="lab">Your loop</p><p class="ttl">${esc(rt.title)}</p><p>${esc(rt.path)}</p><p>${esc(rt.length)}. ${m.id === "car" ? "You end up back at the car." : "You end up back where you started."}</p></div>` : "";
   const why = x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
   const badge = x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
   const warn = Planner.check(plan, o.id, o.at[x.slot]);
@@ -245,18 +277,20 @@ function card(x, i, day) {
   const fl = o.film ? filmNow() : null;
   const filmBox = !o.film ? "" : fl ? `<div class="onnow"><p class="lab">The film</p><p class="ttl">${esc(fl.title)}${fl.year ? ` (${esc(String(fl.year))})` : ""}</p>${fl.what ? `<p>${esc(fl.what)}</p>` : ""}${fl.mins ? `<p>${runs(fl.mins)}</p>` : ""}</div>${plan.film || !FILM_QUIZ ? "" : `<p class="more"><a href="#film">Pick a different film</a></p>`}`
     : FILM_QUIZ && FILMS.length ? `<p class="more"><a href="#film">Help me pick the film</a></p>` : "";
-  const facts = (o.facts || []).filter(f => typeof f === "string" || Planner.during(plan.date, f.dates)).map(f => typeof f === "string" ? f : f.t)
+  // a fact can be for part of the year (dates), or for one way of getting around (mode)
+  const facts = (o.facts || []).filter(f => typeof f === "string" || ((!f.dates || Planner.during(plan.date, f.dates)) && (!f.mode || f.mode === m.id))).map(f => typeof f === "string" ? f : f.t)
     .concat(o.film && !fl && !(FILM_QUIZ && FILMS.length) ? ["You pick the film together"] : [])
     .concat(o.needsFree && freeNow(o, o.at[x.slot]) ? [`${o.at[x.slot]} was still free when Bubutchki checked at ${checkedAt()}`] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
   return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
-    <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(rt ? "Starts and ends at " + rt.from : o.where)}</p>
+    <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(rt ? (m.id === "car" ? "Starts and ends where you parked, at " : "Starts and ends at ") + rt.from : o.where)}</p>
+    ${goBox(o, i, day)}
     ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}
     <p>${esc(o.pitch)}</p>${onNow}${filmBox}${routeBox}
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
     ${bagBox(o, x.slot)}
-    <p class="why">${why}${x.pairWhy ? " " + esc(x.pairWhy) : ""}</p></article></li>`;
+    <p class="why">${why}</p></article></li>`;
 }
 
 function result() {
@@ -275,18 +309,29 @@ function result() {
         <p>Tap the bag ${BAG} at any stop to draw a challenge, and the signpost ${SIGN} at the top if you feel different later.</p>
         <button type="button" class="link" id="unretake">Go back to the day before</button></div>`
     : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
+  const m = modeNow();
   view.innerHTML = `<section class="wrap">${top}
-    <ol class="route">${r.map(card).join("")}</ol>
+    <p class="modehead" id="modehead">How are you getting around?</p>
+    <div class="modes" role="group" aria-labelledby="modehead">${MODES.map(x => `<button type="button" aria-pressed="${x.id === m.id}" data-mode="${x.id}">${x.icon}<span>${esc(x.label)}</span></button>`).join("")}</div>
+    <ol class="route" id="route">${r.map(card).join("")}</ol>
     <p class="status" id="status">${esc(saveMsg)}</p>
     <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : ch || rt ? "Send the new plan to Loi" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">${onDay() ? "Take the quiz again" : "Start over"}</button></div>
     <div id="shareBox"></div></section>`;
   $("send").addEventListener("click", () => { F.tap(); sendDay(r); });
-  view.querySelectorAll(".bagbtn").forEach(btn => btn.addEventListener("click", () => {
+  const bags = () => view.querySelectorAll(".bagbtn").forEach(btn => btn.addEventListener("click", () => {
     const x = r.find(y => y.slot === btn.dataset.slot);
     if (!x) return;
     btn.parentNode.querySelector(".challenge").textContent = draw(x.option, x.slot);
     btn.querySelector("span").textContent = "Draw another challenge";
     F.tap(); btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
+  }));
+  bags();
+  // another way of getting around: the stops are drawn again with its lines and directions, the day stays the same
+  view.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-pressed") === "true") return;
+    F.tap(); store.mode[plan.id] = b.dataset.mode; persist();
+    view.querySelectorAll(".modes button").forEach(y => y.setAttribute("aria-pressed", String(y === b)));
+    $("route").innerHTML = r.map(card).join(""); bags();
   }));
   $("again").addEventListener("click", () => {
     F.tap();

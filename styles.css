@@ -149,6 +149,16 @@ h1:focus,h2:focus{outline:none}
 .said{margin:0 0 6px;font-style:italic}
 
 /* museums: what's on now, and a warning when a planned stop has closed since */
+/* how they get around, and the "Getting there" box on each stop */
+.modehead{margin:0 0 8px;font-weight:700}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 26px;max-width:480px}
+.modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;padding:8px 6px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 .95rem/1.2 "Atkinson Hyperlegible",sans-serif;text-align:center;cursor:pointer}
+.modes button[aria-pressed=true]{border-color:var(--redbg);background:var(--redbg);color:#fff}
+.go{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px}
+.go svg{margin-top:3px;color:var(--dim)}
+.go p{margin:0 0 4px}.go p:last-child{margin:0}
+.go .lab{font-weight:700;color:var(--dim)}
+.go a{font-weight:700}
 .onnow{border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px}
 .onnow p{margin:0 0 4px}.onnow p:last-child{margin:0}
 .onnow .lab{font-weight:700;color:var(--dim)}
@@ -157,14 +167,14 @@ h1:focus,h2:focus{outline:none}
 
 /* buttons glow like red neon under the pointer, and while pressed on a phone */
 :root{--neon:#ff2d55;--neon-glow:0 0 0 1px #ff2d55,0 0 4px 1px rgba(255,45,85,.9),0 0 14px 3px rgba(255,45,85,.55),0 0 36px 8px rgba(255,45,85,.28),inset 0 0 10px 1px rgba(255,45,85,.4)}
-.ans button,.chip,.btn,.feel,.pick label{transition:transform .15s,border-color .15s,box-shadow .25s,color .15s}
+.ans button,.chip,.modes button,.btn,.feel,.pick label{transition:transform .15s,border-color .15s,box-shadow .25s,color .15s}
 @media (hover:hover){
-  .ans button:hover,.chip:hover,.btn:hover,.pick label:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}
+  .ans button:hover,.chip:hover,.modes button:hover,.btn:hover,.pick label:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}
   .btn:not(.gold):hover{color:var(--neon)}
   .feel:hover{border-color:var(--neon);box-shadow:var(--neon-glow),inset 0 0 10px rgba(255,45,85,.5)}
   .link:hover{color:var(--neon);text-shadow:0 0 6px rgba(255,45,85,.6),0 0 16px rgba(255,45,85,.35)}
 }
-.ans button:active,.chip:active,.btn:active,.feel:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
+.ans button:active,.chip:active,.modes button:active,.btn:active,.feel:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
 
 /* now and then Bubutchki kneads his cushion: his front paws push down in turn, eyes shut, and the cushion dents */
 .paw{transform-box:fill-box;transform-origin:50% 100%}

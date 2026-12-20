@@ -36,9 +36,14 @@ The museums are in `plans.js` like every other place, with `kind: "museum"` so a
 
 To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost.
 
-## Going by car
+## Car, public transport or walking
 
-They usually go by car, so the travel lines between stops say how far it is to drive, not to walk. The walk is a loop that starts and ends where they parked for breakfast: `routes` in its entry has one route per breakfast place, the card shows the right one, and it only comes up after a stop it has a route for. A new breakfast place needs a route there too, or the walk won't follow it.
+Above the day there's a choice like in Google Maps: Car, Public transport or Walking. Car comes first, because they usually drive. The day stays the same whichever he picks; each stop then gets a "Getting there" box with the line for that way of getting around and a link that opens the directions in Google Maps. The first stop's directions start from wherever the phone is. The choice is kept per day.
+
+- In `plans.js`, `maps` on a place is the address Google Maps gets. Places at home have none, so they get no link.
+- On a pair, `why` is the line for going by car, `transit` for public transport and `walk` for walking. A pair without a line for that way just shows the Maps link.
+- A fact with `mode` only shows for that way of getting around, like the U-Bahn stop for Tollwood or where to park for the Krimi-Trail.
+- The walk is a loop that starts and ends by the breakfast place, where the car is if they drove: `routes` in its entry has one route per breakfast place, the card shows the right one, and it only comes up after a stop it has a route for. `start` and `via` (at most three points, as many as Google Maps takes on a phone) open the loop in Google Maps on foot. A new breakfast place needs a route there too, or the walk won't follow it.
 
 ## Escape rooms and free times
 

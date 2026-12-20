@@ -53,13 +53,24 @@ for (const p of PLACES) {
     if (typeof f === "string") return style(w, f);
     if (!f || !f.t) return problems.push(`${w} fact ${i + 1}: needs t, the line itself`);
     style(w, f.t);
-    if (!Array.isArray(f.dates) || !f.dates.length || !f.dates.every(r => Array.isArray(r) && r.length === 2 && r.every(isDay)))
+    if (f.mode !== undefined && !["car", "transit", "walk"].includes(f.mode)) problems.push(`${w} fact ${i + 1}: mode must be car, transit or walk`);
+    if (f.dates === undefined && f.mode === undefined) problems.push(`${w} fact ${i + 1}: needs dates or a mode, or just write the line as text`);
+    if (f.dates !== undefined && (!Array.isArray(f.dates) || !f.dates.length || !f.dates.every(r => Array.isArray(r) && r.length === 2 && r.every(isDay))))
       problems.push(`${w} fact ${i + 1}: dates must be a list like [["11-16", "12-22"]]`);
   });
+  // the address Google Maps gets: every place you go out to needs one; the walk uses its routes instead
+  if (p.maps !== undefined && (typeof p.maps !== "string" || !p.maps.trim())) problems.push(`${w}: maps must be an address`);
+  for (const [from, rt] of Object.entries(p.routes || {})) {
+    if (!ids.has(from)) problems.push(`${w} route from ${from}: not a place in PLACES`);
+    [rt.title, rt.from, rt.path, rt.length].forEach(t => style(`${w} route from ${from}`, t));
+    if (typeof rt.start !== "string" || !rt.start) problems.push(`${w} route from ${from}: needs start, the address Google Maps starts the loop at`);
+    if (rt.via !== undefined && (!Array.isArray(rt.via) || rt.via.length > 3)) problems.push(`${w} route from ${from}: via is a list of at most 3 places, as many as Google Maps takes on a phone`);
+  }
 }
 for (const p of PAIRS) {
   if (!ids.has(p.a) || !ids.has(p.b)) problems.push(`plans.js pair ${p.a} > ${p.b}: not a place in PLACES`);
-  style(`plans.js pair ${p.a} > ${p.b}`, p.why);
+  // why is the line for going by car; transit and walk are the lines for the other two ways
+  [p.why, p.transit, p.walk].filter(t => t !== undefined).forEach(t => style(`plans.js pair ${p.a} > ${p.b}`, t));
 }
 for (const plan of PLANS) plan.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`${plan.id} question ${i + 1}`, t)));
 // free start times for one day: only for places that exist, in a slot they have, as HH:MM
