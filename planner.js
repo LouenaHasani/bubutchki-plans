@@ -169,7 +169,9 @@
       cands.forEach(function (o) {
         var start;
         if (f) {
-          start = f.done ? mins(f.at) : startAfter(plan, prev, times[i - 1], o, f.at ? [f.at] : (o.times && o.times[s]) || [o.at[s]], null);
+          // free: the place he picked in the search, which can't start in the past and needs its route like the walk
+          if (f.free && o.routes && !(prev && o.routes[prev.id])) return;
+          start = f.done ? mins(f.at) : startAfter(plan, prev, times[i - 1], o, f.at ? [f.at] : (o.times && o.times[s]) || [o.at[s]], f.free ? opt.from : null);
         } else {
           if (o.swapOnly && !opt.swap && (o.swapOnly === true || o.swapOnly.indexOf(s) >= 0)) return;
           if (opt.avoid && opt.avoid[s] === o.id) return;
@@ -306,6 +308,49 @@
     return day;
   }
 
+  // Puts a place he found with the search into his day, changing as little as possible: first every other stop
+  // stays, and only if that doesn't work, only the stops already under way stay.
+  //   current: the day as it is now, [{slot, id, at, reasons, pairWhy, done}], done = under way or over.
+  //   id:      the place.   now: minutes since midnight if the day is today, else null.
+  // Returns the new day, with changed as in replan, or null if the place doesn't fit.
+  function swapIn(raw, picks, current, id, now) {
+    var plan = prepare(raw), t = tally(plan, picks), from = now == null ? null : Math.ceil((now + 20) / 15) * 15;
+    var o = plan.options.filter(function (x) { return x.id === id; })[0];
+    if (!o) return null;
+    var was = {}, top = null;
+    current.forEach(function (c) { was[c.slot] = c; });
+    o.slots.forEach(function (s) {
+      if (!was[s] || was[s].done || was[s].id === id) return;
+      var p = copy(plan);
+      p.slots = plan.slots.filter(function (x) { return was[x.id]; });
+      [true, false].some(function (keepAll) {
+        var fixed = {};
+        current.forEach(function (c) {
+          if (c.slot === s || !(c.done || keepAll)) return;
+          var k = known(p, c.id, c.slot, c.at);
+          if (k) fixed[c.slot] = {o: k, at: c.at, done: !!c.done};
+        });
+        fixed[s] = {o: o, free: true};
+        var found = search(p, t, {fixed: fixed, from: from, swap: true});
+        if (!found) return false;
+        var changes = found.chosen.filter(function (c, i) { var w = was[p.slots[i].id]; return !w || w.id !== c.id; }).length;
+        if (!top || changes < top.changes || (changes === top.changes && found.score > top.found.score)) top = {found: found, plan: p, changes: changes};
+        return true;
+      });
+    });
+    if (!top) return null;
+    var day = build(top.plan, top.found, t, function (x, s) {
+      var c = was[s];
+      return c && c.id === x.id ? c.reasons || [] : quizReasons(top.plan, picks, x, s, t);
+    });
+    day.forEach(function (x) {
+      var c = was[x.slot];
+      if (!c || c.id !== x.option.id) x.changed = "new";
+      else if (c.at !== x.option.at[x.slot]) x.changed = "moved";
+    });
+    return day;
+  }
+
   // Is a planned stop still on? null if it is, or a short reason if it isn't (closed for building work,
   // no exhibition any more, not open at that time). Used to warn about a day planned before the news.
   function check(raw, id, time) {
@@ -339,7 +384,7 @@
     }).sort(function (x, y) { return y.score - x.score || x.order - y.order; });
   }
 
-  var api = {films: films, best: best, rebuild: rebuild, replan: replan, prepare: prepare, openAt: openAt, check: check,
+  var api = {films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, check: check,
     tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;

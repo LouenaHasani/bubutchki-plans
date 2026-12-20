@@ -25,11 +25,12 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
    changes: every change of plans on top of that day, newest last. history: finished quizzes and changes.
    film: the film he picked for "A film at home", per day. bag: the challenges drawn on each stop, per day.
    retake: when he takes the quiz again on the day itself: the stops that stay, the day before, and when.
-   mode: how they get around that day: car, transit or walk. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}};
+   mode: how they get around that day: car, transit or walk.
+   extras: extra stops he added with the search, per day: [{id, at, q}]. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 
@@ -265,12 +266,12 @@ function bagBox(o, slot) {
 }
 
 function card(x, i, day) {
-  const o = x.option, lab = (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
+  const o = x.option, lab = x.extra ? "Extra stop" : (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
   // the walk: the loop from wherever the car is parked after the stop before
   const m = modeNow(), rt = loopOf(o, i && day && day[i - 1] ? day[i - 1].option : null);
   const routeBox = rt ? `<div class="onnow"><p class="lab">Your loop</p><p class="ttl">${esc(rt.title)}</p><p>${esc(rt.path)}</p><p>${esc(rt.length)}. ${m.id === "car" ? "You end up back at the car." : "You end up back where you started."}</p></div>` : "";
-  const why = x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
-  const badge = x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
+  const why = x.extra ? `You looked for <b>${esc(x.extra.q)}</b>.` : x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
+  const badge = x.extra ? `<span class="badge">Added</span>` : x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
   const warn = Planner.check(plan, o.id, o.at[x.slot]);
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
   const onNow = s ? `<div class="onnow"><p class="lab">On now, until ${esc(dateText(s.to))}</p><p class="ttl">${esc(s.title)}</p><p>${esc(s.what)}${s.tip ? " " + esc(s.tip) : ""}</p></div>` : "";
@@ -282,7 +283,7 @@ function card(x, i, day) {
     .concat(o.film && !fl && !(FILM_QUIZ && FILMS.length) ? ["You pick the film together"] : [])
     .concat(o.needsFree && freeNow(o, o.at[x.slot]) ? [`${o.at[x.slot]} was still free when Bubutchki checked at ${checkedAt()}`] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
-  return `<li class="stop${x.changed === "new" ? " fresh" : ""}"><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
+  return `<li class="stop${x.changed === "new" || x.extra ? " fresh" : ""}"${x.extra ? ` data-extra="${esc(o.id)}"` : ""}><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
     <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(rt ? (m.id === "car" ? "Starts and ends where you parked, at " : "Starts and ends at ") + rt.from : o.where)}</p>
     ${goBox(o, i, day)}
     ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}
@@ -290,7 +291,134 @@ function card(x, i, day) {
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
     ${bagBox(o, x.slot)}
-    <p class="why">${why}</p></article></li>`;
+    <p class="why">${why}</p>${x.extra ? `<p class="more"><button type="button" class="link" data-unextra="${esc(o.id)}">Take it off my day</button></p>` : ""}</article></li>`;
+}
+
+/* the search: "Looking for something?" on his day. He types a word, like sweet, and gets places that fit
+   what's left of the day. An extra stop (EXTRAS in plans.js) goes into a gap between two stops; a place from
+   the quiz takes the place of a stop, and the rest of the day moves as little as it can. */
+const EXTRAS = window.EXTRAS || [], WORDS = window.SEARCH_WORDS || {};
+const norm = t => String(t || "").toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const STOP = new Set("something some want wanna the a an and or to for with we i me us like after now go get have do more please maybe anything nice little bit etwas und oder was ein eine einen mit noch jetzt bitte".split(" "));
+function searchTerms(q) {
+  const raw = norm(q).split(/[^a-z0-9]+/).filter(w => w.length > 1 && !STOP.has(w)), words = new Set(raw), groups = [];
+  const phrase = raw.join(" ");
+  Object.keys(WORDS).forEach(key => {
+    const list = [key].concat(WORDS[key]).map(norm);
+    const hit = list.includes(phrase) || raw.some(w => list.some(x => x === w || (w.length >= 4 && x.length >= 4 && (x.startsWith(w) || w.startsWith(x)))));
+    if (hit) { groups.push(key); list.forEach(x => words.add(x)); }
+  });
+  return {raw, words: [...words], groups};
+}
+function matchScore(o, T) {
+  let n = 0;
+  T.groups.forEach(g => { const v = (o.tags || {})[g]; if (v > 0) n += v; });
+  const name = norm(o.name), own = norm([].concat(o.kind || []).concat(o.words || []).join(" ")), text = norm([o.where, o.pitch].join(" "));
+  const has = (w, t) => new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(t);
+  // a word he typed counts more than a word from its group
+  T.words.forEach(w => {
+    const typed = T.raw.includes(w);
+    if (has(w, name)) n += typed ? 5 : 2; else if (has(w, own)) n += typed ? 4 : 2; else if (has(w, text)) n += typed ? 2 : 1;
+  });
+  return n;
+}
+// a stop for the day: an extra stop, or a place from the quiz as it is that day (its free times, its exhibition)
+const placeFor = (id, P) => EXTRAS.find(x => x.id === id) || (P || Planner.prepare(plan)).options.find(x => x.id === id) || null;
+// an extra stop he added: shown in time order between the stops of his day, unless it now clashes with one
+function withExtras(day) {
+  const P = Planner.prepare(plan);
+  const list = (store.extras[plan.id] || []).map(e => {
+    const o = placeFor(e.id, P) || (window.PLACES || []).find(x => x.id === e.id);
+    if (!o) return null;
+    const show = (o.shows || []).length ? Planner.bestShow(o, Planner.tally(P, picks)) : null;
+    return {slot: "extra-" + o.id, extra: e, option: {...o, at: {["extra-" + o.id]: e.at}, about: false, show}, reasons: [], pairWhy: "", changed: ""};
+  }).filter(Boolean);
+  const span = x => { const a = Planner.mins(x.option.at[x.slot]); return [a, a + (x.option.stay || 120)]; };
+  const fits = list.filter(x => { const [a, b] = span(x); return !day.some(y => { const [c, d] = span(y); return a < d && b > c; }); });
+  return day.concat(fits).sort((x, y) => span(x)[0] - span(y)[0]);
+}
+// the first gap in his day where a stop fits: after one stop ends and before the next begins, with 20 minutes
+// to get there and on. A place with set start times (an escape room) only at those; the walk only after a stop
+// it has a route from, and never before it, since it starts where breakfast was.
+function gapFor(o, day) {
+  const today = onDay(), nowM = Planner.mins(clock(now()));
+  const floor = today ? Math.ceil((nowM + 20) / 15) * 15 : 9 * 60, stay = o.stay || 60;
+  const set = o.times && !o.about ? [...new Set(Object.values(o.times).flat())].map(Planner.mins).sort((x, y) => x - y) : null;
+  const stops = day.map(y => { const a = Planner.mins(y.option.at[y.slot]); return {a, b: a + (y.option.stay || 120), o: y.option}; }).sort((x, y) => x.a - y.a);
+  for (let i = 0; i <= stops.length; i++) {
+    const prev = stops[i - 1], next = stops[i];
+    if (next && next.o.routes) continue;
+    if (!prev && !today) continue;
+    if (o.routes && !(prev && o.routes[prev.o.id])) continue;
+    const first = Math.ceil(Math.max(floor, prev ? prev.b + 20 : 0) / 15) * 15, last = next ? next.a - 20 - stay : 22 * 60;
+    const times = set ? set.filter(t => t >= first && t <= last) : Array.from({length: Math.max(0, Math.floor((last - first) / 15) + 1)}, (_, k) => first + 15 * k);
+    for (const t of times) if (Planner.openAt(o, plan.date, Planner.hhmm(t), stay)) return {at: Planner.hhmm(t), prev: prev && prev.o, next: next && next.o};
+  }
+  return null;
+}
+const short = o => o.name.replace(/^(Breakfast|Brunch|Cake|Kaiserschmarrn|Pastries|Ramen|Dinner|Drinks|Cocktails|A|An) (at|on|in) (the )?/, "");
+function findHits(q, day) {
+  const T = searchTerms(q);
+  if (!T.raw.length) return {T, hits: []};
+  const P = Planner.prepare(plan), ids = day.map(x => x.option.id), nowM = onDay() ? Planner.mins(clock(now())) : null;
+  const soon = nowM == null ? -1 : Math.ceil((nowM + 20) / 15) * 15;
+  const cur = (done || []).map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, pairWhy: x.pairWhy, done: Planner.mins(x.option.at[x.slot]) < soon}));
+  const hits = [];
+  EXTRAS.concat(window.PLACES || []).forEach(raw => {
+    const score = matchScore(raw, T);
+    if (score < 3 || ids.includes(raw.id) || (raw.same && ids.includes(raw.same))) return;
+    const o = placeFor(raw.id, P);
+    if (!o) return;   // closed that day, sold out, or not on the list for this day
+    // first into a gap, so nothing else changes; a place from the quiz can also take the place of a stop
+    const gap = gapFor(o, day);
+    if (gap) return void hits.push({kind: "extra", o, score: score + 1, gap});
+    if (EXTRAS.includes(o)) return;
+    const next = Planner.swapIn(plan, picks, cur, o.id, nowM);
+    if (next) hits.push({kind: "swap", o: (next.find(x => x.option.id === o.id) || {}).option || o, score, next});
+  });
+  hits.sort((a, b) => b.score - a.score);
+  return {T, hits: hits.slice(0, 5)};
+}
+// what the day would look like: which stop it takes the place of, and what else moves
+function swapText(h) {
+  const x = h.next.find(y => y.option.id === h.o.id), was = (done || []).find(y => y.slot === x.slot);
+  const parts = [`<b>${esc(x.option.at[x.slot])}</b>${was ? `, instead of ${esc(short(was.option))}` : ""}.`];
+  h.next.forEach(y => {
+    if (y === x) return;
+    const w = (done || []).find(z => z.slot === y.slot);
+    if (w && w.option.id !== y.option.id) parts.push(`${esc(short(y.option))} instead of ${esc(short(w.option))} at ${esc(y.option.at[y.slot])}.`);
+    else if (w && w.option.at[w.slot] !== y.option.at[y.slot]) parts.push(`${esc(short(y.option))} moves to ${esc(y.option.at[y.slot])}.`);
+  });
+  return parts.join(" ");
+}
+function hitHTML(h, i) {
+  const o = h.o, fit = h.kind === "extra"
+    ? `<b>${esc(h.gap.at)}</b>${h.gap.prev && h.gap.next ? `, between ${esc(short(h.gap.prev))} and ${esc(short(h.gap.next))}` : h.gap.prev ? `, after ${esc(short(h.gap.prev))}` : h.gap.next ? `, before ${esc(short(h.gap.next))}` : ""}. Nothing else in your day changes.`
+    : swapText(h);
+  return `<li class="hit"><p class="slot">${h.kind === "extra" ? `Extra stop, about ${(o.stay || 60) >= 90 ? runs(o.stay) : (o.stay || 60) + " minutes"}` : "Changes your day"}</p><h3>${esc(o.name)}</h3>
+    <p class="where">${esc(o.where)}</p><p>${esc(o.pitch)}</p><p class="fit">${fit}</p>
+    <button type="button" class="btn gold" data-hit="${i}">${h.kind === "extra" ? "Add it to my day" : "Put it in my day"}</button></li>`;
+}
+function showHits(q) {
+  const box = $("found"); if (!box) return;
+  const {T, hits} = findHits(q, withExtras(done));
+  if (!T.raw.length) { box.innerHTML = ""; return; }
+  box.innerHTML = hits.length
+    ? `<p class="status">${hits.length === 1 ? "One idea" : COUNT[hits.length].replace("stops", "ideas")} for <b>${esc(q)}</b> that fit what's left of your day.</p><ul class="found">${hits.map(hitHTML).join("")}</ul>`
+    : `<p class="status">Nothing for <b>${esc(q)}</b> fits what's left of your day. Try another word, like cake, museum, walk or film.</p>`;
+  $("find").scrollIntoView({behavior: reduce.matches ? "auto" : "smooth", block: "start"});
+  box.querySelectorAll("[data-hit]").forEach(b => b.addEventListener("click", () => {
+    const h = hits[+b.dataset.hit];
+    if (h.kind === "extra") {
+      const list = store.extras[plan.id] || (store.extras[plan.id] = []);
+      list.push({id: h.o.id, at: h.gap.at, q});
+      persist(); F.done(); cheer();
+      record({change: `Looked for ${q}: ${h.o.name} at ${h.gap.at}`}, "Saving the new plan for Loi...", "Saved. Loi can see the new plan.", "The new plan is saved on this phone. Send it to Loi so she knows.");
+      result();
+      const card = view.querySelector(`[data-extra="${h.o.id}"]`);
+      if (card) card.scrollIntoView({behavior: reduce.matches ? "auto" : "smooth", block: "center"});
+    } else apply(h.next, [{t: q}], {search: q, pick: h.o.name});
+  }));
 }
 
 function result() {
@@ -300,7 +428,7 @@ function result() {
   hero("Your " + plan.day, ch ? `Changed at ${ch.time}. The new stops are marked.` : rt ? `New answers at ${rt.time}.` : "This is the day your answers picked.");
   drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "happy";
   const top = ch
-    ? `<div class="note"><p><b>Change of plans.</b> You said ${said(ch.moods)}.</p>
+    ? `<div class="note"><p><b>Change of plans.</b> ${ch.search ? `You looked for <b>${esc(ch.search)}</b> and picked ${esc(ch.pick)}.` : `You said ${said(ch.moods)}.`}</p>
         ${off.map(o => `<p>Off the plan now: ${esc(o.name)} (${esc(o.booked.note || "booked")}). Send Loi the new plan so she can cancel it.</p>`).join("")}
         <p>If you feel different again, tap the signpost ${SIGN} at the top.</p>
         <button type="button" class="link" id="undo">Undo this change</button></div>`
@@ -309,29 +437,37 @@ function result() {
         <p>Tap the bag ${BAG} at any stop to draw a challenge, and the signpost ${SIGN} at the top if you feel different later.</p>
         <button type="button" class="link" id="unretake">Go back to the day before</button></div>`
     : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
-  const m = modeNow();
+  const m = modeNow(), shown = withExtras(r);
   view.innerHTML = `<section class="wrap">${top}
+    <form class="find" id="find" role="search"><label class="modehead" for="q">Looking for something?</label>
+      <div class="findrow"><input id="q" type="search" placeholder="Like sweet, museum or walk" autocomplete="off" enterkeyhint="search"><button type="submit" class="btn gold">Find</button></div></form>
+    <div id="found"></div>
     <p class="modehead" id="modehead">How are you getting around?</p>
     <div class="modes" role="group" aria-labelledby="modehead">${MODES.map(x => `<button type="button" aria-pressed="${x.id === m.id}" data-mode="${x.id}">${x.icon}<span>${esc(x.label)}</span></button>`).join("")}</div>
-    <ol class="route" id="route">${r.map(card).join("")}</ol>
+    <ol class="route" id="route">${shown.map(card).join("")}</ol>
     <p class="status" id="status">${esc(saveMsg)}</p>
     <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : ch || rt ? "Send the new plan to Loi" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">${onDay() ? "Take the quiz again" : "Start over"}</button></div>
     <div id="shareBox"></div></section>`;
-  $("send").addEventListener("click", () => { F.tap(); sendDay(r); });
-  const bags = () => view.querySelectorAll(".bagbtn").forEach(btn => btn.addEventListener("click", () => {
-    const x = r.find(y => y.slot === btn.dataset.slot);
+  $("send").addEventListener("click", () => { F.tap(); sendDay(shown); });
+  $("find").addEventListener("submit", e => { e.preventDefault(); F.tap(); const q = $("q").value.trim(); showHits(q); if (q) $("q").blur(); });
+  const bags = () => { view.querySelectorAll(".bagbtn").forEach(btn => btn.addEventListener("click", () => {
+    const x = shown.find(y => y.slot === btn.dataset.slot);
     if (!x) return;
     btn.parentNode.querySelector(".challenge").textContent = draw(x.option, x.slot);
     btn.querySelector("span").textContent = "Draw another challenge";
     F.tap(); btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
   }));
+  // an extra stop from the search comes off again
+  view.querySelectorAll("[data-unextra]").forEach(b => b.addEventListener("click", () => {
+    F.back(); store.extras[plan.id] = (store.extras[plan.id] || []).filter(e => e.id !== b.dataset.unextra); persist(); result();
+  })); };
   bags();
   // another way of getting around: the stops are drawn again with its lines and directions, the day stays the same
   view.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => {
     if (b.getAttribute("aria-pressed") === "true") return;
     F.tap(); store.mode[plan.id] = b.dataset.mode; persist();
     view.querySelectorAll(".modes button").forEach(y => y.setAttribute("aria-pressed", String(y === b)));
-    $("route").innerHTML = r.map(card).join(""); bags();
+    $("route").innerHTML = shown.map(card).join(""); bags();
   }));
   $("again").addEventListener("click", () => {
     F.tap();
@@ -341,7 +477,7 @@ function result() {
       // what has started, or starts too soon to change (the planner starts nothing new in the next 20 minutes)
       const soon = Math.ceil((Planner.mins(clock(now())) + 20) / 15) * 15;
       store.retake[plan.id] = {keep: pack(r.filter(x => Planner.mins(x.option.at[x.slot]) < soon)), before: pack(r), picks: picks.slice(), time: clock(now())};
-    } else { delete store.retake[plan.id]; delete store.film[plan.id]; }
+    } else { delete store.retake[plan.id]; delete store.film[plan.id]; delete store.extras[plan.id]; }
     picks = []; step = 0; done = null; saveMsg = "";
     delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; persist();
     quiz(); window.scrollTo({top: 0});
@@ -458,12 +594,12 @@ function filmPick() {
   window.scrollTo({top: 0}); $("fh").focus({preventScroll: true});
 }
 
-function apply(next, moods) {
+function apply(next, moods, extra) {
   const t = now(), list = store.changes[plan.id] || (store.changes[plan.id] = []);
-  list.push({day: pack(next), moods: moods.map(m => m.t), time: clock(t), at: Date.now()});
+  list.push({day: pack(next), moods: moods.map(m => m.t), time: clock(t), at: Date.now(), ...(extra || {})});
   done = next; persist();
   const off = dropped().map(o => o.name);
-  record({change: moods.map(m => m.t).join(" "), off}, "Saving the new plan for Loi...", "Saved. Loi can see the new plan.", "The new plan is saved on this phone. Send it to Loi so she knows.");
+  record({change: extra && extra.search ? `Looked for ${extra.search}: ${extra.pick}` : moods.map(m => m.t).join(" "), off}, "Saving the new plan for Loi...", "Saved. Loi can see the new plan.", "The new plan is saved on this phone. Send it to Loi so she knows.");
   F.done(); cheer();
   if (location.hash.slice(1) === "change") location.hash = ""; else result();
   window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});

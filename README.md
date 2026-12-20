@@ -36,6 +36,10 @@ The museums are in `plans.js` like every other place, with `kind: "museum"` so a
 
 To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost.
 
+## Looking for something
+
+On his day there's a search: "Looking for something?". He types a word, like sweet, cake, museum or walk, in English or German, and gets up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places), and `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
+
 ## Getting the app
 
 Under the title there's a "Get the app" button until the Day Planner runs as an app. It opens `#install`, with the steps for iPhone (Safari's Share menu, Add to Home Screen) and Android (Chrome's own install button when Chrome offers it, otherwise its menu). The phone he uses comes first. Inside Claude it can't be installed, so there the button opens the Day Planner's own page. The QR code goes straight to `#install`. On an iPhone the app keeps its own answers, apart from Safari's.

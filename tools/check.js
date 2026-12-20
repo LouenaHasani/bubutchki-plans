@@ -67,6 +67,21 @@ for (const p of PLACES) {
     if (rt.via !== undefined && (!Array.isArray(rt.via) || rt.via.length > 3)) problems.push(`${w} route from ${from}: via is a list of at most 3 places, as many as Google Maps takes on a phone`);
   }
 }
+// the extra stops for the search
+const extraIds = new Set();
+for (const e of window.EXTRAS || []) {
+  const w = `plans.js extra ${e.id}`;
+  if (!e.id || extraIds.has(e.id) || ids.has(e.id)) problems.push(`${w}: needs its own id, not one from PLACES`);
+  extraIds.add(e.id);
+  for (const k of ["name", "where", "maps", "pitch"]) if (typeof e[k] !== "string" || !e[k]) problems.push(`${w}: needs ${k}`);
+  [e.name, e.where, e.pitch].concat((e.facts || []).map(f => typeof f === "string" ? f : f.t)).forEach(x => style(w, x));
+  (e.facts || []).forEach((f, i) => { if (typeof f !== "string" && !["car", "transit", "walk"].includes(f.mode) && !f.dates) problems.push(`${w} fact ${i + 1}: needs dates or a mode`); });
+  if (!(e.stay > 0)) problems.push(`${w}: stay must be minutes`);
+  if (e.same && !ids.has(e.same)) problems.push(`${w}: same must be an id from PLACES`);
+  if (!Array.isArray(e.words)) problems.push(`${w}: words must be a list`);
+}
+for (const [k, list] of Object.entries(window.SEARCH_WORDS || {})) if (!Array.isArray(list) || list.some(x => typeof x !== "string" || x !== x.toLowerCase())) problems.push(`plans.js SEARCH_WORDS ${k}: a list of words in small letters`);
+
 for (const p of PAIRS) {
   if (!ids.has(p.a) || !ids.has(p.b)) problems.push(`plans.js pair ${p.a} > ${p.b}: not a place in PLACES`);
   // why is the line for going by car; transit and walk are the lines for the other two ways

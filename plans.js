@@ -282,6 +282,55 @@ window.PLACES = [
    slotTags: {evening: {film: 3, homebody: 3, cozy: 2, calm: 1, value: 1}}}
 ];
 
+/* Extra stops for the search ("Looking for something?" on the day). The quiz never plans them: when he looks
+   for something, one of these can go into a gap in his day, between two stops. Same fields as PLACES, without
+   slots and at, plus:
+   - words: more words someone might type to find it.
+   - same: the PLACES id of the same place, so it isn't offered when that place is already in his day. */
+window.EXTRAS = [
+  {id: "luitpold", stay: 60, name: "Cake at Café Luitpold", where: "Brienner Straße 11, by the Odeonsplatz", maps: "Café Luitpold, Brienner Straße 11, München",
+   pitch: "Munich's grand old coffee house, open since 1888, with a long counter of cakes, tortes and pralines from its own confectionery.",
+   facts: ["Open Sundays 9:00 to 20:00", "They don't take cash, only cards"],
+   open: {hours: {sun: ["09:00", "20:00"], mon: ["08:00", "20:00"], other: ["08:00", "22:00"]}},
+   words: ["cake", "torte", "pralines", "chocolate", "coffee", "kaffee", "kuchen", "coffee house"],
+   tags: {sweet: 3, treat: 2, classic: 2, cozy: 2, indoors: 1, central: 1}},
+  {id: "rischart", stay: 45, name: "Kaiserschmarrn at Rischart on the Marienplatz", where: "Marienplatz 18, upstairs over the square", maps: "Rischart, Marienplatz 18, München",
+   pitch: "Munich's best known bakery café. Upstairs there are tables looking down on the Marienplatz and the Christmas market, with cakes, tortes and Kaiserschmarrn.",
+   facts: ["Open Sundays 8:00 to 19:00", "No reservations, so it's first come",
+     {t: "The Marienplatz is in the pedestrian zone, so park in the Q-Park at the Schrannenhalle by the Viktualienmarkt", mode: "car"},
+     {t: "U3, U6 or any S-Bahn to Marienplatz", mode: "transit"}],
+   open: {hours: {other: ["08:00", "19:00"]}},
+   words: ["kaiserschmarrn", "cake", "torte", "krapfen", "pastry", "bakery", "coffee", "kuchen"],
+   tags: {sweet: 3, treat: 2, classic: 1, lively: 2, central: 2, festive: 1}},
+  {id: "boulangerie-sweet", same: "boulangerie", stay: 45, name: "Pastries at the Münchner Boulangerie", where: "Bauerstraße 1, Schwabing", maps: "Münchner Boulangerie, Bauerstraße 1, München",
+   pitch: "The little French bakery: pains au chocolat, tarts and croissants baked in house, with proper coffee.",
+   facts: ["Open Sundays 8:00 to 17:00", "It's small, so if every seat is taken, take them along"],
+   open: {hours: {sun: ["08:00", "17:00"]}},
+   words: ["croissant", "pain au chocolat", "tart", "pastry", "bakery", "french", "coffee"],
+   tags: {sweet: 3, treat: 1, cozy: 2, calm: 2}}
+];
+
+/* What people might type into the search, in English or German, for each tag or kind of thing. A word from a
+   group finds the places with that tag, or with these words in their name, description or words. */
+window.SEARCH_WORDS = {
+  sweet: ["sweet", "sweets", "sugar", "cake", "cakes", "kuchen", "torte", "tart", "dessert", "pastry", "pastries", "chocolate", "schokolade", "croissant", "kaiserschmarrn", "krapfen", "susses", "suss", "treat", "bakery", "crepe", "waffle", "ice cream", "eis", "gelato", "cookie", "lebkuchen", "candy", "praline"],
+  coffee: ["coffee", "kaffee", "cafe", "espresso", "cappuccino", "latte", "tea", "tee"],
+  hearty: ["hungry", "food", "eat", "essen", "lunch", "dinner", "meal", "ramen", "noodles", "soup", "hearty", "mittagessen", "abendessen"],
+  art: ["art", "kunst", "painting", "paintings", "gallery", "galerie", "exhibition", "ausstellung", "museum", "museen"],
+  design: ["design", "architecture", "modern"],
+  outdoors: ["outside", "outdoors", "fresh air", "walk", "spazieren", "spaziergang", "stroll", "park", "nature", "draussen"],
+  festive: ["christmas", "weihnachten", "xmas", "market", "markt", "christkindl", "gluhwein", "mulled wine", "festive", "advent"],
+  mystery: ["mystery", "detective", "krimi", "crime", "sherlock", "puzzle", "riddle", "escape", "escape room", "ratsel"],
+  heist: ["heist", "safe", "tresor", "lupin", "thief"],
+  active: ["active", "sport", "skate", "skating", "ice skating", "eislaufen", "schlittschuh", "move", "bewegung"],
+  homebody: ["home", "couch", "sofa", "nap", "rest", "tired", "sleep", "zuhause", "mude", "ausruhen"],
+  film: ["film", "movie", "movies", "cinema", "kino"],
+  cocktails: ["drink", "drinks", "cocktail", "cocktails", "bar", "rum", "beer", "bier"],
+  wine: ["wine", "wein"],
+  music: ["music", "musik", "concert", "konzert", "live music"],
+  clever: ["clever", "science", "technik", "technology", "inventions", "engines", "cars", "auto", "bmw", "trains", "machines"]
+};
+
 window.PAIRS = [
   {a: "ya", b: "tower", bonus: 2, why: "The Englischer Garten is a few minutes' drive from Leopoldstraße.", transit: "Leopoldstraße is a short walk from the Englischer Garten.", walk: "Leopoldstraße is a short walk from the Englischer Garten."},
   {a: "puck", b: "tower", bonus: 1, why: "The Englischer Garten is a few minutes' drive from Türkenstraße.", transit: "Türkenstraße is a short walk from the Englischer Garten.", walk: "Türkenstraße is a short walk from the Englischer Garten."},
