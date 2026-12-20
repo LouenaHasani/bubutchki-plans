@@ -13,6 +13,10 @@ It works in any browser and can be added to the home screen like an app. Plans a
 
 Pick the city (Munich or Aosta) and the day: Today, Tomorrow, or any day in the month. The quiz for that city comes up, and the day is planned from the answers and from what is open on that date. A day that's already planned opens its plan, and "Start over" plans it again. Every date has one plan: a date already planned in the other city asks first, and either opens that plan or plans the date in this city instead. A place already planned for another day in the same city counts less, so the days don't repeat each other. Under the calendar is the list of days coming up, with their stops.
 
+## Things that didn't happen
+
+From the day itself on, every stop has a "We didn't do this" button. A stop marked like that gets a dashed outline and "Didn't happen", and it no longer counts as done, so it can come up again when another day is planned. "We did do it after all" takes the mark back. The marks are kept per day (`skipped` in the app's saved data), show in the shared text and in the list under the calendar, and "Start over" clears them. Days that are already planned keep their stops; a new day, Start over or a change of plans can use the freed places.
+
 ## Adding things
 
 Everything you see is in `plans.js`.

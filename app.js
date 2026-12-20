@@ -27,11 +27,13 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
    retake: when he takes the quiz again on the day itself: the stops that stay, the day before, and when.
    mode: how they get around that day: car, transit or walk.
    extras: extra stops he added with the search, per day: [{id, at, q}].
-   city: the city picked last in the calendar. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, city: ""};
+   city: the city picked last in the calendar.
+   skipped: the stops that didn't happen, per day, as place ids. They don't count as done, so they can come up
+   on another day. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, city: "", skipped: {}};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, city: s.city || ""};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, city: s.city || "", skipped: s.skipped || {}};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 /* days used to be fixed plans with their own ids. Their answers and days now belong to the city and date. */
@@ -104,8 +106,8 @@ function withUsed(p) {
   const used = new Set();
   plannedIds().forEach(id => {
     if (id === p.id || parseId(id).city !== p.city) return;
-    const ch = (store.changes[id] || []).slice(-1)[0];
-    ((ch && ch.day) || store.days[id] || []).forEach(e => used.add(e.id));
+    const ch = (store.changes[id] || []).slice(-1)[0], skipped = store.skipped[id] || [];
+    ((ch && ch.day) || store.days[id] || []).forEach(e => { if (!skipped.includes(e.id)) used.add(e.id); });
   });
   return used.size ? {...p, used: [...used]} : p;
 }
@@ -262,7 +264,7 @@ const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : retakeDropped(), rt = !ch && onDay() && store.retake[plan.id];
   return `Our ${plan.day} in ${cityName(plan)}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
-      return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})`; }).join("\n")
+      return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})${!x.extra && skippedNow().has(x.option.id) ? ", didn't happen" : ""}`; }).join("\n")
     + off.map(o => `\nOff the plan: ${offLine(o)}`).join("");
 }
 
@@ -327,13 +329,16 @@ function bagBox(o, slot) {
   return `<div class="bag"><button type="button" class="bagbtn" data-slot="${esc(slot)}">${BAG}<span>${t ? "Draw another challenge" : "Draw a challenge"}</span></button><p class="challenge" role="status">${esc(t)}</p></div>`;
 }
 
+/* a stop that didn't happen: from the day itself on, each stop can be marked, and it stops counting as done */
+const skippedNow = () => new Set(store.skipped[plan.id] || []);
+const markable = () => plan.date <= dayOf(now());
 function card(x, i, day) {
-  const o = x.option, lab = x.extra ? "Extra stop" : (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
+  const o = x.option, gone = !x.extra && skippedNow().has(o.id), lab = x.extra ? "Extra stop" : (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
   // the walk: the loop from wherever the car is parked after the stop before
   const m = modeNow(), rt = loopOf(o, i && day && day[i - 1] ? day[i - 1].option : null);
   const routeBox = rt ? `<div class="onnow"><p class="lab">Your loop</p><p class="ttl">${esc(rt.title)}</p><p>${esc(rt.path)}</p><p>${esc(rt.length)}. ${m.id === "car" ? "You end up back at the car." : "You end up back where you started."}</p></div>` : "";
   const why = x.extra ? `You looked for <b>${esc(x.extra.q)}</b>.` : x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
-  const badge = x.extra ? `<span class="badge">Added</span>` : x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
+  const badge = gone ? `<span class="badge soft">Didn't happen</span>` : x.extra ? `<span class="badge">Added</span>` : x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
   const warn = Planner.check(plan, o.id, o.at[x.slot]);
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
   const onNow = s ? `<div class="onnow"><p class="lab">On now, until ${esc(dateText(s.to))}</p><p class="ttl">${esc(s.title)}</p><p>${esc(s.what)}${s.tip ? " " + esc(s.tip) : ""}</p></div>` : "";
@@ -345,7 +350,7 @@ function card(x, i, day) {
     .concat(o.film && !fl && !(FILM_QUIZ && FILMS.length) ? ["You pick the film together"] : [])
     .concat(o.needsFree && freeNow(o, o.at[x.slot]) ? [`${o.at[x.slot]} was still free when Bubutchki checked at ${checkedAt()}`] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
-  return `<li class="stop${x.changed === "new" || x.extra ? " fresh" : ""}"${x.extra ? ` data-extra="${esc(o.id)}"` : ""}><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
+  return `<li class="stop${x.changed === "new" || x.extra ? " fresh" : ""}${gone ? " skipped" : ""}"${x.extra ? ` data-extra="${esc(o.id)}"` : ""}><div class="time">${o.about ? "<small>about</small>" : ""}${esc(o.at[x.slot])}</div><div class="rail"></div>
     <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(rt ? (m.id === "car" ? "Starts and ends where you parked, at " : "Starts and ends at ") + rt.from : o.where)}</p>
     ${goBox(o, i, day)}
     ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}
@@ -353,7 +358,8 @@ function card(x, i, day) {
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
     ${bagBox(o, x.slot)}
-    <p class="why">${why}</p>${x.extra ? `<p class="more"><button type="button" class="link" data-unextra="${esc(o.id)}">Take it off my day</button></p>` : ""}</article></li>`;
+    <p class="why">${why}</p>${x.extra ? `<p class="more"><button type="button" class="link" data-unextra="${esc(o.id)}">Take it off my day</button></p>` : ""}
+    ${!x.extra && markable() ? `<p class="more"><button type="button" class="link" data-skip="${esc(o.id)}">${gone ? "We did do it after all" : "We didn't do this"}</button></p>` : ""}</article></li>`;
 }
 
 /* the search: "Looking for something?" on his day. He types a word, like sweet, and gets places that fit
@@ -502,14 +508,15 @@ function result() {
         <button type="button" class="link" id="unretake">Go back to the day before</button></div>`
     : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
   const m = modeNow(), shown = withExtras(r), modes = modesNow();
-  view.innerHTML = `<section class="wrap">${dayLine()}${plan.note ? `<div class="note daynote"><p>${esc(plan.note)}</p></div>` : ""}${top}
+  const hint = markable() ? `<p class="lead">Left something out? Tap "We didn't do this" on it. It won't count as done, so it can come up on another day.</p>` : "";
+  view.innerHTML = `<section class="wrap">${dayLine()}${plan.note ? `<div class="note daynote"><p>${esc(plan.note)}</p></div>` : ""}${top}${hint}
     <form class="find" id="find" role="search"><label class="modehead" for="q">Looking for something?</label>
       <div class="findrow"><input id="q" type="search" placeholder="Like sweet, museum or walk" autocomplete="off" enterkeyhint="search"><button type="submit" class="btn gold">Find</button></div></form>
     <div id="found"></div>
     <p class="modehead" id="modehead">How are you getting around?</p>
     <div class="modes${modes.length === 2 ? " two" : ""}" role="group" aria-labelledby="modehead">${modes.map(x => `<button type="button" aria-pressed="${x.id === m.id}" data-mode="${x.id}">${x.icon}<span>${esc(x.label)}</span></button>`).join("")}</div>
     <ol class="route" id="route">${shown.map(card).join("")}</ol>
-    <p class="status" id="status">${esc(saveMsg)}</p>
+    <p class="status" id="status" role="status">${esc(saveMsg)}</p>
     <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy this day" : ch || rt ? "Share the new plan" : "Share this day"}</button><button type="button" class="btn" id="again">${onDay() ? "Take the quiz again" : "Start over"}</button></div>
     <div id="shareBox"></div></section>`;
   $("send").addEventListener("click", () => { F.tap(); sendDay(shown); });
@@ -524,6 +531,16 @@ function result() {
   // an extra stop from the search comes off again
   view.querySelectorAll("[data-unextra]").forEach(b => b.addEventListener("click", () => {
     F.back(); store.extras[plan.id] = (store.extras[plan.id] || []).filter(e => e.id !== b.dataset.unextra); persist(); result();
+  }));
+  // a stop that didn't happen, or did after all
+  view.querySelectorAll("[data-skip]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.skip, set = skippedNow(), x = shown.find(y => y.option.id === id);
+    if (set.has(id)) { set.delete(id); F.tap(); } else { set.add(id); F.back(); }
+    if (set.size) store.skipped[plan.id] = [...set]; else delete store.skipped[plan.id];
+    persist();
+    $("route").innerHTML = shown.map(card).join(""); bags();
+    const again = view.querySelector(`[data-skip="${id}"]`); if (again) again.focus();
+    setStatus(set.has(id) ? `${x.option.name}: marked as didn't happen. It can come up on another day.` : `${x.option.name} counts as done again.`);
   })); };
   bags();
   // another way of getting around: the stops are drawn again with its lines and directions, the day stays the same
@@ -541,7 +558,7 @@ function result() {
       // what has started, or starts too soon to change (the planner starts nothing new in the next 20 minutes)
       const soon = Math.ceil((Planner.mins(clock(now())) + 20) / 15) * 15;
       store.retake[plan.id] = {keep: pack(r.filter(x => Planner.mins(x.option.at[x.slot]) < soon)), before: pack(r), picks: picks.slice(), time: clock(now())};
-    } else { delete store.retake[plan.id]; delete store.film[plan.id]; delete store.extras[plan.id]; }
+    } else { delete store.retake[plan.id]; delete store.film[plan.id]; delete store.extras[plan.id]; delete store.skipped[plan.id]; }
     picks = []; step = 0; done = null; saveMsg = "";
     delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; persist();
     quiz(); window.scrollTo({top: 0});
@@ -889,10 +906,12 @@ function cityRange(c) {
 function stopsOf(id) {
   const x = parseId(id), ch = (store.changes[id] || []).slice(-1)[0], list = (ch && ch.day) || store.days[id] || [];
   const all = (CITIES[x.city].places || []).concat(window.EXTRAS || []);
-  return list.map(e => all.find(o => o.id === e.id)).filter(Boolean).map(short).join(", ");
+  const skipped = store.skipped[id] || [], names = list.filter(Boolean).map(e => [all.find(o => o.id === e.id), skipped.includes(e.id)]).filter(([o]) => o);
+  const did = names.filter(([, s]) => !s).map(([o]) => short(o)), not = names.filter(([, s]) => s).map(([o]) => short(o));
+  return [did.join(", "), not.length ? `Didn't happen: ${not.join(", ")}` : ""].filter(Boolean).join(". ");
 }
 function forget(id) {
-  ["last", "days", "changes", "film", "bag", "retake", "mode", "extras"].forEach(k => delete store[k][id]); persist();
+  ["last", "days", "changes", "film", "bag", "retake", "mode", "extras", "skipped"].forEach(k => delete store[k][id]); persist();
   if (plan && plan.id === id) { plan = null; done = null; picks = []; step = 0; }
 }
 const ARROW = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;

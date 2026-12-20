@@ -194,6 +194,9 @@ h1:focus,h2:focus{outline:none}
 .dtags .badge{margin-left:0}
 @media (hover:hover){.dayrow:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
 .dayrow:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
+/* a stop that didn't happen: a dashed outline and an empty dot on the line, the text stays readable */
+.stop.skipped .card{background:transparent;border:3px dashed var(--line)}
+.stop.skipped .rail::after{background:var(--bg)}
 /* the calendar: city, today and tomorrow, and a month to pick any day from */
 .calview .modehead{margin-top:0}
 .cities{margin-bottom:22px}
