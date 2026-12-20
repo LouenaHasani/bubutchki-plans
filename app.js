@@ -587,7 +587,7 @@ function getApp() {
 function installView() {
   showReplan(false); getApp();
   hero("Get the app", "Put Bubutchki's Day Planner on your home screen. It opens like an app and keeps working without internet.");
-  if (cat) cat.dataset.face = "happy";
+  drawBulbs(done ? plan.questions.length : step); if (cat) cat.dataset.face = "happy";
   const ios = `<section class="${isIOS ? "mine" : ""}"><h3>On iPhone or iPad</h3><ol>
       <li>Open this page in Safari.</li>
       <li>Tap the Share button, the square with an arrow pointing up. If you only see three dots, tap them first.</li>
