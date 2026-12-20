@@ -36,6 +36,10 @@ The museums are in `plans.js` like every other place, with `kind: "museum"` so a
 
 To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost.
 
+## Getting the app
+
+Under the title there's a "Get the app" button until the Day Planner runs as an app. It opens `#install`, with the steps for iPhone (Safari's Share menu, Add to Home Screen) and Android (Chrome's own install button when Chrome offers it, otherwise its menu). The phone he uses comes first. Inside Claude it can't be installed, so there the button opens the Day Planner's own page. The QR code goes straight to `#install`. On an iPhone the app keeps its own answers, apart from Safari's.
+
 ## Car, public transport or walking
 
 Above the day there's a choice like in Google Maps: Car, Public transport or Walking. Car comes first, because they usually drive. The day stays the same whichever he picks; each stop then gets a "Getting there" box with the line for that way of getting around and a link that opens the directions in Google Maps. The first stop's directions start from wherever the phone is. The choice is kept per day.

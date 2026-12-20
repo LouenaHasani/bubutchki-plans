@@ -564,8 +564,52 @@ function restore() {
   }
 }
 
+/* getting the app on his phone. Android offers its own install button; on an iPhone it goes through Safari's
+   Share menu. Inside Claude it can't be installed, so the button opens the Day Planner's own page. */
+const SITE = "https://louenahasani.github.io/bubutchki-plans/";
+let installPrompt = null;
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroid = /android/i.test(navigator.userAgent);
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; if (location.hash === "#install") installView(); });
+addEventListener("appinstalled", () => { installPrompt = null; getApp(); if (location.hash === "#install") installView(); });
+// the "Get the app" button under the title, until it runs as an app
+function getApp() {
+  let row = $("getappRow");
+  if (!row) {
+    const ht = document.querySelector(".htext"); if (!ht) return;
+    ht.insertAdjacentHTML("beforeend", `<p class="getapp" id="getappRow"><a class="btn gold" id="getapp" href="#install">Get the app</a></p>`);
+    row = $("getappRow");
+    if (claudeApi()) { const a = $("getapp"); a.href = SITE + "#install"; a.target = "_blank"; a.rel = "noopener"; }
+  }
+  row.hidden = standalone() || location.hash === "#install";
+}
+function installView() {
+  showReplan(false); getApp();
+  hero("Get the app", "Put Bubutchki's Day Planner on your home screen. It opens like an app and keeps working without internet.");
+  if (cat) cat.dataset.face = "happy";
+  const ios = `<section class="${isIOS ? "mine" : ""}"><h3>On iPhone or iPad</h3><ol>
+      <li>Open this page in Safari.</li>
+      <li>Tap the Share button, the square with an arrow pointing up. If you only see three dots, tap them first.</li>
+      <li>Tap <b>Add to Home Screen</b>. You may have to scroll down or tap <b>More</b> to find it.</li>
+      <li>Tap <b>Add</b>. Bubutchki appears on your home screen.</li></ol>
+      <p>The app on an iPhone doesn't see answers given in Safari, so take the quiz in the app.</p></section>`;
+  const and = `<section class="${isAndroid ? "mine" : ""}"><h3>On Android</h3>${installPrompt
+    ? `<p>Tap the button and confirm.</p><button type="button" class="btn gold" id="doinstall">Install the app</button>`
+    : `<ol><li>Open this page in Chrome.</li><li>Tap the menu, the three dots at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Confirm. Bubutchki appears on your home screen.</li></ol>`}</section>`;
+  view.innerHTML = `<section class="wrap">
+    ${standalone() ? `<div class="note"><p><b>You're already in the app.</b></p></div>` : ""}
+    ${claudeApi() && !standalone() ? `<div class="note"><p>It can't be installed from inside Claude. <a href="${SITE}#install" target="_blank" rel="noopener">Open the Day Planner's own page</a> on the phone and follow the steps there.</p></div>` : ""}
+    <div class="how">${isAndroid ? and + ios : ios + and}</div>
+    <div class="row"><a class="btn" href="#">${done ? "Back to your day" : "Back to the quiz"}</a></div></section>`;
+  const b = $("doinstall");
+  if (b) b.addEventListener("click", () => { F.tap(); const pr = installPrompt; pr.prompt(); pr.userChoice.finally(() => { installPrompt = null; installView(); }); });
+}
+
 function route() {
   const h = location.hash.slice(1);
+  getApp();
+  if (h === "install") return installView();
   if (h === "results") return saved();
   if (unsub) { unsub(); unsub = null; }
   const p = PLANS.find(x => x.id === h);
