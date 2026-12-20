@@ -702,6 +702,70 @@ function restore() {
   }
 }
 
+/* the cinnamon roll gets eaten through the day. From the morning on, bites appear in it, and crumbs gather
+   around Bubutchki; by the evening there's much less left, but he never finishes it. It goes by the clock
+   (and by ?now= when testing). Each bite is a round cut with tooth marks along its edge, an outline where it
+   was cut and a strip of soft dough inside it. */
+// bitten from the right, a column of bites at a time, so by the evening about half is left
+const BITES = [[334, 152, 9], [332, 139, 8.5], [331, 169, 10], [325, 149, 9.5], [324, 136, 9], [323, 169, 10.5],
+  [316, 152, 9.5], [315, 138, 9], [315, 170, 10.5], [308, 148, 9.5], [306, 135, 9], [307, 169, 10.5]];
+const CRUMBS = 30, SVGNS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(SVGNS, tag); Object.keys(attrs).forEach(k => e.setAttribute(k, attrs[k])); if (parent) parent.appendChild(e); return e; };
+// a bite, as circles: the bite itself and three tooth marks along its inner edge
+function biteParts([cx, cy, r]) {
+  const a0 = Math.atan2(155 - cy, 300 - cx);
+  return [[cx, cy, r]].concat([-0.75, 0, 0.75].map(a => [cx + Math.cos(a0 + a) * r * .84, cy + Math.sin(a0 + a) * r * .84, r * .34]));
+}
+// crumbs: always the same places, so new ones join the ones already there
+const CRUMB_SPOTS = (() => {
+  let seed = 20261220; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const areas = [[112, 246, 189, 196], [104, 126, 181, 190], [236, 258, 182, 192], [128, 148, 170, 177], [212, 232, 170, 177], [246, 266, 186, 193]];
+  const weight = [10, 4, 5, 3, 3, 5];
+  return Array.from({length: CRUMBS}, () => {
+    let w = rnd() * weight.reduce((x, y) => x + y), i = 0;
+    while (w > weight[i]) w -= weight[i++];
+    const [x0, x1, y0, y1] = areas[i], x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), r = .9 + rnd() * 1.3, k = 5 + Math.floor(rnd() * 2);
+    const pts = Array.from({length: k}, (_, j) => { const t = j / k * Math.PI * 2 + rnd() * .5, d = r * (.7 + rnd() * .5); return (x + Math.cos(t) * d).toFixed(2) + " " + (y + Math.sin(t) * d * .8).toFixed(2); });
+    return {d: "M" + pts.join(" L") + " Z", fill: ["#c07230", "#eeb26a", "#d98c48", "#f6d39c"][Math.floor(rnd() * 4)]};
+  });
+})();
+let roll = null;
+function nibble() {
+  const bun = $("bun"), scene = document.querySelector(".scene");
+  if (!bun || !scene || !window.Planner) return;
+  if (!roll) {
+    const defs = svgEl("defs", {}, null); scene.insertBefore(defs, scene.firstChild);
+    const mask = svgEl("mask", {id: "bites", maskUnits: "userSpaceOnUse", x: 230, y: 100, width: 130, height: 100}, defs);
+    svgEl("rect", {x: 230, y: 100, width: 130, height: 100, fill: "#fff"}, mask);
+    const holes = svgEl("g", {fill: "#000"}, mask);
+    // the roll's own shape, so the cut edges are only drawn on the roll
+    const clip = svgEl("clipPath", {id: "rollshape"}, defs);
+    svgEl("ellipse", {cx: 300, cy: 150, rx: 31, ry: 17.5}, clip);
+    svgEl("path", {d: "M269 151 C268 160 270 167 276 171 C286 177 314 177 324 171 C330 167 332 160 331 151 Z"}, clip);
+    const eaten = svgEl("g", {mask: "url(#bites)"}, null);
+    [...bun.children].slice(2).forEach(c => eaten.appendChild(c));   // the plate stays whole
+    bun.appendChild(eaten);
+    const edges = svgEl("g", {"clip-path": "url(#rollshape)", mask: "url(#bites)", fill: "none"}, bun);
+    const crumbs = svgEl("g", {class: "crumbs", stroke: "#4A2B26", "stroke-width": ".55", "stroke-linejoin": "round"}, null);
+    scene.insertBefore(crumbs, $("cat"));
+    roll = {holes, edges, crumbs, bites: -1, crumbsShown: -1};
+  }
+  const m = Planner.mins(clock(now())), p = Math.max(0, Math.min(1, (m - 8 * 60) / (14 * 60)));
+  const bites = Math.round(p * BITES.length), crumbs = Math.round(p * CRUMBS);
+  if (bites !== roll.bites) {
+    roll.bites = bites; roll.holes.textContent = ""; roll.edges.textContent = "";
+    const parts = BITES.slice(0, bites).flatMap(biteParts);
+    parts.forEach(([x, y, r]) => svgEl("circle", {cx: x, cy: y, r: r.toFixed(2)}, roll.holes));
+    // soft dough first, then the outline on the cut edge; the inside half of each is masked away with the bite
+    [["#f6d39c", 11], ["#4A2B26", 6]].forEach(([col, w]) => parts.forEach(([x, y, r]) => svgEl("circle", {cx: x, cy: y, r: r.toFixed(2), stroke: col, "stroke-width": w}, roll.edges)));
+  }
+  if (crumbs !== roll.crumbsShown) {
+    roll.crumbsShown = crumbs; roll.crumbs.textContent = "";
+    CRUMB_SPOTS.slice(0, crumbs).forEach(c => svgEl("path", {d: c.d, fill: c.fill}, roll.crumbs));
+  }
+}
+nibble(); setInterval(nibble, 60 * 1000);
+
 /* getting the app on his phone. Android offers its own install button; on an iPhone it goes through Safari's
    Share menu. Inside Claude it can't be installed, so the button opens the Day Planner's own page. */
 const SITE = "https://louenahasani.github.io/bubutchki-plans/";

@@ -36,6 +36,10 @@ The museums are in `plans.js` like every other place, with `kind: "museum"` so a
 
 To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after his day was planned, his day keeps the stop and the card tells him to use the signpost.
 
+## The cinnamon roll
+
+Through the day the cinnamon roll next to Bubutchki gets eaten: from 8:00 bites appear in it, from the right, and crumbs gather around his cushion. By 22:00 about half is left; he never finishes it. It goes by the clock, so `?now=2026-12-20T17:00` shows the afternoon. The bites (`BITES`) and crumbs are drawn by `nibble()` in `app.js`.
+
 ## Looking for something
 
 On his day there's a search: "Looking for something?". He types a word, like sweet, cake, museum or walk, in English or German, and gets up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places); with `near`, one that's close to the stop before it comes first. `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
