@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const pad = n => String(n).padStart(2, "0");
-const PLANS = window.PLANS || [], MOODS = window.MOODS || [];
+const MOODS = window.MOODS || [];
 const KEY = "bubutchki-day-planner-v1";
 const view = $("view"), cat = $("cat"), heroBand = document.querySelector(".hero"), replanBtn = $("replan");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -27,13 +27,27 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
    retake: when he takes the quiz again on the day itself: the stops that stay, the day before, and when.
    mode: how they get around that day: car, transit or walk.
    extras: extra stops he added with the search, per day: [{id, at, q}].
-   pick: the day he picked last at #where, so the app opens on it again. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, pick: ""};
+   city: the city picked last in the calendar. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, city: ""};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, pick: s.pick || ""};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, city: s.city || ""};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+/* days used to be fixed plans with their own ids. Their answers and days now belong to the city and date. */
+const OLD_IDS = {"dec20": "munich-2026-12-20", "ao-dec25": "aosta-2026-12-25", "ao-dec26": "aosta-2026-12-26", "ao-dec27": "aosta-2026-12-27",
+  "ao-dec28": "aosta-2026-12-28", "ao-dec29": "aosta-2026-12-29", "ao-dec30": "aosta-2026-12-30", "ao-dec31": "aosta-2026-12-31", "ao-jan01": "aosta-2027-01-01"};
+const newId = id => OLD_IDS[id] || id;
+{
+  let moved = false;
+  ["last", "days", "changes", "film", "bag", "retake", "mode", "extras"].forEach(k => Object.keys(store[k]).forEach(id => {
+    if (!OLD_IDS[id] && id !== "ao-dec24") return;
+    if (OLD_IDS[id] && !store[k][OLD_IDS[id]]) store[k][OLD_IDS[id]] = store[k][id];
+    delete store[k][id]; moved = true;
+  }));
+  store.history.forEach(h => { if (OLD_IDS[h.plan]) { h.plan = OLD_IDS[h.plan]; moved = true; } });
+  if (moved) persist();
+}
 
 /* free times for the escape rooms, from slots.json, which an hourly check keeps up to date on the day. Only a
    check from the last three hours counts. Without one the escape rooms don't come up, so he never gets a room
@@ -55,34 +69,50 @@ const checkedAt = () => window.SLOTS ? clock(new Date(Date.parse(window.SLOTS.ch
 const freeNow = (o, at) => { const d = window.SLOTS && window.SLOTS.days[plan.date]; return !!(d && (d[o.id] || []).includes(at)); };
 const onDay = () => !!plan && plan.date === dayOf(now());
 
-/* the days are in different places (Munich, Aosta). Each day has its own places, pairs and extra stops for the
-   search; a day without them uses Munich's. */
+/* the cities (Munich, Aosta) are in CITIES in plans.js, each with its own places, pairs and quiz. A day is a city
+   and a date, picked in the calendar, with an id like "munich-2027-01-15". Each date has one plan. */
 const CITIES = window.CITIES || {};
 const cityOf = p => (p && p.city) || "munich";
 const cityName = p => (CITIES[cityOf(p)] || {}).name || "";
 const lib = () => (plan && plan.options) || window.PLACES || [];
 const pairsOf = () => (plan && plan.pairs) || window.PAIRS || [];
 const extrasNow = () => (window.EXTRAS || []).filter(x => (x.city || "munich") === cityOf(plan));
-/* which day the app opens on: today's, else the one he picked last if it isn't over, else the next one, else the last */
-function pickPlan() {
-  const today = dayOf(now());
-  return PLANS.find(p => p.date === today) || PLANS.find(p => p.id === store.pick && p.date >= today)
-    || PLANS.filter(p => p.date >= today).sort((a, b) => a.date < b.date ? -1 : 1)[0] || PLANS[PLANS.length - 1];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const NUM = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const dateOf = d => new Date(d + "T12:00:00");
+const addDays = (d, n) => { const t = dateOf(d); t.setDate(t.getDate() + n); return dayOf(t); };
+// "Sunday, 20 December", with the year if it isn't this year
+const dayName = d => { const t = dateOf(d); return `${WEEKDAYS[t.getDay()]}, ${t.getDate()} ${MONTHS[t.getMonth()]}${d.slice(0, 4) !== dayOf(now()).slice(0, 4) ? " " + d.slice(0, 4) : ""}`; };
+const parseId = id => { const m = /^([a-z]+)-(\d{4}-\d{2}-\d{2})$/.exec(newId(id || "")); return m && CITIES[m[1]] ? {city: m[1], date: m[2]} : null; };
+// a day to plan: the city's quiz on that date, with a title and an intro
+function planFor(id) {
+  const x = parseId(id), p = x && Planner.day(CITIES, x.city, x.date);
+  if (!p) return null;
+  const today = dayOf(now()), n = p.questions.length;
+  p.day = dayName(p.date);
+  p.title = p.date === today ? "How should today go?" : p.date === addDays(today, 1) ? "How should tomorrow go?" : `How should ${WEEKDAYS[dateOf(p.date).getDay()]} go?`;
+  p.intro = `${p.about ? p.about + " " : ""}Answer ${NUM[n] || n} questions and your answers pick the day.`;
+  return p;
 }
-/* places he already has on another day in the same city count less in this one, so the days don't repeat */
+// the days already planned, as ids, and the one on a date (any city)
+const plannedIds = () => Object.keys(store.days).filter(id => parseId(id)).sort((a, b) => parseId(a).date < parseId(b).date ? -1 : 1);
+const plannedOn = date => plannedIds().find(id => parseId(id).date === date) || null;
+/* places already planned for another day in the same city count less in this one, so the days don't repeat */
 function withUsed(p) {
   if (!p) return p;
   const used = new Set();
-  PLANS.forEach(q => {
-    if (q.id === p.id || cityOf(q) !== cityOf(p)) return;
-    const ch = (store.changes[q.id] || []).slice(-1)[0];
-    ((ch && ch.day) || store.days[q.id] || []).forEach(e => used.add(e.id));
+  plannedIds().forEach(id => {
+    if (id === p.id || parseId(id).city !== p.city) return;
+    const ch = (store.changes[id] || []).slice(-1)[0];
+    ((ch && ch.day) || store.days[id] || []).forEach(e => used.add(e.id));
   });
   return used.size ? {...p, used: [...used]} : p;
 }
-let plan = withUsed(pickPlan()), picks = [], step = 0, done = null, saveMsg = "", unsub = null;
+// the app opens on today's day if it's planned, otherwise on the calendar
+let plan = withUsed(planFor(plannedOn(dayOf(now())))), picks = [], step = 0, done = null, saveMsg = "", unsub = null;
 /* the line on top of the quiz and the day: which day and where, with a way to pick another */
-const dayLine = () => PLANS.length > 1 ? `<p class="dayline">${esc(plan.day)}${cityName(plan) ? ` in ${esc(cityName(plan))}` : ""}. <a href="#where">Pick another day</a></p>` : "";
+const dayLine = () => `<p class="dayline">${esc(plan.day)} in ${esc(cityName(plan))}. <a href="#where">Pick another day</a></p>`;
 
 /* the light string: one bulb per question */
 const WIRE = [[[-10, 12], [90, 54], [180, 22]], [[180, 22], [270, 54], [370, 12]]];
@@ -99,11 +129,11 @@ const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.s
 /* the whole string is always on. A bulb flashes when its question is answered, and they all flash in a row
    when the day is ready. */
 function drawBulbs(lit) {
-  const n = plan.questions.length, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32), f = v => (v * k).toFixed(2);
+  const n = plan ? plan.questions.length : 8, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32), f = v => (v * k).toFixed(2);
   const from = shownLit == null || lit <= shownLit ? lit : shownLit, flash = i => i >= from && i < lit;
   shownLit = lit;
   spots = [];
-  $("bulbs").innerHTML = plan.questions.map((q, i) => {
+  $("bulbs").innerHTML = Array.from({length: n}, (q, i) => {
     const x = 24 + i * gap, y = wireY(x) + 2, c = i % 5, [col, core] = BULBS[c], cy = y + 9 * k;
     spots.push([x, cy, col, k]);
     return `<g class="bulb c${c} on${flash(i) ? " flash" : ""}" style="--f:${((i - from) * 0.12).toFixed(2)}s"><rect x="${x - 3 * k}" y="${y - 2}" width="${6 * k}" height="${5 * k}" rx="1" fill="#06261b"/><ellipse class="glass" cx="${x}" cy="${cy}" rx="${f(5.6)}" ry="${f(7.4)}" fill="${col}"/><ellipse class="core" cx="${x}" cy="${(cy + 0.4 * k).toFixed(2)}" rx="${f(3.3)}" ry="${f(4.6)}" fill="${core}"/><ellipse class="shine" cx="${x - 1.8 * k}" cy="${cy - 2.6 * k}" rx="${f(1.3)}" ry="${f(2.2)}" fill="#ffffff"/></g>`;
@@ -167,7 +197,7 @@ function quiz() {
   const q = plan.questions[step];
   view.innerHTML = `<section class="wrap quiz">${step ? "" : dayLine()}<p class="qn">Question ${step + 1} of ${plan.questions.length}</p>
     <h2 id="qh" tabindex="-1">${esc(q.q)}</h2>
-    <div class="ans">${q.a.map((a, i) => [a, i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[step] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
+    <div class="ans">${q.a.map((a, i) => [a, i]).filter(([a]) => Planner.onDate(a, plan.date)).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[step] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
     <div class="row">${step ? `<button type="button" class="link" id="back">Back to the last question</button>` : ""}</div></section>`;
   view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
     picks[step] = +b.dataset.i; cheer(); F.answer(step);
@@ -205,7 +235,7 @@ function currentDay() {
   store.days[plan.id] = pack(day); persist();
   return day;
 }
-/* booked places that were in his day and aren't any more, so Loi can cancel them */
+/* booked places that were in the day and aren't any more, so the booking can be cancelled */
 function dropped() {
   let first = [];
   try { first = store.days[plan.id] ? unpack(store.days[plan.id]) : []; } catch (e) {}
@@ -213,7 +243,7 @@ function dropped() {
   return first.filter(x => x.option.booked && !ids.includes(x.option.id)).map(x => x.option);
 }
 
-/* after he took the quiz again on the day: what was in his day before and isn't now, and needs a word to Loi */
+/* after taking the quiz again on the day: what was in the day before and isn't now, and may need cancelling */
 function retakeDropped() {
   const rt = onDay() && store.retake[plan.id];
   if (!rt || lastChange()) return [];
@@ -222,7 +252,7 @@ function retakeDropped() {
   const ids = (done || []).map(x => x.option.id);
   return before.filter(x => (x.option.booked || x.option.needsFree) && !ids.includes(x.option.id)).map(x => x.option);
 }
-const offLine = o => o.booked ? `${o.name} (${o.booked.note || "booked"})` : `${o.name} (if Loi already booked it)`;
+const offLine = o => o.booked ? `${o.name} (${o.booked.note || "booked"})` : `${o.name} (if you already booked it)`;
 
 /* the film for "A film at home": the one set in the plan, or the one he picked with the film questions */
 const FILMS = window.FILMS || [], FILM_QUIZ = window.FILM_QUIZ || null;
@@ -231,7 +261,7 @@ const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
 
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : retakeDropped(), rt = !ch && onDay() && store.retake[plan.id];
-  return `My ${plan.day}${PLANS.length > 1 && cityName(plan) ? " in " + cityName(plan) : ""}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
+  return `Our ${plan.day} in ${cityName(plan)}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
       return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})`; }).join("\n")
     + off.map(o => `\nOff the plan: ${offLine(o)}`).join("");
 }
@@ -447,7 +477,7 @@ function showHits(q) {
       const list = store.extras[plan.id] || (store.extras[plan.id] = []);
       list.push({id: h.o.id, at: h.gap.at, q});
       persist(); F.done(); cheer();
-      record({change: `Looked for ${q}: ${h.o.name} at ${h.gap.at}`}, "Saving the new plan for Loi...", "Saved. Loi can see the new plan.", "The new plan is saved on this phone. Send it to Loi so she knows.");
+      record({change: `Looked for ${q}: ${h.o.name} at ${h.gap.at}`}, "Saving the new plan...", "Saved.", "The new plan is saved on this phone.");
       result();
       const card = view.querySelector(`[data-extra="${h.o.id}"]`);
       if (card) card.scrollIntoView({behavior: reduce.matches ? "auto" : "smooth", block: "center"});
@@ -463,11 +493,11 @@ function result() {
   drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "happy";
   const top = ch
     ? `<div class="note"><p><b>Change of plans.</b> ${ch.search ? `You looked for <b>${esc(ch.search)}</b> and picked ${esc(ch.pick)}.` : `You said ${said(ch.moods)}.`}</p>
-        ${off.map(o => `<p>Off the plan now: ${esc(o.name)} (${esc(o.booked.note || "booked")}). Send Loi the new plan so she can cancel it.</p>`).join("")}
+        ${off.map(o => `<p>Off the plan now: ${esc(o.name)} (${esc(o.booked.note || "booked")}). Cancel the booking if you can.</p>`).join("")}
         <p>If you feel different again, tap the signpost ${SIGN} at the top.</p>
         <button type="button" class="link" id="undo">Undo this change</button></div>`
     : rt ? `<div class="note"><p><b>New answers at ${esc(rt.time)}.</b> ${rt.keep.length ? "What had already started stays, and the rest of the day is new." : "Your new answers planned the day from now."}</p>
-        ${offR.map(o => `<p>Off the plan now: ${esc(o.name)}. ${o.booked ? `${esc(o.booked.note || "It was booked")}, so send Loi the new plan so she can cancel it.` : "If Loi already booked it, tell her before you go with the new plan, because it can't be cancelled for free any more."}</p>`).join("")}
+        ${offR.map(o => `<p>Off the plan now: ${esc(o.name)}. ${o.booked ? `${esc(o.booked.note || "It was booked")}, so cancel the booking if you can.` : "If you already booked it, cancel it while you still can."}</p>`).join("")}
         <p>Tap the bag ${BAG} at any stop to draw a challenge, and the signpost ${SIGN} at the top if you feel different later.</p>
         <button type="button" class="link" id="unretake">Go back to the day before</button></div>`
     : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
@@ -480,7 +510,7 @@ function result() {
     <div class="modes${modes.length === 2 ? " two" : ""}" role="group" aria-labelledby="modehead">${modes.map(x => `<button type="button" aria-pressed="${x.id === m.id}" data-mode="${x.id}">${x.icon}<span>${esc(x.label)}</span></button>`).join("")}</div>
     <ol class="route" id="route">${shown.map(card).join("")}</ol>
     <p class="status" id="status">${esc(saveMsg)}</p>
-    <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : ch || rt ? "Send the new plan to Loi" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">${onDay() ? "Take the quiz again" : "Start over"}</button></div>
+    <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy this day" : ch || rt ? "Share the new plan" : "Share this day"}</button><button type="button" class="btn" id="again">${onDay() ? "Take the quiz again" : "Start over"}</button></div>
     <div id="shareBox"></div></section>`;
   $("send").addEventListener("click", () => { F.tap(); sendDay(shown); });
   $("find").addEventListener("submit", e => { e.preventDefault(); F.tap(); const q = $("q").value.trim(); showHits(q); if (q) $("q").blur(); });
@@ -506,7 +536,7 @@ function result() {
   $("again").addEventListener("click", () => {
     F.tap();
     // on the day itself the quiz plans only what's ahead: stops already started stay, and the day before is
-    // kept so he can go back to it, and so Loi hears about bookings that drop out
+    // kept to go back to, and so bookings that drop out are listed
     if (onDay()) {
       // what has started, or starts too soon to change (the planner starts nothing new in the next 20 minutes)
       const soon = Math.ceil((Planner.mins(clock(now())) + 20) / 15) * 15;
@@ -548,7 +578,7 @@ function changeView() {
     ${today ? `<p class="qn">It's ${clock(now())} now.</p>` : ""}
     <h2 id="ch" tabindex="-1">How do you feel now?</h2>
     <p class="hint">Pick as many as fit.</p>
-    <div class="moods">${MOODS.map(m => `<button type="button" class="chip" aria-pressed="false" data-m="${esc(m.id)}">${esc(m.t)}</button>`).join("")}</div>
+    <div class="moods">${MOODS.filter(m => Planner.onDate(m, plan.date)).map(m => `<button type="button" class="chip" aria-pressed="false" data-m="${esc(m.id)}">${esc(m.t)}</button>`).join("")}</div>
     <h2>What can change?</h2>
     <p class="hint">${rows.some(r => r.booked && !r.past) ? "Booked stops stay unless you tick them." : "Untick anything you want to keep."}</p>
     <ul class="pick">${rows.map(r => {
@@ -620,7 +650,7 @@ function filmPick() {
     <div class="row"><button type="button" class="link" id="redo">Answer again</button><a class="link" href="#">Back to my day</a></div></section>`;
   $("take").addEventListener("click", () => {
     store.film[plan.id] = {id: f.id, picks: fpicks.slice(), at: Date.now()}; persist();
-    record({film: `${f.title} (${f.year})`}, "Saving the film for Loi...", "Saved. Loi can see the film.", "Saved on this phone. Send your day to Loi so she knows.");
+    record({film: `${f.title} (${f.year})`}, "Saving the film...", "Saved.", "Saved on this phone.");
     F.done(); cheer(); location.hash = "";
   });
   $("another").addEventListener("click", () => { F.tap(); fshown++; filmPick(); });
@@ -633,7 +663,7 @@ function apply(next, moods, extra) {
   list.push({day: pack(next), moods: moods.map(m => m.t), time: clock(t), at: Date.now(), ...(extra || {})});
   done = next; persist();
   const off = dropped().map(o => o.name);
-  record({change: extra && extra.search ? `Looked for ${extra.search}: ${extra.pick}` : moods.map(m => m.t).join(" "), off}, "Saving the new plan for Loi...", "Saved. Loi can see the new plan.", "The new plan is saved on this phone. Send it to Loi so she knows.");
+  record({change: extra && extra.search ? `Looked for ${extra.search}: ${extra.pick}` : moods.map(m => m.t).join(" "), off}, "Saving the new plan...", "Saved.", "The new plan is saved on this phone.");
   F.done(); cheer();
   if (location.hash.slice(1) === "change") location.hash = ""; else result();
   window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
@@ -644,13 +674,13 @@ async function sendDay(r) {
   if (!claudeApi() && navigator.share) {
     try { await navigator.share({title: "My " + plan.day, text}); return; } catch (e) { if (e && e.name === "AbortError") return; }
   }
-  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied. Paste it into a message to Loi"; return; } catch (e) {}
-  $("shareBox").innerHTML = `<p class="status">Copy this and send it to Loi:</p><p class="share">${esc(text)}</p>`;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied. Paste it wherever you like"; return; } catch (e) {}
+  $("shareBox").innerHTML = `<p class="status">Copy this and send it:</p><p class="share">${esc(text)}</p>`;
 }
 
 function setStatus(m) { saveMsg = m; const s = $("status"); if (s) s.textContent = m; }
 
-/* keeps a finished quiz or a change in the saved list, and inside Claude in the shared list for Loi */
+/* keeps a finished quiz or a change in the saved list, and inside Claude in the shared list */
 async function record(extra, saving, saved, local) {
   const t = now(), real = Date.now();
   const entry = {id: real + "-" + Math.random().toString(36).slice(2, 7), plan: plan.id, createdAt: real, when: stamp(t),
@@ -658,11 +688,11 @@ async function record(extra, saving, saved, local) {
   store.history.unshift(entry); store.history = store.history.slice(0, 30); persist();
   saveMsg = claudeApi() ? saving : local;
   if (!claudeApi()) return;
-  const timer = setTimeout(() => setStatus("Couldn't save right now. Tap Copy my day and send it to Loi."), 10000);
+  const timer = setTimeout(() => setStatus("Couldn't save right now. Tap Copy this day to keep it."), 10000);
   const db = await getDb();
-  if (!db) { clearTimeout(timer); return setStatus("Couldn't save here. Tap Copy my day and send it to Loi."); }
+  if (!db) { clearTimeout(timer); return setStatus("Couldn't save here. Tap Copy this day to keep it."); }
   try { const {id, ...data} = entry; await db.collection("results").doc(id).set(data); clearTimeout(timer); setStatus(saved); }
-  catch (e) { clearTimeout(timer); setStatus("Couldn't save. Tap Copy my day and send it to Loi."); }
+  catch (e) { clearTimeout(timer); setStatus("Couldn't save. Tap Copy this day to keep it."); }
 }
 
 async function finish() {
@@ -680,14 +710,14 @@ async function finish() {
   done = day;
   store.last[plan.id] = picks.slice(); store.days[plan.id] = pack(done); delete store.changes[plan.id]; persist();
   record({answers: picks.map((ai, qi) => ({q: plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))},
-    "Saving your answers for Loi...", "Saved. Loi can see your result.", "Your day is saved on this phone. Send it to Loi so she knows.");
+    "Saving your day...", "Saved.", "Your day is saved on this phone.");
   result(); F.done(); window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
 }
 
 function listHTML(items) {
-  return items.map(v => { const pl = PLANS.find(p => p.id === v.plan), lab = s => ((pl && pl.slots.find(x => x.id === s)) || {}).label || s;
+  return items.map(v => { const pl = planFor(v.plan), lab = s => ((pl && pl.slots.find(x => x.id === s)) || {}).label || s;
     return `<li><h3>${esc(v.when)}${v.change ? ` <span class="badge">Change of plans</span>` : ""}${v.film ? ` <span class="badge">Film</span>` : ""}</h3>
-    ${pl && PLANS.length > 1 ? `<p class="said">For ${esc(pl.day)}${cityName(pl) ? ` in ${esc(cityName(pl))}` : ""}</p>` : ""}
+    ${pl ? `<p class="said">For ${esc(pl.day)} in ${esc(cityName(pl))}</p>` : ""}
     ${v.film ? `<p class="said">${esc(v.film)}</p>` : ""}
     ${v.change ? `<p class="said">${esc(v.change)}</p>` : ""}
     ${(v.picks || []).map(p => `<div><b>${esc(lab(p.slot))}:</b> ${esc(p.name)}</div>`).join("")}
@@ -705,7 +735,7 @@ function bindRemove(list, remove) {
 
 async function saved() {
   showReplan(false);
-  hero("Saved answers", "Every finished quiz and change of plans, newest first."); drawBulbs(plan.questions.length);
+  hero("Saved answers", "Every finished quiz and change of plans, newest first."); drawBulbs(plan ? plan.questions.length : 0);
   view.innerHTML = `<section class="wrap"><p class="lead" id="sstat">Loading...</p><ul class="saved" id="list"></ul><div class="row"><a class="btn" href="#">Back to the quiz</a></div></section>`;
   const db = await getDb();
   if (!db) {
@@ -732,7 +762,7 @@ function restore() {
   // answers saved before a question was added at the end still count; the new question just has no answer
   if (Array.isArray(last) && last.length && last.length <= plan.questions.length && last.every((a, i) => plan.questions[i].a[a])) {
     picks = last.slice(); done = currentDay();
-    saveMsg = claudeApi() ? "You already did the quiz. Start over to take it again." : "Saved on this phone. Send it to Loi if you haven't yet.";
+    saveMsg = claudeApi() ? "You already did the quiz. Start over to take it again." : "Saved on this phone.";
   }
 }
 
@@ -823,7 +853,7 @@ function getApp() {
 function installView() {
   showReplan(false); getApp();
   hero("Get the app", "Put Bubutchki's Day Planner on your home screen. It opens like an app and keeps working without internet.");
-  drawBulbs(done ? plan.questions.length : step); if (cat) cat.dataset.face = "happy";
+  drawBulbs(plan && done ? plan.questions.length : step); if (cat) cat.dataset.face = "happy";
   const ios = `<section class="${isIOS ? "mine" : ""}"><h3>On iPhone or iPad</h3><ol>
       <li>Open this page in Safari.</li>
       <li>Tap the Share button, the square with an arrow pointing up. If you only see three dots, tap them first.</li>
@@ -837,23 +867,92 @@ function installView() {
     ${standalone() ? `<div class="note"><p><b>You're already in the app.</b></p></div>` : ""}
     ${claudeApi() && !standalone() ? `<div class="note"><p>It can't be installed from inside Claude. <a href="${SITE}#install" target="_blank" rel="noopener">Open the Day Planner's own page</a> on the phone and follow the steps there.</p></div>` : ""}
     <div class="how">${isAndroid ? and + ios : ios + and}</div>
-    <div class="row"><a class="btn" href="#">${done ? "Back to your day" : "Back to the quiz"}</a></div></section>`;
+    <div class="row"><a class="btn" href="#">${!plan ? "Back to the calendar" : done ? "Back to your day" : "Back to the quiz"}</a></div></section>`;
   const b = $("doinstall");
   if (b) b.addEventListener("click", () => { F.tap(); const pr = installPrompt; pr.prompt(); pr.userChoice.finally(() => { installPrompt = null; installView(); }); });
 }
 
-/* #where: every day there is a plan for, by city. A day he already planned says so; tapping a day opens it. */
-function whereView() {
+/* #where: the calendar. Pick the city, then a day: today, tomorrow or any day in the month. A day that's already
+   planned opens its plan. Every date has one plan, so a date planned in the other city asks first. */
+let calCity = "", calMonth = "";
+const monthOf = d => d.slice(0, 7);
+const DAYCOLS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const canPlan = (c, d) => d >= dayOf(now()) && !!Planner.day(CITIES, c, d);
+// the days a city can be planned: from today to a year ahead, or its own dates (Aosta)
+function cityRange(c) {
+  const today = dayOf(now()), C = CITIES[c];
+  if (!C.dates) return [today, addDays(today, 365)];
+  const a = C.dates.map(r => r[0]).sort()[0], b = C.dates.map(r => r[1]).sort().pop();
+  return [a < today ? today : a, b];
+}
+// the stops of a planned day, short, for the list under the calendar
+function stopsOf(id) {
+  const x = parseId(id), ch = (store.changes[id] || []).slice(-1)[0], list = (ch && ch.day) || store.days[id] || [];
+  const all = (CITIES[x.city].places || []).concat(window.EXTRAS || []);
+  return list.map(e => all.find(o => o.id === e.id)).filter(Boolean).map(short).join(", ");
+}
+function forget(id) {
+  ["last", "days", "changes", "film", "bag", "retake", "mode", "extras"].forEach(k => delete store[k][id]); persist();
+  if (plan && plan.id === id) { plan = null; done = null; picks = []; step = 0; }
+}
+const ARROW = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+function calendarView() {
   showReplan(false); getApp();
-  hero("Which day?", "Pick a day and Bubutchki plans it. A day you already planned keeps its plan.");
-  drawBulbs(done ? plan.questions.length : step); if (cat) cat.dataset.face = "open";
-  const today = dayOf(now()), cities = [...new Set(PLANS.map(cityOf))];
-  view.innerHTML = `<section class="wrap where">${cities.map(c => `<h2 class="cityhead">${esc((CITIES[c] || {}).name || c)}</h2>
-    <ul class="days">${PLANS.filter(p => cityOf(p) === c).map(p => {
-      const has = !!(store.days[p.id] || (store.last[p.id] || []).length), when = p.date === today ? "Today" : p.date < today ? "Over" : "";
-      return `<li><a class="dayrow${p.id === plan.id ? " on" : ""}" href="#${esc(p.id)}"${p.id === plan.id ? ` aria-current="true"` : ""}><span class="dname">${esc(p.day)}</span>${p.short ? `<span class="dsub">${esc(p.short)}</span>` : ""}<span class="dtags">${when ? `<span class="badge">${when}</span>` : ""}${has ? `<span class="badge soft">Planned</span>` : ""}</span></a></li>`;
-    }).join("")}</ul>`).join("")}
-    <div class="row"><a class="btn" href="#">Back</a></div></section>`;
+  hero("Plan a day", "Pick where and when. Bubutchki asks a few questions and plans the day from your answers.");
+  drawBulbs(0); if (cat) cat.dataset.face = "open";
+  const today = dayOf(now()), cities = Object.keys(CITIES);
+  if (!CITIES[calCity]) calCity = (plan && plan.city) || cities.find(c => CITIES[c].dates && canPlan(c, today)) || (CITIES[store.city] ? store.city : cities[0]);
+  const C = CITIES[calCity], [first, last] = cityRange(calCity), any = first <= last;
+  if (!calMonth || !any || calMonth < monthOf(first) || calMonth > monthOf(last))
+    calMonth = any ? monthOf(plan && plan.city === calCity && plan.date >= first && plan.date <= last ? plan.date : first) : monthOf(today);
+  const [y, m] = calMonth.split("-").map(Number), startCol = (new Date(y, m - 1, 1).getDay() + 6) % 7, len = new Date(y, m, 0).getDate();
+  const cells = Array(startCol).fill(null).concat(Array.from({length: len}, (_, i) => `${calMonth}-${pad(i + 1)}`));
+  while (cells.length % 7) cells.push(null);
+  const cell = d => {
+    if (!d) return `<td></td>`;
+    const id = plannedOn(d), mine = id && parseId(id).city === calCity, other = id && !mine, ok = canPlan(calCity, d) || !!id;
+    const label = `${dayName(d)}${d === today ? ", today" : ""}${mine ? ", planned" : other ? `, planned in ${CITIES[parseId(id).city].name}` : ""}`;
+    return `<td><button type="button" class="dbtn${d === today ? " today" : ""}${mine ? " mine" : ""}${other ? " other" : ""}" data-date="${d}" aria-label="${esc(label)}"${ok ? "" : " disabled"}><span aria-hidden="true">${Number(d.slice(8))}</span></button></td>`;
+  };
+  const rows = []; for (let i = 0; i < cells.length; i += 7) rows.push(`<tr>${cells.slice(i, i + 7).map(cell).join("")}</tr>`);
+  const here = d => { const id = plannedOn(d); return id && parseId(id).city === calCity; };
+  const quick = [[today, "Today"], [addDays(today, 1), "Tomorrow"]].filter(([d]) => canPlan(calCity, d) || here(d));
+  const upcoming = plannedIds().filter(id => parseId(id).date >= today);
+  view.innerHTML = `<section class="wrap calview">
+    <p class="modehead" id="cityhead">Where?</p>
+    <div class="modes two cities" role="group" aria-labelledby="cityhead">${cities.map(c => `<button type="button" aria-pressed="${c === calCity}" data-city="${esc(c)}"><span>${esc(CITIES[c].name)}</span></button>`).join("")}</div>
+    <p class="modehead">When?</p>
+    ${any ? `${quick.length ? `<div class="row quick">${quick.map(([d, t]) => `<button type="button" class="btn gold" data-date="${d}">${t}${here(d) ? `, planned` : plannedOn(d) ? `, planned in ${esc(CITIES[parseId(plannedOn(d)).city].name)}` : ""}</button>`).join("")}</div>` : ""}
+    <div class="monthbar"><button type="button" class="mbtn" id="prevm" aria-label="Earlier month"${calMonth <= monthOf(first) ? " disabled" : ""}>${ARROW("M15 5l-7 7 7 7")}</button>
+      <h2 id="mlab" aria-live="polite">${MONTHS[m - 1]} ${y}</h2>
+      <button type="button" class="mbtn" id="nextm" aria-label="Later month"${calMonth >= monthOf(last) ? " disabled" : ""}>${ARROW("M9 5l7 7-7 7")}</button></div>
+    <table class="cal" aria-labelledby="mlab"><thead><tr>${DAYCOLS.map(x => `<th scope="col" abbr="${x}">${x.slice(0, 2)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>
+    <p class="calkey"><span class="key mine"></span> Planned here <span class="key other"></span> Planned in the other city</p>`
+    : `<p class="lead">${esc(C.name)} can't be planned any more: those days are over.</p>`}
+    <div id="calmsg"></div>
+    <h2 class="cityhead">Planned days</h2>
+    ${upcoming.length ? `<ul class="days">${upcoming.map(id => { const x = parseId(id); return `<li><a class="dayrow" href="#${esc(id)}"><span class="dname">${esc(dayName(x.date))}</span><span class="dsub">${esc(CITIES[x.city].name)}: ${esc(stopsOf(id))}</span>${x.date === today ? `<span class="dtags"><span class="badge">Today</span></span>` : ""}</a></li>`; }).join("")}</ul>`
+      : `<p class="lead">Nothing planned yet.</p>`}
+  </section>`;
+  view.querySelectorAll("[data-city]").forEach(btn => btn.addEventListener("click", () => {
+    if (btn.dataset.city === calCity) return;
+    F.tap(); calCity = btn.dataset.city; calMonth = ""; store.city = calCity; persist(); calendarView();
+    const f = view.querySelector(`[data-city="${calCity}"]`); if (f) f.focus();
+  }));
+  const month = n => { F.tap(); const t = new Date(y, m - 1 + n, 1); calMonth = `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; calendarView(); const b = $(n < 0 ? "prevm" : "nextm"); if (b && !b.disabled) b.focus(); else { const l = $("mlab"); l.setAttribute("tabindex", "-1"); l.focus(); } };
+  if ($("prevm")) $("prevm").addEventListener("click", () => month(-1));
+  if ($("nextm")) $("nextm").addEventListener("click", () => month(1));
+  view.querySelectorAll("[data-date]").forEach(btn => btn.addEventListener("click", () => { F.tap(); goDate(btn.dataset.date); }));
+}
+// a date in the calendar: its plan if it has one here, the quiz if it has none, a question if it's planned in the other city
+function goDate(d) {
+  const id = plannedOn(d), want = calCity + "-" + d;
+  if (!id || id === want) { location.hash = want; return; }
+  const box = $("calmsg"), other = CITIES[parseId(id).city].name;
+  box.innerHTML = `<div class="note" tabindex="-1" id="calnote"><p><b>${esc(dayName(d))}</b> is already planned in ${esc(other)}: ${esc(stopsOf(id))}. Every day has one plan.</p>
+    <div class="row"><a class="btn gold" href="#${esc(id)}">Open that plan</a>${canPlan(calCity, d) ? `<button type="button" class="btn" id="replace">Plan it in ${esc(CITIES[calCity].name)} instead</button>` : ""}</div></div>`;
+  const r = $("replace"); if (r) r.addEventListener("click", () => { F.tap(); forget(id); location.hash = want; });
+  const n = $("calnote"); n.scrollIntoView({behavior: reduce.matches ? "auto" : "smooth", block: "center"}); n.focus({preventScroll: true});
 }
 
 function route() {
@@ -861,11 +960,11 @@ function route() {
   getApp();
   if (h === "install") return installView();
   if (h === "results") return saved();
-  if (h === "where") return whereView();
   if (unsub) { unsub(); unsub = null; }
-  const p = PLANS.find(x => x.id === h);
-  if (p && p.id !== plan.id) { plan = withUsed(p); picks = []; step = 0; done = null; saveMsg = ""; shownLit = null; }
-  if (p && store.pick !== p.id) { store.pick = p.id; persist(); }
+  if (h === "where" || h === "calendar") return calendarView();
+  const p = planFor(h);
+  if (p && (!plan || p.id !== plan.id)) { plan = withUsed(p); picks = []; step = 0; done = null; saveMsg = ""; shownLit = null; calCity = p.city; calMonth = ""; }
+  if (!plan) return calendarView();
   if (!done) restore();
   if (h === "change" && done) return changeView();
   if (h === "film" && done && FILM_QUIZ && FILMS.length) { fpicks = []; fstep = 0; return filmView(); }
@@ -904,7 +1003,6 @@ if (feelBtn) {
 /* the signpost opens the change of plans */
 if (replanBtn) replanBtn.addEventListener("click", () => { F.tap(); location.hash = "change"; });
 
-if (!plan) { view.textContent = "No plans found."; return; }
 window.addEventListener("hashchange", route);
 route();
 loadSlots();

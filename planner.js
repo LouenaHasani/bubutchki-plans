@@ -65,6 +65,21 @@
     return d ? (d[id] || []) : null;
   }
 
+  /* A day to plan: the quiz of a city in CITIES (plans.js) on a date, with what only holds that day: slots,
+     questions and answers with dates (or not), its bookings, and the city's lines for that weekday or date.
+     null if the city can't be planned that day. Its id is city and date, like "munich-2027-01-15". */
+  function onDate(x, date) { return !!x && (!x.dates || during(date, x.dates)) && !(x.not && during(date, x.not)); }
+  function day(cities, city, date) {
+    var c = cities && cities[city];
+    if (!c || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || isNaN(new Date(date + "T12:00:00")) || (c.dates && !during(date, c.dates))) return null;
+    var sp = {};
+    [weekday(date), date.slice(5), date].forEach(function (k) { var v = (c.days || {})[k]; if (v) for (var f in v) sp[f] = v[f]; });
+    return {id: city + "-" + date, city: city, date: date, options: c.places, pairs: c.pairs, travel: c.travel, modes: c.modes,
+      taste: c.taste, challenges: c.challenges, bookings: (c.bookings || {})[date] || {},
+      slots: c.slots.filter(function (s) { return onDate(s, date); }), questions: c.questions.filter(function (q) { return onDate(q, date); }),
+      from: sp.from, skip: sp.skip, note: sp.note, about: sp.about};
+  }
+
   // Builds the day's options from the shared library: open places only, with bookings and exhibitions.
   // times[slot] lists every start time that works; at[slot] is the first of them.
   function prepare(plan) {
@@ -80,7 +95,7 @@
       var open = o.needsFree && !b ? freeOn(o.id, plan.date) || [] : null;
       o.slots.forEach(function (s) {
         if (b && b.slot && b.slot !== s) return;
-        // a booking fixes the time; otherwise the day's free start times, if Loi checked them, or the usual ones
+        // a booking fixes the time; otherwise the day's free start times, if they were checked, or the usual ones
         var ok = many(b && b.at ? b.at : (free[o.id] && free[o.id][s]) || o.at[s]).filter(function (t) { return openAt(o, plan.date, t, o.stay || 120) && (!open || open.indexOf(t) >= 0); });
         if (ok.length) { slots.push(s); at[s] = ok[0]; times[s] = ok; }
       });
@@ -96,7 +111,7 @@
     return out;
   }
 
-  // His points per tag: what Loi knows he likes (taste), plus every answer he gave.
+  // The points per tag: what you already know you like (taste), plus every answer.
   function tally(plan, picks) {
     var t = {}, base = plan.taste || {};
     for (var k in base) t[k] = base[k];
@@ -241,7 +256,7 @@
     });
   }
 
-  // A stop that is already in his day, even if it wouldn't be offered now: an escape room Loi has booked
+  // A stop that is already in his day, even if it wouldn't be offered now: an escape room you've booked
   // shows as taken at the next check, and it still has to stay in his day.
   function known(plan, id, slot, at) {
     var o = plan.options.filter(function (x) { return x.id === id && x.slots.indexOf(slot) >= 0; })[0];
@@ -405,7 +420,7 @@
     }).sort(function (x, y) { return y.score - x.score || x.order - y.order; });
   }
 
-  var api = {films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, check: check,
+  var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, check: check,
     tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during, travel: function (raw, a, b) { return travel(prepare(raw), a, b); }};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;

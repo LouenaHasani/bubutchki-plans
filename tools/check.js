@@ -1,6 +1,6 @@
 /* Checks the planner's data before it goes online: node tools/check.js
    It loads plans.js, live.js and planner.js like the app does, checks live.js for mistakes, plans a sample
-   of answer sets for every day in PLANS to make sure each one gives a full day without overlaps, and lists
+   of answer sets for each city on many dates (CITIES) to make sure each one gives a full day without overlaps, and lists
    what's on at the museums that day. Exits with an error if anything is wrong. */
 const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
@@ -10,6 +10,7 @@ require(path.join(dir, "live.js"));
 global.SLOTS = JSON.parse(require("fs").readFileSync(path.join(dir, "slots.json"), "utf8"));
 const P = require(path.join(dir, "planner.js"));
 
+const CITIES = window.CITIES || {};
 const TAGS = ["art", "oldmasters", "conceptual", "design", "clever", "mystery", "story", "playful"];
 const problems = [], notes = [];
 const isDate = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + "T12:00:00"));
@@ -18,7 +19,7 @@ const style = (where, text) => { if (/[!–—]/.test(text || "")) problems.push
 const L = window.LIVE;
 if (!L || !isDate(L.checked)) problems.push("live.js: checked must be a date like 2026-12-10");
 // every places library: Munich's PLACES and the one for Aosta. Ids have to be unique across all of them.
-const LIBS = [["PLACES", PLACES, PAIRS]].concat(window.AOSTA ? [["AOSTA", window.AOSTA, window.AOSTA_PAIRS || []]] : []);
+const LIBS = Object.entries(CITIES).map(([k, c]) => [k, c.places || [], c.pairs || []]);
 const ALL = LIBS.flatMap(l => l[1]);
 const ids = new Set();
 ALL.forEach(p => { if (ids.has(p.id)) problems.push(`plans.js ${p.id}: the same id is used twice`); ids.add(p.id); });
@@ -98,28 +99,40 @@ for (const [name, list, pairs] of LIBS) for (const p of pairs) {
   // why is the line for going by car; transit and walk are the lines for the other two ways
   [p.why, p.transit, p.walk].filter(t => t !== undefined).forEach(t => style(`plans.js pair ${p.a} > ${p.b}`, t));
 }
-for (const plan of PLANS) plan.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`${plan.id} question ${i + 1}`, t)));
-// every day: its own texts, a city that exists, and a date nobody else has
-const CITIES = window.CITIES || {}, dates = new Set(), planIds = new Set();
-for (const plan of PLANS) {
-  const w = `plans.js plan ${plan.id}`;
-  [plan.day, plan.short, plan.title, plan.intro, plan.note].forEach(t => style(w, t));
-  if (planIds.has(plan.id)) problems.push(`${w}: the same plan id is used twice`); planIds.add(plan.id);
-  if (!isDate(plan.date)) problems.push(`${w}: date must be like 2026-12-24`);
-  if (plan.city && !CITIES[plan.city]) problems.push(`${w}: city ${plan.city} isn't in CITIES`);
-  if (dates.has(plan.date + (plan.city || "munich"))) problems.push(`${w}: there's already a day for ${plan.date} there`); dates.add(plan.date + (plan.city || "munich"));
-  if (plan.from !== undefined && !/^\d{2}:\d{2}$/.test(plan.from)) problems.push(`${w}: from must be a time like 11:30`);
-  if (plan.modes !== undefined && (!Array.isArray(plan.modes) || !plan.modes.length || plan.modes.some(m => !["car", "transit", "walk"].includes(m)))) problems.push(`${w}: modes is a list of car, transit and walk`);
-  const lib = new Set((plan.options || PLACES).map(x => x.id));
-  (plan.skip || []).forEach(id => { if (!lib.has(id)) problems.push(`${w}: skip ${id} isn't one of its places`); });
-}
-// free start times for one day: only for places that exist, in a slot they have, as HH:MM
-for (const plan of PLANS) for (const [id, v] of Object.entries(plan.times || {})) {
-  const o = (plan.options || PLACES).find(p => p.id === id);
-  if (!o) { problems.push(`${plan.id} times: ${id} is not one of its places`); continue; }
-  for (const [s, list] of Object.entries(v)) {
-    if (!o.slots.includes(s)) problems.push(`${plan.id} times ${id}: ${o.name} has no ${s} slot`);
-    if (!Array.isArray(list) || !list.length || !list.every(t => /^\d{2}:\d{2}$/.test(t))) problems.push(`${plan.id} times ${id} ${s}: needs a list like ["13:15"]`);
+// the cities: their texts, slots, questions and answers, the days with lines of their own, and bookings
+const isRanges = r => Array.isArray(r) && r.length && r.every(x => Array.isArray(x) && x.length === 2 && x.every(isDay));
+const DAYKEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+for (const [k, c] of Object.entries(CITIES)) {
+  const w = `plans.js city ${k}`, lib = new Set((c.places || []).map(x => x.id));
+  if (!c.name || !Array.isArray(c.places) || !c.places.length || !Array.isArray(c.slots) || !Array.isArray(c.questions)) { problems.push(`${w}: needs name, places, slots and questions`); continue; }
+  style(w, c.name);
+  if (c.dates !== undefined && !isRanges(c.dates)) problems.push(`${w}: dates must be a list like [["2026-12-24", "2027-01-01"]]`);
+  if (c.modes !== undefined && (!Array.isArray(c.modes) || !c.modes.length || c.modes.some(m => !["car", "transit", "walk"].includes(m)))) problems.push(`${w}: modes is a list of car, transit and walk`);
+  const when = (x, ww) => { if (x.dates !== undefined && !isRanges(x.dates)) problems.push(`${ww}: dates must be a list like [["11-15", "01-06"]]`); if (x.not !== undefined && !isRanges(x.not)) problems.push(`${ww}: not must be a list like [["01-01", "01-01"]]`); };
+  c.slots.forEach(sl => { if (!sl.id || !sl.label) problems.push(`${w}: every slot needs an id and a label`); style(w, sl.label); when(sl, `${w} slot ${sl.id}`); });
+  const slotIds = new Set(c.slots.map(sl => sl.id));
+  (c.places || []).forEach(o => o.slots.forEach(sl => { if (!slotIds.has(sl)) problems.push(`plans.js ${o.id}: ${k} has no ${sl} slot`); }));
+  c.questions.forEach((q, i) => {
+    const qw = `${w} question ${i + 1}`;
+    [q.q, ...q.a.map(x => x.t)].forEach(t => style(qw, t)); when(q, qw); q.a.forEach((x, j) => when(x, `${qw} answer ${j + 1}`));
+    if (q.a.filter(x => !x.dates && !x.not).length < 2) problems.push(`${qw}: needs at least two answers that show every day`);
+  });
+  for (const [d, v] of Object.entries(c.days || {})) {
+    const dw = `${w} days ${d}`;
+    if (!DAYKEYS.includes(d) && !isDay(d)) problems.push(`${dw}: use a weekday (mon), a date in any year (12-24) or one date (2027-01-15)`);
+    style(dw, v.about); style(dw, v.note);
+    if (v.from !== undefined && !/^\d{2}:\d{2}$/.test(v.from)) problems.push(`${dw}: from must be a time like 11:30`);
+    (v.skip || []).forEach(id => { if (!lib.has(id)) problems.push(`${dw}: skip ${id} isn't one of its places`); });
+  }
+  for (const [d, list] of Object.entries(c.bookings || {})) {
+    if (!isDate(d)) problems.push(`${w} bookings: ${d} must be a date like 2027-01-15`);
+    for (const [id, bk] of Object.entries(list || {})) {
+      const o = (c.places || []).find(x => x.id === id);
+      if (!o) { problems.push(`${w} bookings ${d}: ${id} isn't one of its places`); continue; }
+      if (bk.slot && !o.slots.includes(bk.slot)) problems.push(`${w} bookings ${d} ${id}: ${o.name} has no ${bk.slot} slot`);
+      if (bk.at && !/^\d{2}:\d{2}$/.test(bk.at)) problems.push(`${w} bookings ${d} ${id}: at must be a time like 20:15`);
+      style(`${w} bookings ${d}`, bk.note);
+    }
   }
 }
 // slots.json: a check time, and per day only places with needsFree, with times like "13:15"
@@ -141,11 +154,11 @@ for (const plan of PLANS) for (const [id, v] of Object.entries(plan.times || {})
 }
 // the challenge bag: every line follows the same writing rules, and places and kinds have to exist
 if (window.CHALLENGES) {
-  const C = CHALLENGES, kinds = new Set(ALL.flatMap(p => [].concat(p.kind || []))), slotIds = new Set(PLANS.flatMap(p => p.slots.map(s => s.id)));
+  const C = CHALLENGES, kinds = new Set(ALL.flatMap(p => [].concat(p.kind || []))), slotIds = new Set(Object.values(CITIES).flatMap(c => c.slots.map(s => s.id)));
   const lines = (w, list) => { if (!Array.isArray(list)) return problems.push(`${w}: needs a list of lines`); list.forEach(t => style(w, t)); };
   for (const [k, list] of Object.entries(C.place || {})) { if (!ids.has(k)) problems.push(`CHALLENGES place ${k}: not a place in PLACES`); lines(`CHALLENGES place ${k}`, list); }
   for (const [k, list] of Object.entries(C.kind || {})) { if (!kinds.has(k)) problems.push(`CHALLENGES kind ${k}: no place has this kind`); lines(`CHALLENGES kind ${k}`, list); }
-  for (const [k, list] of Object.entries(C.slot || {})) { if (!slotIds.has(k)) problems.push(`CHALLENGES slot ${k}: no plan has this slot`); lines(`CHALLENGES slot ${k}`, list); }
+  for (const [k, list] of Object.entries(C.slot || {})) { if (!slotIds.has(k)) problems.push(`CHALLENGES slot ${k}: no city has this slot`); lines(`CHALLENGES slot ${k}`, list); }
   lines("CHALLENGES any", C.any || []);
 }
 MOODS.forEach(m => style(`plans.js mood ${m.id}`, m.t));
@@ -160,43 +173,54 @@ for (const f of (typeof FILMS !== "undefined" ? FILMS : [])) {
   style(w, f.title); style(w, f.what);
 }
 if (typeof FILM_QUIZ !== "undefined") FILM_QUIZ.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`plans.js film question ${i + 1}`, t)));
-for (const plan of PLANS) if (plan.film) {
-  const f = plan.film;
-  if (!f.title || typeof f.title !== "string") problems.push(`${plan.id} film: needs a title`);
-  if (f.year != null && !/^\d{4}$/.test(String(f.year))) problems.push(`${plan.id} film: year should be like 2011`);
-  style(`${plan.id} film`, f.title); style(`${plan.id} film`, f.what);
-}
 
+// sample days: Munich every day for the next weeks and then one day a month for a year, Aosta every day you're there
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-for (const plan of PLANS) {
+const plus = (d, n) => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
+const START = "2026-12-20", samples = [];
+for (const [k, c] of Object.entries(CITIES)) {
+  if (c.dates) c.dates.forEach(([a, b]) => { for (let d = a; d <= b; d = plus(d, 1)) samples.push([k, d, 1500]); });
+  else { for (let i = 0; i < 28; i++) samples.push([k, plus(START, i), 600]); for (let m = 1; m <= 12; m++) samples.push([k, plus(START, 30 * m + 5), 600]); }
+}
+const film = MOODS.find(m => m.id === "film");
+MOODS.forEach(m => { if (m.dates !== undefined && !isRanges(m.dates)) problems.push(`plans.js mood ${m.id}: dates must be a list like [["11-15", "01-06"]]`); });
+for (const [k, date, n] of samples) {
+  const plan = P.day(CITIES, k, date);
+  if (!plan) { problems.push(`${k} ${date}: can't be planned`); continue; }
   const qs = plan.questions, prepared = P.prepare(plan);
   let bad = 0;
-  for (let n = 0; n < 3000; n++) {
-    const d = P.best(plan, qs.map(q => Math.floor(rnd() * q.a.length)));
+  for (let i = 0; i < n; i++) {
+    // only answers that show that day
+    const picks = qs.map(q => { const ok = q.a.map((x, j) => j).filter(j => P.onDate(q.a[j], date)); return ok[Math.floor(rnd() * ok.length)]; });
+    const d = P.best(plan, picks);
     if (d.length !== prepared.slots.length || d.some(x => x.option.swapOnly && (x.option.swapOnly === true || x.option.swapOnly.includes(x.slot)))) { bad++; continue; }
-    for (let k = 1; k < d.length; k++) {
-      const a = d[k - 1].option, b = d[k].option;
-      if (P.mins(b.at[d[k].slot]) < P.mins(a.at[d[k - 1].slot]) + (a.stay || 120)) bad++;
+    for (let j = 1; j < d.length; j++) {
+      const a = d[j - 1].option, b = d[j].option;
+      if (P.mins(b.at[d[j].slot]) < P.mins(a.at[d[j - 1].slot]) + (a.stay || 120)) bad++;
     }
   }
-  if (bad) problems.push(`${plan.id}: ${bad} of 3000 sampled answer sets don't give a full day`);
+  if (bad) problems.push(`${k} ${date}: ${bad} of ${n} sampled answer sets don't give a full day`);
   // a change of plans to a film at home has to work for the afternoon and for the evening
-  const film = MOODS.find(m => m.id === "film"), swaps = (plan.options || PLACES).filter(p => p.swapOnly).map(p => p.id);
+  const swaps = plan.options.filter(p => p.swapOnly).map(p => p.id);
   if (film && swaps.length) {
     const picks = qs.map(() => 0), day = P.best(plan, picks);
     const cur = day.map((x, i) => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, done: i === 0}));
     day.slice(1).forEach(x => {
       const next = P.replan(plan, picks, cur, [x.slot], [film], null);
-      if (!next || !next.some(y => y.slot === x.slot && swaps.includes(y.option.id))) problems.push(`${plan.id}: "${film.t}" doesn't bring a film into the ${x.slot}`);
+      if (!next || !next.some(y => y.slot === x.slot && swaps.includes(y.option.id))) problems.push(`${k} ${date}: "${film.t}" doesn't bring a film into the ${x.slot}`);
     });
   }
-  console.log(`${plan.id}, ${plan.date}: ${prepared.options.length} places open`);
-  (plan.options || PLACES).filter(p => [].concat(p.kind || []).includes("museum")).forEach(m => {
-    const o = prepared.options.find(x => x.id === m.id);
-    const why = o ? "" : (P.check(plan, m.id, [].concat(m.at.afternoon || "14:30")[0]) || "closed that day");
-    console.log(`  ${m.name}: ${o ? (o.shows.length ? o.shows.map(s => s.title).join("; ") : "open, no special exhibition") : "not offered. " + why}`);
-  });
+  // the next week in detail, with what's on at the museums
+  if (date <= plus(START, 6) || CITIES[k].dates) {
+    console.log(`${k} ${date}: ${prepared.options.length} places open, ${qs.length} questions`);
+    if (date <= plus(START, 1)) plan.options.filter(p => [].concat(p.kind || []).includes("museum")).forEach(m => {
+      const o = prepared.options.find(x => x.id === m.id);
+      const why = o ? "" : (P.check(plan, m.id, [].concat(m.at.afternoon || "14:30")[0]) || "closed that day");
+      console.log(`  ${m.name}: ${o ? (o.shows.length ? o.shows.map(s => s.title).join("; ") : "open, no special exhibition") : "not offered. " + why}`);
+    });
+  }
 }
+console.log(`${samples.length} days sampled`);
 notes.forEach(n => console.log("note: " + n));
 if (problems.length) { console.log("\nProblems:\n" + problems.map(p => "  " + p).join("\n")); process.exit(1); }
 console.log("\nAll fine.");

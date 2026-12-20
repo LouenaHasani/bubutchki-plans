@@ -44,16 +44,22 @@
    PAIRS gives a small bonus when two places follow each other, with a line saying why.
    travel: minutes between them, if not the usual 30.
 
-   PLANS holds the days. Each has a date, its own questions, and optional bookings:
-   taste is what Loi knows he likes or doesn't, counted like a quiz answer before he starts.
-   a booking fixes the time and shows a note, e.g. a table at 20:15. skip: [ids] hides places for that day.
-   times: {id: {slot: [...]}} the start times still free that day, for a place with fixed sessions such as an
-   escape room. Without it, the place's usual times count. challenges: false hides the challenge bag that day.
-   film fixes the film for "A film at home" that day, as {title: "...", year: 2011, what: "one line on it"}.
-   Leave it out and he picks one on the day with the film questions.
+   CITIES holds the quiz for each city: Munich just below, Aosta at the end of the file. There are no set days:
+   you pick a city and a date in the app's calendar, answer the city's questions, and the day is planned from
+   the places that are open on that date. A city has:
+   - places and pairs: its PLACES and PAIRS.   slots: the parts of a day, e.g. brunch, afternoon, evening.
+   - questions. A question, an answer or a slot with dates only shows on days inside them (the Christmas
+     question in winter); not: [...] hides it on those days instead.
+   - taste: what you already know you like or don't, counted like a quiz answer before you start.
+   - bookings: tables you've reserved, by date: {"2027-01-15": {pussers: {slot: "evening", at: "20:15",
+     note: "Table booked for 20:15"}}}. A booking fixes the time and shows the note.
+   - days: lines and rules for some days, by weekday ("mon"), date in any year ("12-24") or one date
+     ("2027-01-15"): about (a line at the top of the quiz), note (a line at the top of the day), from (nothing
+     starts before this time) and skip (places left out that day).
+   - dates: when the city can be planned at all (Aosta: only while you're there). Without it, any day.
+   - travel: the usual minutes between two stops (30 if left out). modes: the ways of getting around it offers.
    New answers go at the end of their question, so answers saved before still line up. An answer with
    last: true is still shown at the bottom of the list (e.g. "Let's not end up in a museum").
-   To add a day, copy a plan, give it a new id and date, and open the app with #thatid at the end of the address.
 
    Dates and hours checked in December 2026. Seasonal dates move a little every year, so check them
    again before planning a new season. */
@@ -221,12 +227,12 @@ window.PLACES = [
    tags: {outdoors: 3, calm: 2, value: 3, active: 1, cozy: 1}},
   // Puzzles and detective work. The two escape rooms have fixed start times (at), and needsFree says where to see
   // which of them are still free. They only come up at times slots.json lists as free from a recent check.
-  // Bookings can only be changed for free up to 48 hours before, so Loi books once he has picked.
+  // Bookings can only be changed for free up to 48 hours before, so book once the day is planned.
   {id: "sherlock", slots: ["afternoon"], at: {afternoon: ["13:15", "14:30", "16:15", "17:45"]}, stay: 90, kind: "puzzle",
    needsFree: {site: "https://escapegame-muenchen.de/zeitplan/", room: "Sherlock", where: "Lilienstraße 2"},
    name: "Sherlock escape room", where: "EscapeGame, Lilienstraße 2, by the Ludwigsbrücke", maps: "EscapeGame, Lilienstraße 2, München",
    pitch: "Sherlock Holmes has vanished. You get 60 minutes in his Baker Street study to decode the clues he left behind and solve the case. Tricky rather than scary.",
-   facts: ["Loi books it once you've picked it, so send her your day straight away",
+   facts: ["Book it as soon as the day is planned: changes are only free up to 48 hours before",
      "From €96 for the two of you, played in English or German",
      "The Deutsches Museum and the Isar are right there if you want to stay out afterwards"],
    link: {href: "https://escapegame-muenchen.de/sherlock/", text: "See free times"},
@@ -236,7 +242,7 @@ window.PLACES = [
    needsFree: {site: "https://escapegame-muenchen.de/zeitplan/", room: "Die Tresor Knacker", where: "Barer Str. 65"},
    name: "The Safe Crackers escape room", where: "EscapeGame, Barer Straße 65, Maxvorstadt", maps: "EscapeGame, Barer Straße 65, München",
    pitch: "You're a crew after the diamond in a bank vault: get past the cameras and laser beams, crack the safe and get out before the night guard is back. Mechanical locks, number codes and wiring puzzles. Lupin would approve.",
-   facts: ["Loi books it once you've picked it, so send her your day straight away",
+   facts: ["Book it as soon as the day is planned: changes are only free up to 48 hours before",
      "From €96 for the two of you, played in English or German",
      "The Pinakotheken are round the corner if you want to stay out afterwards"],
    link: {href: "https://escapegame-muenchen.de/tresor-knacker/", text: "See free times"},
@@ -410,26 +416,22 @@ window.MOODS = [
   {id: "tired", t: "I'm tired. Let's slow down.", tags: {calm: 3, homebody: 2, cozy: 1, active: -3, lively: -2}},
   {id: "energy", t: "I've got energy to burn.", tags: {active: 3, games: 2, outdoors: 1, lively: 1, homebody: -3}},
   {id: "hungry", t: "I'm hungry again.", tags: {hearty: 3, sharing: 2}},
-  {id: "festive", t: "More Christmas, please.", tags: {festive: 3}},
+  {id: "festive", t: "More Christmas, please.", tags: {festive: 3}, dates: WINTER},
   {id: "film", t: "Let's go home and watch a film.", tags: {film: 3, homebody: 1}},
   {id: "else", t: "Just something different.", tags: {}, fresh: true}
 ];
 
-window.PLANS = [{
-  id: "dec20",
-  city: "munich",
-  date: "2026-12-20",
-  day: "Sunday, 20 December",
-  title: "How should Sunday go?",
-  intro: "Loi found a few ways to spend Sunday, 20 December. Answer ten questions and your answers pick the day.",
+// the Christmas season, for the questions and answers that only make sense then
+var WINTER = [["11-15", "01-06"]];
+window.CITIES = {munich: {
+  name: "Munich",
+  places: window.PLACES, pairs: window.PAIRS,
   slots: [{id: "brunch", label: "Brunch"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening"}],
-  bookings: {pussers: {slot: "evening", at: "20:15", note: "Table booked for 20:15"}},
-  // kept for another day: today is about Christmas and time together
-  skip: ["bmw-museum", "verkehrszentrum"],
   taste: {oldmasters: -1, conceptual: -1, clever: 1},
+  bookings: {"2026-12-20": {pussers: {slot: "evening", at: "20:15", note: "Table booked for 20:15"}}},
 
   questions: [
-    {q: "Sunday morning. How hungry are you?", a: [
+    {q: "How hungry are you this morning?", a: [
       {t: "Starving. Bring all the food.", tags: {hearty: 3, value: 1}},
       {t: "Hungry, but make it special.", tags: {adventurous: 2, treat: 2}},
       {t: "Coffee first, then we'll see.", tags: {cozy: 2, calm: 1, sweet: 1}},
@@ -442,9 +444,9 @@ window.PLANS = [{
     {q: "Pick the soundtrack for the day.", a: [
       {t: "A crackling fire", tags: {fire: 3, outdoors: 1}},
       {t: "The buzz of a busy market", tags: {lively: 3}},
-      {t: "Christmas songs, all of them", tags: {festive: 3}},
+      {t: "Christmas songs, all of them", tags: {festive: 3}, dates: WINTER},
       {t: "Quiet. Just us talking.", tags: {calm: 3, cozy: 1}}]},
-    {q: "How much Christmas can you take?", a: [
+    {q: "How much Christmas can you take?", dates: WINTER, a: [
       {t: "Bring on all of it.", tags: {festive: 3}},
       {t: "Some, but nothing tacky", tags: {alternative: 2, art: 1, festive: 1}},
       {t: "Not much. I'm here for the food.", tags: {hearty: 1, sharing: 1, adventurous: 1}}]},
@@ -458,11 +460,11 @@ window.PLANS = [{
       {t: "Dinner out with a glass of wine", tags: {wine: 3, sharing: 1}},
       {t: "A proper cocktail somewhere classic", tags: {cocktails: 3, classic: 1, treat: 1}},
       {t: "Outside by a fire, late", tags: {fire: 3, alternative: 1}},
-      {t: "On the couch with a Christmas film", tags: {homebody: 3, festive: 1, cozy: 1, film: 1}},
+      {t: "On the couch with a good film", tags: {homebody: 3, cozy: 1, film: 2}},
       {t: "Right in the middle of the lights and noise", tags: {lively: 2, festive: 1}}]},
     {q: "Budget mood?", a: [
       {t: "Keep it sensible", tags: {value: 3}},
-      {t: "It's Advent. Treat us.", tags: {treat: 3}},
+      {t: "Treat us.", tags: {treat: 3}},
       {t: "Whatever, surprise me", tags: {adventurous: 1, treat: 1}}]},
     {q: "How far would you go for a good brunch?", a: [
       {t: "Across the whole city", tags: {far: 2, adventurous: 1}},
@@ -482,7 +484,7 @@ window.PLANS = [{
       {t: "Kevin from Home Alone", tags: {homebody: 2, festive: 2, film: 1}},
       {t: "Nobody. Today I'm the hero.", tags: {adventurous: 2, active: 1}}]}
   ]
-}];
+}};
 
 /* FILMS are the films "A film at home" can suggest. Each has: title, year, mins (how long it runs), what (one
    line for him), and tags for what it's like. Films under 100 minutes count as short and from 125 minutes as
@@ -640,16 +642,14 @@ window.CHALLENGES = {
      down it (east) or up a side valley (south). The planner works out the drive between two stops from these,
      so a day never has Courmayeur at 15:00 and Bard at 15:30. A pair's travel still wins.
    The day out (slot "out") is the morning's trip. Its time is when you get there, so leave Aosta earlier by the
-   drive. Restaurants are flexible (about), because nothing is booked: Loi books once he has his day.
-   A place he already has on another Aosta day counts less, so the days don't repeat each other:
+   drive. Restaurants are flexible (about), because nothing is booked: book once the day is planned.
+   A place already planned for another Aosta day counts less, so the days don't repeat each other:
    - once: true for a trip you'd only make once on the holiday (the Skyway, a castle). It only comes back if
-     he really wants it.
+     the answers really want it.
    - again: true for something that's fine to do every day (the market, a film at the flat). It doesn't count less.
    Anything else (a restaurant, the wine bar) counts a little less.
    Holiday hours were checked in December 2026 where they were published. Where they weren't yet, the day's
-   note tells him to send the plan to Loi so she can check and book.
-   CITIES names the places a plan can be in; a plan without city is in Munich. */
-window.CITIES = {munich: {name: "Munich"}, aosta: {name: "Aosta"}};
+   note says to book ahead. The Aosta quiz is in CITIES.aosta, below. */
 
 window.AOSTA = [
   // The day out
@@ -779,19 +779,19 @@ window.AOSTA = [
   // Evening
   {id: "ao-cibo", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Dinner at Cibo", where: "Via de Tillier 40, just off Piazza Chanoux", maps: "Cibo, Via de Tillier 40, Aosta",
-   pitch: "Aosta's vegetarian and vegan restaurant, in the old town: inventive plates from local, seasonal produce. Loi can pick anything on the menu, and you get to see how far vegetables can go.",
+   pitch: "Aosta's vegetarian and vegan restaurant, in the old town: inventive plates from local, seasonal produce. Everything on the menu is meat free, and it shows how far vegetables can go.",
    facts: ["Book ahead", "Closed on Sunday evenings and Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat"], hours: {other: ["19:30", "22:00"]}},
    tags: {veggie: 4, adventurous: 2, calm: 2, cozy: 1, indoors: 1, town: 2}},
   {id: "ao-nando", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Fondue at Osteria da Nando", where: "Via Sant'Anselmo 99, old town", maps: "Osteria da Nando, Via Sant'Anselmo 99, Aosta",
    pitch: "The same family has run it since 1957, in the pedestrian heart of the old town. Food from the valley: cheese fondue, polenta, cured meats with fontina, fondue bourguignonne, and rothia for dessert, a white wine custard over spiced bread.",
-   facts: ["The cheese fondue and the polenta are vegetarian, so Loi eats well too", "More than 100 wines from the valley, many by the glass", "Book ahead. Closed on Tuesdays"],
+   facts: ["The cheese fondue and the polenta are vegetarian, so it works without meat too", "More than 100 wines from the valley, many by the glass", "Book ahead. Closed on Tuesdays"],
    open: {days: ["mon", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:15", "21:30"]}},
    tags: {fondue: 4, classic: 3, hearty: 3, cozy: 2, sharing: 1, wine: 1, town: 2}},
   {id: "ao-bataclan", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Pizza at Bataclan", where: "Piazza Arco d'Augusto 15", maps: "Bataclan, Piazza Arco d'Augusto 15, Aosta",
-   pitch: "A big, lively restaurant and pizzeria by the Roman arch, with music, wooden beams and, at Christmas, baubles hanging all over the ceiling. Pizza, pasta and Italian classics, with plenty for Loi.",
+   pitch: "A big, lively restaurant and pizzeria by the Roman arch, with music, wooden beams and, at Christmas, baubles hanging all over the ceiling. Pizza, pasta and Italian classics, with plenty without meat.",
    facts: ["Most dishes €20 to €30", "Vegetarian and vegan dishes on the menu", "Book ahead, it gets busy", {t: "There's a car park close by", mode: "car"}],
    open: {hours: {other: ["19:00", "23:59"]}},
    tags: {pizza: 4, lively: 3, hearty: 2, value: 2, music: 1, sharing: 1, veggie: 1, town: 2}},
@@ -837,7 +837,7 @@ window.AOSTA_PAIRS = [
 ];
 
 (function () {
-  // the questions, shared by the Aosta days. Each day takes the ones that fit it.
+  // the Aosta quiz. A question with dates only comes up on those days.
   var Q = {
     sky: {q: "Look outside. What's the sky doing?", a: [
       {t: "Clear blue. You can see the peaks.", tags: {clear: 4, views: 2, outdoors: 1}},
@@ -863,18 +863,14 @@ window.AOSTA_PAIRS = [
     dinner: {q: "And dinner?", a: [
       {t: "Fondue. We're in the Alps.", tags: {fondue: 4, classic: 1}},
       {t: "Pizza in a loud, happy room", tags: {pizza: 3, lively: 2, value: 1}},
-      {t: "Somewhere Loi can order anything on the menu", tags: {veggie: 4, adventurous: 1}},
+      {t: "A menu full of vegetarian dishes", tags: {veggie: 4, adventurous: 1}},
       {t: "Wine first, then food to go with it", tags: {wine: 3, sharing: 1}},
       {t: "Takeaway on the sofa with a film", tags: {film: 3, homebody: 2}}]},
-    energy: {q: "How much energy have you got today?", a: [
+    energy: {q: "How much energy have you got today?", not: [["01-01", "01-01"]], a: [
       {t: "Loads. Let's do a lot.", tags: {active: 2, adventurous: 1, homebody: -2}},
       {t: "Medium. A good day, no rush.", tags: {calm: 1}},
       {t: "Not much. Holidays are for going slow.", tags: {calm: 3, homebody: 1, active: -2}}]},
-    drove: {q: "How was the drive?", a: [
-      {t: "Fine. Let's go and see the place.", tags: {lively: 1, wander: 1, homebody: -2}},
-      {t: "Long. Something gentle, please.", tags: {calm: 2, cozy: 1}},
-      {t: "Never again. Sofa.", tags: {homebody: 3, calm: 1}}]},
-    late: {q: "How late was last night?", a: [
+    late: {q: "How late was last night?", dates: [["01-01", "01-01"]], a: [
       {t: "Early night. I'm fresh.", tags: {active: 2, adventurous: 1}},
       {t: "Late, but I'm fine.", tags: {calm: 1}},
       {t: "Very late. Be gentle with me.", tags: {calm: 3, homebody: 2, active: -2}}]},
@@ -883,50 +879,33 @@ window.AOSTA_PAIRS = [
       {t: "Arsène Lupin", tags: {heist: 3, story: 1, treat: 1}},
       {t: "Kevin from Home Alone", tags: {homebody: 2, festive: 2, film: 1}},
       {t: "A mountain guide", tags: {views: 2, outdoors: 2, nature: 1}}]},
-    midnight: {q: "How should the year end?", a: [
+    midnight: {q: "How should the year end?", dates: [["12-31", "12-31"]], a: [
       {t: "In a square full of people, counting down", tags: {party: 4, lively: 2}},
       {t: "Just us and a bottle of bubbles", tags: {homebody: 3, cozy: 2, calm: 1}},
       {t: "Up in the mountains, with a DJ", tags: {party: 3, adventurous: 1, drive: 2}}]}
   };
-  var OUT = {id: "out", label: "Day out"}, AFTER = {id: "afternoon", label: "Afternoon"}, EVE = {id: "evening", label: "Evening"}, MID = {id: "midnight", label: "Midnight"};
-  var book = "Send your plan to Loi so she can book.";
-  // one Aosta day. note: a line at the top of his day. from: nothing starts before this time.
-  function day(id, date, name, short, title, intro, extra) {
-    var p = {id: id, city: "aosta", date: date, day: name, short: short, title: title, intro: intro,
-      slots: [OUT, AFTER, EVE], options: window.AOSTA, pairs: window.AOSTA_PAIRS, travel: 15, modes: ["car", "walk"],
-      taste: {clever: 1}, questions: [Q.sky, Q.drive, Q.view, Q.dusk, Q.dinner, Q.energy, Q.hero]};
-    for (var k in extra || {}) p[k] = extra[k];
-    return p;
-  }
-  window.PLANS.push(
-    day("ao-dec24", "2026-12-24", "Thursday, 24 December", "Arrival, Christmas Eve", "How should Christmas Eve go?",
-      "You made it to Aosta. Loi found a few gentle ways to spend the rest of Christmas Eve in town after the drive. Four questions and the evening is planned.",
-      {slots: [AFTER, EVE], from: "15:00", questions: [Q.drove, Q.dusk, Q.dinner, Q.hero],
-       skip: ["ao-bard", "ao-courmayeur", "ao-qcterme", "ao-megalith", "ao-fenis", "ao-issogne", "ao-sarre"],
-       note: "It's Christmas Eve, so many restaurants close early or only serve a set menu. " + book}),
-    day("ao-dec25", "2026-12-25", "Friday, 25 December", "Christmas Day", "How should Christmas Day go?",
-      "Buon Natale. Museums, castles and the fort are closed today and the market only opens at 15:00, but the mountains, the hot pools and the snow don't take the day off. Answer seven questions and your answers pick the day.",
-      {note: "It's Christmas Day. Restaurants that open often only serve a set menu, and they fill up. " + book}),
-    day("ao-dec26", "2026-12-26", "Saturday, 26 December", "Santo Stefano", "How should Saturday go?",
-      "Santo Stefano, a holiday in Italy too: most shops stay shut, but the castles, the museums and the Forte di Bard are open again. Answer seven questions and your answers pick the day.",
-      {note: "Santo Stefano is a holiday, so some restaurants are closed. " + book}),
-    day("ao-dec27", "2026-12-27", "Sunday, 27 December", "", "How should Sunday go?",
-      "A Sunday in the valley. Everything is open, and the Skyway runs until 16:30 at weekends. Answer seven questions and your answers pick the day."),
-    day("ao-dec28", "2026-12-28", "Monday, 28 December", "Castles closed", "How should Monday go?",
-      "Monday: the castles and the megalithic site are closed, but the Forte di Bard opens specially for the holidays and Roman Aosta is open every day. Answer seven questions and your answers pick the day."),
-    day("ao-dec29", "2026-12-29", "Tuesday, 29 December", "", "How should Tuesday go?",
-      "A weekday between the holidays, with everything open except Osteria da Nando. Answer seven questions and your answers pick the day."),
-    day("ao-dec30", "2026-12-30", "Wednesday, 30 December", "The day before New Year's Eve", "How should Wednesday go?",
-      "The day before New Year's Eve. Everything is open, so if there's something you've been saving, today's the day. Answer seven questions and your answers pick the day."),
-    day("ao-dec31", "2026-12-31", "Thursday, 31 December", "New Year's Eve", "How should New Year's Eve go?",
-      "The night that counts most for you two. The fort closes at 18:00 today and the hot pools at 21:00, and the last question is how you want to be standing at midnight.",
-      {slots: [OUT, AFTER, EVE, MID], questions: [Q.sky, Q.drive, Q.view, Q.dusk, Q.dinner, Q.energy, Q.hero, Q.midnight],
-       note: "It's New Year's Eve, so restaurants serve a set menu and need booking well ahead. " + book}),
-    day("ao-jan01", "2027-01-01", "Friday, 1 January", "New Year's Day", "How should New Year's Day go?",
-      "Happy 2027. Sleep in: nothing starts before 11:30. Museums and castles are closed, the market opens at 11:00 and the fort at 14:00. Answer seven questions and your answers pick the day.",
-      {from: "11:30", questions: [Q.sky, Q.drive, Q.view, Q.dusk, Q.dinner, Q.late, Q.hero],
-       note: "New Year's Day, so some restaurants are closed. " + book})
-  );
+  var book = "Book ahead.";
+  window.CITIES.aosta = {
+    name: "Aosta",
+    // you're there from Christmas Eve to New Year's Day
+    dates: [["2026-12-24", "2027-01-01"]],
+    places: window.AOSTA, pairs: window.AOSTA_PAIRS, travel: 15, modes: ["car", "walk"],
+    slots: [{id: "out", label: "Day out"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening"}, {id: "midnight", label: "Midnight", dates: [["12-31", "12-31"]]}],
+    taste: {clever: 1},
+    questions: [Q.sky, Q.drive, Q.view, Q.dusk, Q.dinner, Q.energy, Q.late, Q.hero, Q.midnight],
+    days: {
+      mon: {about: "On Mondays the castles and the megalithic site are closed, but Roman Aosta is open every day."},
+      "12-24": {about: "Christmas Eve.", note: "It's Christmas Eve, so many restaurants close early or only serve a set menu. " + book},
+      "12-25": {about: "Christmas Day: museums, castles and the fort are closed and the market only opens at 15:00, but the mountains and the hot pools don't take the day off.",
+                note: "It's Christmas Day. Restaurants that open often only serve a set menu, and they fill up. " + book},
+      "12-26": {about: "Santo Stefano, a holiday in Italy too: most shops stay shut, but the castles, the museums and the fort are open.",
+                note: "Santo Stefano is a holiday, so some restaurants are closed. " + book},
+      "12-31": {about: "New Year's Eve. The fort closes at 18:00 and the hot pools at 21:00, and the last question is how you want to see the new year in.",
+                note: "It's New Year's Eve, so restaurants serve a set menu and need booking well ahead."},
+      "01-01": {about: "New Year's Day. Sleep in: nothing starts before 11:30, and museums and castles are closed.", from: "11:30",
+                note: "It's New Year's Day, so some restaurants are closed. " + book}
+    }
+  };
 
   // more words for the search, for the kinds of things Aosta has
   var W = window.SEARCH_WORDS || (window.SEARCH_WORDS = {});

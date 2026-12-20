@@ -194,6 +194,29 @@ h1:focus,h2:focus{outline:none}
 .dtags .badge{margin-left:0}
 @media (hover:hover){.dayrow:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
 .dayrow:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
+/* the calendar: city, today and tomorrow, and a month to pick any day from */
+.calview .modehead{margin-top:0}
+.cities{margin-bottom:22px}
+.quick{margin:0 0 18px}
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:480px;margin:0 0 8px}
+.monthbar h2{margin:0;font-size:1.35rem;text-align:center;flex:1}
+.mbtn{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:3px solid transparent;background:var(--card);color:var(--ink);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .25s}
+.mbtn:disabled{opacity:.35;cursor:default}
+.cal{width:100%;max-width:480px;border-collapse:separate;border-spacing:4px;table-layout:fixed;margin:0 0 6px}
+.cal th{font:700 .85rem/1.2 "Atkinson Hyperlegible",sans-serif;color:var(--dim);padding:4px 0;text-align:center}
+.cal td{padding:0;text-align:center}
+.dbtn{position:relative;width:100%;min-height:46px;aspect-ratio:1;border-radius:14px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 1.05rem/1 "Atkinson Hyperlegible",sans-serif;cursor:pointer;padding:0;transition:transform .15s,border-color .15s,box-shadow .25s}
+.dbtn:disabled{background:transparent;color:var(--dim);opacity:.45;cursor:default}
+.dbtn.today{border-color:var(--gold)}
+.dbtn.mine{background:var(--redbg);color:#fff}
+.dbtn.other{background:var(--pine);color:#fff}
+.dbtn.mine::after,.dbtn.other::after{content:"";position:absolute;left:50%;bottom:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--gold)}
+.calkey{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 26px;color:var(--dim);font-size:.95rem}
+.key{display:inline-block;width:16px;height:16px;border-radius:5px;vertical-align:-2px}
+.key.mine{background:var(--redbg)}
+.key.other{background:var(--pine)}
+@media (hover:hover){.dbtn:not(:disabled):hover,.mbtn:not(:disabled):hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
+.dbtn:not(:disabled):active,.mbtn:not(:disabled):active{border-color:var(--neon);box-shadow:var(--neon-glow)}
 .go{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px}
 .go svg{margin-top:3px;color:var(--dim)}
 .go p{margin:0 0 4px}.go p:last-child{margin:0}
