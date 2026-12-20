@@ -5,6 +5,7 @@ A quiz that plans a whole day. Each answer adds points to tags, every option sco
 It works in any browser and can be added to the home screen like an app. Results are saved on the phone that took the quiz, and the "Send my day to Loi" button shares them.
 
 - The quiz for Sunday, 20 December: `https://louenahasani.github.io/bubutchki-plans/`
+- Every day there is a plan for, in Munich and in Aosta: add `#where` to the address, or tap "Pick another day" above the first question
 - Saved results on this phone: add `#results` to the address
 
 ## Adding things
@@ -24,6 +25,17 @@ Everything you see is in `plans.js`.
 - **A new day:** copy the whole plan, give it a new `id` and `date`, and open the app with `#` and that id at the end of the address. Use `bookings` for tables you've reserved and `skip` to leave places out.
 
 Seasonal dates (Tollwood, the Christmas markets, the ice rinks) move a little every year, so check them before planning a new season.
+
+## Aosta, 24 December to 1 January
+
+The holiday in Aosta has a day of its own for each date, from Christmas Eve to New Year's Day, next to Munich's Sunday. The app opens on today's day, or the one he picked last, or the next one coming up; "Pick another day" above the first question (or `#where`) lists them all by city, and shows which ones he has already planned.
+
+- **The places** are in `AOSTA` at the end of `plans.js`, with their own `AOSTA_PAIRS`. They work like `PLACES`, with three more fields: `drive` (minutes by car from Aosta, 0 in town) and `side` (west up the valley, east down it, south up a side valley), so the planner knows Courmayeur and Bard are an hour and a half apart; and `once` or `again` for how much a place counts on a second day.
+- **A day** is made with `day(...)` in that section: its date, a short line for the list of days, the title, the intro and anything special. `slots` (Christmas Eve has only an afternoon and an evening, New Year's Eve adds Midnight), `from` (nothing starts before 11:30 on New Year's Day), `skip`, `questions` and `note`, the line at the top of his day ("It's Christmas Eve, so restaurants close early...").
+- **The days don't repeat each other.** A trip he already has on another day (`once: true`, like the Skyway or a castle) only comes back if his answers really want it. A restaurant counts a little less. The market, a wander and a film at the flat (`again: true`) can come up every day.
+- **The questions** are shared, in `Q` in that section. The first one asks what the sky is doing, because the Skyway and the gondola to Pila only make sense on a clear day.
+- **Getting around** is by car or on foot. A stop out of town stays "by car" with a Maps link for driving, even when they walk round town.
+- **Holiday hours:** what was published in December 2026 is in. Where it wasn't yet (most restaurants on the 24th, 25th and 31st), the note on those days tells him to send the plan so Loi can check and book.
 
 ## Museums and what's on
 

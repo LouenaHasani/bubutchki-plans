@@ -26,11 +26,12 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
    film: the film he picked for "A film at home", per day. bag: the challenges drawn on each stop, per day.
    retake: when he takes the quiz again on the day itself: the stops that stay, the day before, and when.
    mode: how they get around that day: car, transit or walk.
-   extras: extra stops he added with the search, per day: [{id, at, q}]. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}};
+   extras: extra stops he added with the search, per day: [{id, at, q}].
+   pick: the day he picked last at #where, so the app opens on it again. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, pick: ""};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, pick: s.pick || ""};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 
@@ -54,7 +55,34 @@ const checkedAt = () => window.SLOTS ? clock(new Date(Date.parse(window.SLOTS.ch
 const freeNow = (o, at) => { const d = window.SLOTS && window.SLOTS.days[plan.date]; return !!(d && (d[o.id] || []).includes(at)); };
 const onDay = () => !!plan && plan.date === dayOf(now());
 
-let plan = PLANS[0], picks = [], step = 0, done = null, saveMsg = "", unsub = null;
+/* the days are in different places (Munich, Aosta). Each day has its own places, pairs and extra stops for the
+   search; a day without them uses Munich's. */
+const CITIES = window.CITIES || {};
+const cityOf = p => (p && p.city) || "munich";
+const cityName = p => (CITIES[cityOf(p)] || {}).name || "";
+const lib = () => (plan && plan.options) || window.PLACES || [];
+const pairsOf = () => (plan && plan.pairs) || window.PAIRS || [];
+const extrasNow = () => (window.EXTRAS || []).filter(x => (x.city || "munich") === cityOf(plan));
+/* which day the app opens on: today's, else the one he picked last if it isn't over, else the next one, else the last */
+function pickPlan() {
+  const today = dayOf(now());
+  return PLANS.find(p => p.date === today) || PLANS.find(p => p.id === store.pick && p.date >= today)
+    || PLANS.filter(p => p.date >= today).sort((a, b) => a.date < b.date ? -1 : 1)[0] || PLANS[PLANS.length - 1];
+}
+/* places he already has on another day in the same city count less in this one, so the days don't repeat */
+function withUsed(p) {
+  if (!p) return p;
+  const used = new Set();
+  PLANS.forEach(q => {
+    if (q.id === p.id || cityOf(q) !== cityOf(p)) return;
+    const ch = (store.changes[q.id] || []).slice(-1)[0];
+    ((ch && ch.day) || store.days[q.id] || []).forEach(e => used.add(e.id));
+  });
+  return used.size ? {...p, used: [...used]} : p;
+}
+let plan = withUsed(pickPlan()), picks = [], step = 0, done = null, saveMsg = "", unsub = null;
+/* the line on top of the quiz and the day: which day and where, with a way to pick another */
+const dayLine = () => PLANS.length > 1 ? `<p class="dayline">${esc(plan.day)}${cityName(plan) ? ` in ${esc(cityName(plan))}` : ""}. <a href="#where">Pick another day</a></p>` : "";
 
 /* the light string: one bulb per question */
 const WIRE = [[[-10, 12], [90, 54], [180, 22]], [[180, 22], [270, 54], [370, 12]]];
@@ -137,7 +165,7 @@ function quiz() {
   hero(plan.title, rt ? (rt.keep.length ? "Answer again and Bubutchki plans the rest of your day from now. Anything that has started, or starts in the next few minutes, stays." : "Answer again and Bubutchki plans your day from now.") : plan.intro);
   drawBulbs(step); if (cat) cat.dataset.face = "open";
   const q = plan.questions[step];
-  view.innerHTML = `<section class="wrap quiz"><p class="qn">Question ${step + 1} of ${plan.questions.length}</p>
+  view.innerHTML = `<section class="wrap quiz">${step ? "" : dayLine()}<p class="qn">Question ${step + 1} of ${plan.questions.length}</p>
     <h2 id="qh" tabindex="-1">${esc(q.q)}</h2>
     <div class="ans">${q.a.map((a, i) => [a, i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[step] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
     <div class="row">${step ? `<button type="button" class="link" id="back">Back to the last question</button>` : ""}</div></section>`;
@@ -156,7 +184,7 @@ function unpack(list) {
   const P = Planner.prepare(plan);
   return list.map(e => {
     // a place that has closed since is no longer among the day's options, but his day still shows it, with a warning
-    const base = P.options.find(o => o.id === e.id) || (window.PLACES || []).find(o => o.id === e.id);
+    const base = P.options.find(o => o.id === e.id) || lib().find(o => o.id === e.id);
     if (!base) throw new Error("place gone");
     const shows = base.shows || [];
     const show = shows.find(s => s.title === e.show) || (shows.length ? Planner.bestShow(base, Planner.tally(P, picks)) : null);
@@ -203,7 +231,7 @@ const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
 
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : retakeDropped(), rt = !ch && onDay() && store.retake[plan.id];
-  return `My ${plan.day}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
+  return `My ${plan.day}${PLANS.length > 1 && cityName(plan) ? " in " + cityName(plan) : ""}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
       return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})`; }).join("\n")
     + off.map(o => `\nOff the plan: ${offLine(o)}`).join("");
 }
@@ -215,7 +243,9 @@ const MODES = [
   {id: "car", label: "Car", by: "by car", maps: "driving", icon: ICON(`<path d="M4 15.5v-3.5l2.2-5h11.6l2.2 5v3.5"/><path d="M3.5 12h17v4.5h-17z"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/>`)},
   {id: "transit", label: "Public transport", by: "by public transport", maps: "transit", icon: ICON(`<rect x="5.5" y="3" width="13" height="13.5" rx="3"/><path d="M5.5 10h13"/><circle cx="9" cy="13.3" r=".9"/><circle cx="15" cy="13.3" r=".9"/><path d="M8.5 16.5 6.5 21M15.5 16.5l2 4.5"/>`)},
   {id: "walk", label: "Walking", by: "on foot", maps: "walking", icon: ICON(`<circle cx="13" cy="4" r="1.9"/><path d="M12.5 7.5 9.5 12l3 2.5V21"/><path d="M12.5 7.5l3.5 4h2.5"/><path d="M9.5 12 7 15.5"/><path d="M12.5 14.5 16 21"/>`)}];
-const modeNow = () => MODES.find(m => m.id === store.mode[plan.id]) || MODES[0];
+// a day can offer fewer ways (modes in plans.js): in Aosta it's the car or on foot
+const modesNow = () => MODES.filter(m => !plan.modes || plan.modes.includes(m.id));
+const modeNow = () => modesNow().find(m => m.id === store.mode[plan.id]) || modesNow()[0];
 // the walk's loop, for the stop before it
 const loopOf = (o, prev) => o.routes && prev ? o.routes[prev.id] || null : null;
 // where Google Maps goes for a stop: its address, or the start of the walk's loop. Home has none.
@@ -228,9 +258,11 @@ function mapsUrl(travel, from, to, via) {
 }
 // the "Getting there" box: the line for this way of getting around, and the directions
 function goBox(o, i, day) {
-  const m = modeNow(), prev = i && day && day[i - 1] ? day[i - 1].option : null, before = i > 1 && day[i - 2] ? day[i - 2].option : null;
-  const pair = prev ? (window.PAIRS || []).find(p => p.a === prev.id && p.b === o.id) : null;
-  const line = pair ? (m.id === "car" ? pair.why : pair[m.id] || "") : "";
+  // a stop out of town (drive in plans.js) is by car even when they walk round town
+  const m0 = modeNow(), far = (o.drive || 0) > 10 && m0.id !== "car", m = far ? MODES[0] : m0;
+  const prev = i && day && day[i - 1] ? day[i - 1].option : null, before = i > 1 && day[i - 2] ? day[i - 2].option : null;
+  const pair = prev ? pairsOf().find(p => p.a === prev.id && p.b === o.id) : null;
+  const line = far ? "It's too far to walk, so this one is by car." : pair ? (m.id === "car" ? pair.why : pair[m.id] || "") : "";
   const rt = loopOf(o, prev), to = spot(o, prev), from = prev ? spot(prev, before) : "";
   let link = "";
   if (rt && rt.start) link = `<a href="${esc(mapsUrl("walking", rt.start, rt.start, rt.via))}" target="_blank" rel="noopener">The loop in Google Maps</a>`;
@@ -297,7 +329,7 @@ function card(x, i, day) {
 /* the search: "Looking for something?" on his day. He types a word, like sweet, and gets places that fit
    what's left of the day. An extra stop (EXTRAS in plans.js) goes into a gap between two stops; a place from
    the quiz takes the place of a stop, and the rest of the day moves as little as it can. */
-const EXTRAS = window.EXTRAS || [], WORDS = window.SEARCH_WORDS || {};
+const WORDS = window.SEARCH_WORDS || {};
 const norm = t => String(t || "").toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const STOP = new Set("something some want wanna the a an and or to for with we i me us like after now go get have do more please maybe anything nice little bit etwas und oder was ein eine einen mit noch jetzt bitte".split(" "));
 function searchTerms(q) {
@@ -323,12 +355,12 @@ function matchScore(o, T) {
   return n;
 }
 // a stop for the day: an extra stop, or a place from the quiz as it is that day (its free times, its exhibition)
-const placeFor = (id, P) => EXTRAS.find(x => x.id === id) || (P || Planner.prepare(plan)).options.find(x => x.id === id) || null;
+const placeFor = (id, P) => extrasNow().find(x => x.id === id) || (P || Planner.prepare(plan)).options.find(x => x.id === id) || null;
 // an extra stop he added: shown in time order between the stops of his day, unless it now clashes with one
 function withExtras(day) {
   const P = Planner.prepare(plan);
   const list = (store.extras[plan.id] || []).map(e => {
-    const o = placeFor(e.id, P) || (window.PLACES || []).find(x => x.id === e.id);
+    const o = placeFor(e.id, P) || lib().find(x => x.id === e.id);
     if (!o) return null;
     const show = (o.shows || []).length ? Planner.bestShow(o, Planner.tally(P, picks)) : null;
     return {slot: "extra-" + o.id, extra: e, option: {...o, at: {["extra-" + o.id]: e.at}, about: false, show}, reasons: [], pairWhy: "", changed: ""};
@@ -363,8 +395,8 @@ function findHits(q, day) {
   const P = Planner.prepare(plan), ids = day.map(x => x.option.id), nowM = onDay() ? Planner.mins(clock(now())) : null;
   const soon = nowM == null ? -1 : Math.ceil((nowM + 20) / 15) * 15;
   const cur = (done || []).map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, pairWhy: x.pairWhy, done: Planner.mins(x.option.at[x.slot]) < soon}));
-  const hits = [];
-  EXTRAS.concat(window.PLACES || []).forEach(raw => {
+  const hits = [], EXTRAS = extrasNow();
+  EXTRAS.concat(lib()).forEach(raw => {
     const score = matchScore(raw, T);
     if (score < 3 || ids.includes(raw.id) || (raw.same && ids.includes(raw.same))) return;
     const o = placeFor(raw.id, P);
@@ -439,13 +471,13 @@ function result() {
         <p>Tap the bag ${BAG} at any stop to draw a challenge, and the signpost ${SIGN} at the top if you feel different later.</p>
         <button type="button" class="link" id="unretake">Go back to the day before</button></div>`
     : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
-  const m = modeNow(), shown = withExtras(r);
-  view.innerHTML = `<section class="wrap">${top}
+  const m = modeNow(), shown = withExtras(r), modes = modesNow();
+  view.innerHTML = `<section class="wrap">${dayLine()}${plan.note ? `<div class="note daynote"><p>${esc(plan.note)}</p></div>` : ""}${top}
     <form class="find" id="find" role="search"><label class="modehead" for="q">Looking for something?</label>
       <div class="findrow"><input id="q" type="search" placeholder="Like sweet, museum or walk" autocomplete="off" enterkeyhint="search"><button type="submit" class="btn gold">Find</button></div></form>
     <div id="found"></div>
     <p class="modehead" id="modehead">How are you getting around?</p>
-    <div class="modes" role="group" aria-labelledby="modehead">${MODES.map(x => `<button type="button" aria-pressed="${x.id === m.id}" data-mode="${x.id}">${x.icon}<span>${esc(x.label)}</span></button>`).join("")}</div>
+    <div class="modes${modes.length === 2 ? " two" : ""}" role="group" aria-labelledby="modehead">${modes.map(x => `<button type="button" aria-pressed="${x.id === m.id}" data-mode="${x.id}">${x.icon}<span>${esc(x.label)}</span></button>`).join("")}</div>
     <ol class="route" id="route">${shown.map(card).join("")}</ol>
     <p class="status" id="status">${esc(saveMsg)}</p>
     <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy my day" : ch || rt ? "Send the new plan to Loi" : "Send my day to Loi"}</button><button type="button" class="btn" id="again">${onDay() ? "Take the quiz again" : "Start over"}</button></div>
@@ -653,13 +685,15 @@ async function finish() {
 }
 
 function listHTML(items) {
-  return items.map(v => `<li><h3>${esc(v.when)}${v.change ? ` <span class="badge">Change of plans</span>` : ""}${v.film ? ` <span class="badge">Film</span>` : ""}</h3>
+  return items.map(v => { const pl = PLANS.find(p => p.id === v.plan), lab = s => ((pl && pl.slots.find(x => x.id === s)) || {}).label || s;
+    return `<li><h3>${esc(v.when)}${v.change ? ` <span class="badge">Change of plans</span>` : ""}${v.film ? ` <span class="badge">Film</span>` : ""}</h3>
+    ${pl && PLANS.length > 1 ? `<p class="said">For ${esc(pl.day)}${cityName(pl) ? ` in ${esc(cityName(pl))}` : ""}</p>` : ""}
     ${v.film ? `<p class="said">${esc(v.film)}</p>` : ""}
     ${v.change ? `<p class="said">${esc(v.change)}</p>` : ""}
-    ${(v.picks || []).map(p => `<div><b>${esc(p.slot)}:</b> ${esc(p.name)}</div>`).join("")}
+    ${(v.picks || []).map(p => `<div><b>${esc(lab(p.slot))}:</b> ${esc(p.name)}</div>`).join("")}
     ${(v.off || []).map(n => `<div><b>Off the plan:</b> ${esc(n)}</div>`).join("")}
     ${(v.answers || []).length ? `<details><summary>The answers</summary>${v.answers.map(a => `<div>${esc(a.q)} <b>${esc(a.a)}</b></div>`).join("")}</details>` : ""}
-    <button type="button" class="link" data-del="${esc(v.id)}">Remove</button></li>`).join("");
+    <button type="button" class="link" data-del="${esc(v.id)}">Remove</button></li>`; }).join("");
 }
 function bindRemove(list, remove) {
   list.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
@@ -808,14 +842,30 @@ function installView() {
   if (b) b.addEventListener("click", () => { F.tap(); const pr = installPrompt; pr.prompt(); pr.userChoice.finally(() => { installPrompt = null; installView(); }); });
 }
 
+/* #where: every day there is a plan for, by city. A day he already planned says so; tapping a day opens it. */
+function whereView() {
+  showReplan(false); getApp();
+  hero("Which day?", "Pick a day and Bubutchki plans it. A day you already planned keeps its plan.");
+  drawBulbs(done ? plan.questions.length : step); if (cat) cat.dataset.face = "open";
+  const today = dayOf(now()), cities = [...new Set(PLANS.map(cityOf))];
+  view.innerHTML = `<section class="wrap where">${cities.map(c => `<h2 class="cityhead">${esc((CITIES[c] || {}).name || c)}</h2>
+    <ul class="days">${PLANS.filter(p => cityOf(p) === c).map(p => {
+      const has = !!(store.days[p.id] || (store.last[p.id] || []).length), when = p.date === today ? "Today" : p.date < today ? "Over" : "";
+      return `<li><a class="dayrow${p.id === plan.id ? " on" : ""}" href="#${esc(p.id)}"${p.id === plan.id ? ` aria-current="true"` : ""}><span class="dname">${esc(p.day)}</span>${p.short ? `<span class="dsub">${esc(p.short)}</span>` : ""}<span class="dtags">${when ? `<span class="badge">${when}</span>` : ""}${has ? `<span class="badge soft">Planned</span>` : ""}</span></a></li>`;
+    }).join("")}</ul>`).join("")}
+    <div class="row"><a class="btn" href="#">Back</a></div></section>`;
+}
+
 function route() {
   const h = location.hash.slice(1);
   getApp();
   if (h === "install") return installView();
   if (h === "results") return saved();
+  if (h === "where") return whereView();
   if (unsub) { unsub(); unsub = null; }
   const p = PLANS.find(x => x.id === h);
-  if (p && p !== plan) { plan = p; picks = []; step = 0; done = null; saveMsg = ""; }
+  if (p && p.id !== plan.id) { plan = withUsed(p); picks = []; step = 0; done = null; saveMsg = ""; shownLit = null; }
+  if (p && store.pick !== p.id) { store.pick = p.id; persist(); }
   if (!done) restore();
   if (h === "change" && done) return changeView();
   if (h === "film" && done && FILM_QUIZ && FILMS.length) { fpicks = []; fstep = 0; return filmView(); }

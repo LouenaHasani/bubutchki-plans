@@ -178,6 +178,22 @@ h1:focus,h2:focus{outline:none}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 26px;max-width:480px}
 .modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;padding:8px 6px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 .95rem/1.2 "Atkinson Hyperlegible",sans-serif;text-align:center;cursor:pointer}
 .modes button[aria-pressed=true]{border-color:var(--redbg);background:var(--redbg);color:#fff}
+.modes.two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:330px}
+/* which day and where, on top of the quiz and the day, and the list of days at #where */
+.dayline{margin:0 0 14px;color:var(--dim);font-weight:700}
+.dayline a{color:inherit;text-underline-offset:3px}
+.daynote{border-left-color:var(--redbg)}
+.daynote p:last-child{margin-bottom:0}
+.cityhead{margin:0 0 10px;font-size:1.4rem}
+.days{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:10px}
+.dayrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:60px;padding:10px 18px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);text-decoration:none;font-weight:700;transition:transform .15s,border-color .15s,box-shadow .25s}
+.dayrow.on{border-color:var(--redbg)}
+.dname{grid-column:1}
+.dsub{grid-column:1;color:var(--dim);font-weight:400;font-size:1rem}
+.dtags{grid-column:2;grid-row:1/span 2;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.dtags .badge{margin-left:0}
+@media (hover:hover){.dayrow:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
+.dayrow:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
 .go{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px}
 .go svg{margin-top:3px;color:var(--dim)}
 .go p{margin:0 0 4px}.go p:last-child{margin:0}

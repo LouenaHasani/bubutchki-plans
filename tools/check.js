@@ -17,9 +17,14 @@ const style = (where, text) => { if (/[!–—]/.test(text || "")) problems.push
 
 const L = window.LIVE;
 if (!L || !isDate(L.checked)) problems.push("live.js: checked must be a date like 2026-12-10");
-const ids = new Set(PLACES.map(p => p.id));
+// every places library: Munich's PLACES and the one for Aosta. Ids have to be unique across all of them.
+const LIBS = [["PLACES", PLACES, PAIRS]].concat(window.AOSTA ? [["AOSTA", window.AOSTA, window.AOSTA_PAIRS || []]] : []);
+const ALL = LIBS.flatMap(l => l[1]);
+const ids = new Set();
+ALL.forEach(p => { if (ids.has(p.id)) problems.push(`plans.js ${p.id}: the same id is used twice`); ids.add(p.id); });
+const munichIds = new Set(PLACES.map(p => p.id));
 for (const [id, v] of Object.entries((L && L.places) || {})) {
-  if (!ids.has(id)) problems.push(`live.js: ${id} is not a place in plans.js`);
+  if (!munichIds.has(id) && !ids.has(id)) problems.push(`live.js: ${id} is not a place in plans.js`);
   (v.closed || []).forEach((c, i) => {
     const w = `live.js ${id} closed ${i + 1}`;
     if (!isDate(c.from)) problems.push(`${w}: from must be a date`);
@@ -46,9 +51,13 @@ for (const [id, v] of Object.entries((L && L.places) || {})) {
 
 // plans.js: the texts, facts that only show part of the year, and pairs
 const isDay = d => typeof d === "string" && (/^\d{2}-\d{2}$/.test(d) || isDate(d));
-for (const p of PLACES) {
+for (const p of ALL) {
   const w = `plans.js ${p.id}`;
   [p.name, p.where, p.pitch].forEach(t => style(w, t));
+  // minutes by car from where you stay, and which way up or down the valley
+  if (p.drive !== undefined && !(p.drive >= 0)) problems.push(`${w}: drive must be minutes, 0 or more`);
+  if (p.side !== undefined && !["west", "east", "south", "north"].includes(p.side)) problems.push(`${w}: side must be west, east, south or north`);
+  if (p.drive > 0 && !p.side) problems.push(`${w}: a place with a drive needs a side`);
   (p.facts || []).forEach((f, i) => {
     if (typeof f === "string") return style(w, f);
     if (!f || !f.t) return problems.push(`${w} fact ${i + 1}: needs t, the line itself`);
@@ -83,16 +92,31 @@ for (const e of window.EXTRAS || []) {
 }
 for (const [k, list] of Object.entries(window.SEARCH_WORDS || {})) if (!Array.isArray(list) || list.some(x => typeof x !== "string" || x !== x.toLowerCase())) problems.push(`plans.js SEARCH_WORDS ${k}: a list of words in small letters`);
 
-for (const p of PAIRS) {
-  if (!ids.has(p.a) || !ids.has(p.b)) problems.push(`plans.js pair ${p.a} > ${p.b}: not a place in PLACES`);
+for (const [name, list, pairs] of LIBS) for (const p of pairs) {
+  const own = new Set(list.map(x => x.id));
+  if (!own.has(p.a) || !own.has(p.b)) problems.push(`plans.js pair ${p.a} > ${p.b}: not a place in ${name}`);
   // why is the line for going by car; transit and walk are the lines for the other two ways
   [p.why, p.transit, p.walk].filter(t => t !== undefined).forEach(t => style(`plans.js pair ${p.a} > ${p.b}`, t));
 }
 for (const plan of PLANS) plan.questions.forEach((q, i) => [q.q, ...q.a.map(a => a.t)].forEach(t => style(`${plan.id} question ${i + 1}`, t)));
+// every day: its own texts, a city that exists, and a date nobody else has
+const CITIES = window.CITIES || {}, dates = new Set(), planIds = new Set();
+for (const plan of PLANS) {
+  const w = `plans.js plan ${plan.id}`;
+  [plan.day, plan.short, plan.title, plan.intro, plan.note].forEach(t => style(w, t));
+  if (planIds.has(plan.id)) problems.push(`${w}: the same plan id is used twice`); planIds.add(plan.id);
+  if (!isDate(plan.date)) problems.push(`${w}: date must be like 2026-12-24`);
+  if (plan.city && !CITIES[plan.city]) problems.push(`${w}: city ${plan.city} isn't in CITIES`);
+  if (dates.has(plan.date + (plan.city || "munich"))) problems.push(`${w}: there's already a day for ${plan.date} there`); dates.add(plan.date + (plan.city || "munich"));
+  if (plan.from !== undefined && !/^\d{2}:\d{2}$/.test(plan.from)) problems.push(`${w}: from must be a time like 11:30`);
+  if (plan.modes !== undefined && (!Array.isArray(plan.modes) || !plan.modes.length || plan.modes.some(m => !["car", "transit", "walk"].includes(m)))) problems.push(`${w}: modes is a list of car, transit and walk`);
+  const lib = new Set((plan.options || PLACES).map(x => x.id));
+  (plan.skip || []).forEach(id => { if (!lib.has(id)) problems.push(`${w}: skip ${id} isn't one of its places`); });
+}
 // free start times for one day: only for places that exist, in a slot they have, as HH:MM
 for (const plan of PLANS) for (const [id, v] of Object.entries(plan.times || {})) {
-  const o = PLACES.find(p => p.id === id);
-  if (!o) { problems.push(`${plan.id} times: ${id} is not a place in PLACES`); continue; }
+  const o = (plan.options || PLACES).find(p => p.id === id);
+  if (!o) { problems.push(`${plan.id} times: ${id} is not one of its places`); continue; }
   for (const [s, list] of Object.entries(v)) {
     if (!o.slots.includes(s)) problems.push(`${plan.id} times ${id}: ${o.name} has no ${s} slot`);
     if (!Array.isArray(list) || !list.length || !list.every(t => /^\d{2}:\d{2}$/.test(t))) problems.push(`${plan.id} times ${id} ${s}: needs a list like ["13:15"]`);
@@ -117,7 +141,7 @@ for (const plan of PLANS) for (const [id, v] of Object.entries(plan.times || {})
 }
 // the challenge bag: every line follows the same writing rules, and places and kinds have to exist
 if (window.CHALLENGES) {
-  const C = CHALLENGES, kinds = new Set(PLACES.flatMap(p => [].concat(p.kind || []))), slotIds = new Set(PLANS.flatMap(p => p.slots.map(s => s.id)));
+  const C = CHALLENGES, kinds = new Set(ALL.flatMap(p => [].concat(p.kind || []))), slotIds = new Set(PLANS.flatMap(p => p.slots.map(s => s.id)));
   const lines = (w, list) => { if (!Array.isArray(list)) return problems.push(`${w}: needs a list of lines`); list.forEach(t => style(w, t)); };
   for (const [k, list] of Object.entries(C.place || {})) { if (!ids.has(k)) problems.push(`CHALLENGES place ${k}: not a place in PLACES`); lines(`CHALLENGES place ${k}`, list); }
   for (const [k, list] of Object.entries(C.kind || {})) { if (!kinds.has(k)) problems.push(`CHALLENGES kind ${k}: no place has this kind`); lines(`CHALLENGES kind ${k}`, list); }
@@ -157,7 +181,7 @@ for (const plan of PLANS) {
   }
   if (bad) problems.push(`${plan.id}: ${bad} of 3000 sampled answer sets don't give a full day`);
   // a change of plans to a film at home has to work for the afternoon and for the evening
-  const film = MOODS.find(m => m.id === "film"), swaps = PLACES.filter(p => p.swapOnly).map(p => p.id);
+  const film = MOODS.find(m => m.id === "film"), swaps = (plan.options || PLACES).filter(p => p.swapOnly).map(p => p.id);
   if (film && swaps.length) {
     const picks = qs.map(() => 0), day = P.best(plan, picks);
     const cur = day.map((x, i) => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, done: i === 0}));
@@ -167,7 +191,7 @@ for (const plan of PLANS) {
     });
   }
   console.log(`${plan.id}, ${plan.date}: ${prepared.options.length} places open`);
-  PLACES.filter(p => [].concat(p.kind || []).includes("museum")).forEach(m => {
+  (plan.options || PLACES).filter(p => [].concat(p.kind || []).includes("museum")).forEach(m => {
     const o = prepared.options.find(x => x.id === m.id);
     const why = o ? "" : (P.check(plan, m.id, [].concat(m.at.afternoon || "14:30")[0]) || "closed that day");
     console.log(`  ${m.name}: ${o ? (o.shows.length ? o.shows.map(s => s.title).join("; ") : "open, no special exhibition") : "not offered. " + why}`);

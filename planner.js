@@ -133,15 +133,32 @@
     return null;
   }
 
+  // Minutes from one stop to the next: the pair's own time if it has one. Places with a drive (minutes by car
+  // from where you stay, as in Aosta) are that far apart: the difference if they're up the same side of the
+  // valley, both drives added up if not. Anything else takes the plan's usual travel time.
+  function travel(plan, a, b) {
+    var p = pair(plan, a.id, b.id), base = plan.travel || 30;
+    if (p && p.travel != null) return p.travel;
+    if (a.drive == null || b.drive == null || (!a.drive && !b.drive)) return base;
+    if (a.side && a.side === b.side) return Math.max(base, Math.abs(a.drive - b.drive) + 10);
+    return Math.max(base, a.drive + b.drive);
+  }
+  // The earliest a changeable stop can start: 20 minutes from now on the day itself, and never before the
+  // plan's own start (from: "11:30" on New Year's Day). null = no limit.
+  function floorOf(plan, now) {
+    var a = now == null ? null : Math.ceil((now + 20) / 15) * 15, b = plan.from ? mins(plan.from) : null;
+    return a == null ? b : b == null ? a : Math.max(a, b);
+  }
+  // a place he already has on another day of the same trip (plan.used) counts less: a lot for a trip you make
+  // once (once: true), not at all for one that's fine every day (again: true), a little for anything else
+  function usedCost(o) { return o.once ? 45 : o.again ? 0 : 10; }
+
   // When can o start after the stop before it, and not before floor? It takes the first of its wanted
   // times that fits. A flexible ("about") place moves later, in quarter hours, if it is still open long
   // enough then. null = it doesn't fit.
   function startAfter(plan, prev, prevStart, o, wants, floor) {
     var earliest = floor || 0;
-    if (prev) {
-      var p = pair(plan, prev.id, o.id);
-      earliest = Math.max(earliest, prevStart + (prev.stay || 120) + (p && p.travel != null ? p.travel : (plan.travel || 30)));
-    }
+    if (prev) earliest = Math.max(earliest, prevStart + (prev.stay || 120) + travel(plan, prev, o));
     for (var i = 0; i < wants.length; i++) { var w = mins(wants[i]); if (w >= earliest) return w; }
     if (!o.about) return null;
     var m = Math.ceil(earliest / 15) * 15;
@@ -156,7 +173,8 @@
   //   swap:   a change of plans, so places marked swapOnly can come up too.
   function search(plan, t, opt) {
     opt = opt || {};
-    var slots = plan.slots.map(function (s) { return s.id; }), fixed = opt.fixed || {}, top = null, memo = {};
+    var slots = plan.slots.map(function (s) { return s.id; }), fixed = opt.fixed || {}, top = null, memo = {}, used = {};
+    (plan.used || []).forEach(function (id) { used[id] = true; });
     function fitOf(o, s) { var k = o.id + "|" + s; return k in memo ? memo[k] : (memo[k] = fit(o, t, s)); }
     // kind can be one word or a list: a stop that is two things at once clashes with either
     function kinds(o) { return [].concat(o.kind || []); }
@@ -184,6 +202,9 @@
         if (start == null) return;
         var p = prev ? pair(plan, prev.id, o.id) : null;
         var extra = (p ? p.bonus : 0) + (opt.prefer && opt.prefer[s] === o.id ? 0.5 : 0);
+        // a long drive between two stops costs a little, and so does a place already on another day
+        if (prev) extra -= Math.max(0, travel(plan, prev, o) - 45) / 10;
+        if (!f && used[o.id]) extra -= usedCost(o);
         chosen.push(o); times.push(start);
         walk(i + 1, chosen, times, score + fitOf(o, s) + extra);
         chosen.pop(); times.pop();
@@ -243,11 +264,11 @@
       var o = known(plan, c.id, c.slot, c.at);
       if (o) { fixed[c.slot] = {o: o, at: c.at, done: true}; kept[c.slot] = c; }
     });
-    var from = opt.now == null ? null : Math.ceil((opt.now + 20) / 15) * 15;
+    var from = floorOf(plan, opt.now);
     var top = search(plan, t, {fixed: fixed, from: from});
     // on the day itself, a part of the day that can't happen any more is left out, earliest first, so a quiz
     // taken at lunchtime plans the afternoon and evening without a brunch
-    while (!top && from != null) {
+    while (!top && opt.now != null) {
       var gone = plan.slots.filter(function (s) { return !fixed[s.id]; })[0];
       if (!gone) break;
       plan = copy(plan); plan.slots = plan.slots.filter(function (s) { return s !== gone; });
@@ -288,7 +309,7 @@
       else if (fresh) avoid[c.slot] = c.id;
       else prefer[c.slot] = c.id;
     });
-    var from = now == null ? null : Math.ceil((now + 20) / 15) * 15;
+    var from = floorOf(plan, now);
     var top = search(plan, t, {fixed: fixed, avoid: avoid, prefer: prefer, from: from, swap: true});
     if (!top && fresh) top = search(plan, t, {fixed: fixed, prefer: prefer, from: from, swap: true});
     if (!top) return null;
@@ -314,7 +335,7 @@
   //   id:      the place.   now: minutes since midnight if the day is today, else null.
   // Returns the new day, with changed as in replan, or null if the place doesn't fit.
   function swapIn(raw, picks, current, id, now) {
-    var plan = prepare(raw), t = tally(plan, picks), from = now == null ? null : Math.ceil((now + 20) / 15) * 15;
+    var plan = prepare(raw), t = tally(plan, picks), from = floorOf(plan, now);
     var o = plan.options.filter(function (x) { return x.id === id; })[0];
     if (!o) return null;
     var was = {}, top = null;
@@ -385,7 +406,7 @@
   }
 
   var api = {films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, check: check,
-    tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during};
+    tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during, travel: function (raw, a, b) { return travel(prepare(raw), a, b); }};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
