@@ -21,7 +21,7 @@
              museum's own tags, and the card says what's on. A place with needsShow (the Kunsthalle) is only
              suggested while it has a show. */
 window.LIVE = {
-  checked: "2026-12-14",
+  checked: "2026-12-21",
   places: {
     "kunsthalle": {closed: [
       {from: "2026-12-24", to: "2026-12-24", why: "The Kunsthalle is closed on Christmas Eve."}],
@@ -72,7 +72,10 @@ window.LIVE = {
        tags: {art: 2, design: 2}},
       {title: "Marcel Odenbach. when false tongues sting me", from: "2026-12-11", to: "2028-11-26",
        what: "Marcel Odenbach's room on antisemitism and remembrance, with a big collage, a sound piece, old family papers and an empty frame for a Picasso the museum can't show right now.",
-       tags: {art: 2, story: 2, conceptual: 2}}]},
+       tags: {art: 2, story: 2, conceptual: 2}},
+      {title: "Raku X Wols. Les choses concrètes sont secondaires", from: "2027-01-29", to: "2027-05-23",
+       what: "The Staatliche Graphische Sammlung sets abstract drypoint etchings by Wols beside tea bowls by the Japanese potter Raku Jikinyū.",
+       tags: {art: 2, conceptual: 2, design: 1}}]},
     "archaeology": {shows: [
       {title: "Stonehenge. Ancient mysteries, new discoveries", from: "2026-09-18", to: "2027-08-29",
        what: "About 600 finds, replicas and immersive installations on the stone circle, the people who built it and what new research says it was for.",
@@ -95,6 +98,23 @@ window.LIVE = {
     "residenz": {},
     "nymphenburg": {},
     "bmw-museum": {},
-    "verkehrszentrum": {}
+    "verkehrszentrum": {},
+    "ao-roman": {},
+    "ao-megalith": {},
+    "ao-bard": {shows: [
+      {title: "Michael Yamashita. Sulle tracce di Marco Polo", from: "2026-11-20", to: "2027-02-28",
+       what: "88 photographs by Michael Yamashita, who followed Marco Polo's route through Italy, Turkey, Iran, Afghanistan, Myanmar, China and India, with a few old objects alongside.",
+       tip: "Look for the old pieces among the photos: an armillary sphere, an English globe, a copy of Marco Polo's will and an early Italian edition of his book.",
+       tags: {story: 3, art: 1}},
+      {title: "Franco Moschino. Ceci n'est pas une exposition", from: "2026-10-31", to: "2027-03-29",
+       what: "More than 200 photographs, original clothes, shop windows and ad campaigns of the irreverent Italian fashion designer Franco Moschino, in six rooms in the fort's old cellars.",
+       tags: {design: 3, playful: 2, story: 1}},
+      {title: "The Comedy Wildlife", from: "2026-11-28", to: "2027-03-07",
+       what: "79 prize winning photos from the Comedy Wildlife Photography Awards, animals caught at their funniest, in ten sections in the Opera Mortai.",
+       tags: {playful: 3, art: 1}},
+      {title: "Michelangelo's Risen Christ", from: "2026-12-04", to: "2027-03-29",
+       what: "Michelangelo's first marble Risen Christ, which he left unfinished in 1514, on loan from a church in Bassano Romano and shown on its own in the fort's chapel.",
+       tip: "Look for the dark vein in the marble on his face. It's why Michelangelo stopped and carved a second one instead.",
+       tags: {oldmasters: 3, story: 1}}]}
   }
 };
