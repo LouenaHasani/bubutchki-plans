@@ -75,7 +75,7 @@
     var sp = {};
     [weekday(date), date.slice(5), date].forEach(function (k) { var v = (c.days || {})[k]; if (v) for (var f in v) sp[f] = v[f]; });
     return {id: city + "-" + date, city: city, date: date, options: c.places, pairs: c.pairs, travel: c.travel, modes: c.modes,
-      taste: c.taste, challenges: c.challenges, bookings: (c.bookings || {})[date] || {},
+      taste: c.taste, challenges: c.challenges, home: c.home, bookings: (c.bookings || {})[date] || {},
       slots: c.slots.filter(function (s) { return onDate(s, date); }), questions: c.questions.filter(function (q) { return onDate(q, date); }),
       from: sp.from, skip: sp.skip, note: sp.note, about: sp.about};
   }
@@ -154,6 +154,13 @@
   function travel(plan, a, b) {
     var p = pair(plan, a.id, b.id), base = plan.travel || 30;
     if (p && p.travel != null) return p.travel;
+    // where you're staying (home: true in plans.js): no time between two things at home, and the town's own
+    // time (home.travel) between home and a stop in town
+    var h = plan.home && plan.home.travel;
+    if (h != null && (a.home || b.home)) {
+      if (a.home && b.home) return 5;
+      if (!(a.home ? b : a).drive) return h;
+    }
     if (a.drive == null || b.drive == null || (!a.drive && !b.drive)) return base;
     if (a.side && a.side === b.side) return Math.max(base, Math.abs(a.drive - b.drive) + 10);
     return Math.max(base, a.drive + b.drive);

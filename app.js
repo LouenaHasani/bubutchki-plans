@@ -288,13 +288,33 @@ function mapsUrl(travel, from, to, via) {
   if (via && via.length) q.set("waypoints", via.join("|"));
   return "https://www.google.com/maps/dir/?" + q.toString();
 }
+// where you're staying (home in plans.js, Aosta): the day starts there, so the first stop in town says how far
+// the old town is, a stop at home after town says how far back it is, and so does the last stop in town
+function homeLine(o, prev, m) {
+  const h = plan.home; if (!h) return "";
+  if (o.home) {
+    if (!prev || prev.home) return "";
+    if (prev.drive) return `Back to the flat: about ${prev.drive} minutes by car.`;
+    return m.id === "car" ? `Back to the flat: about ${h.car} minutes by car.` : `Back up to the flat: about ${h.up} minutes on foot, uphill.`;
+  }
+  if (o.drive) return "";
+  const park = o.park || h.park;
+  // coming back into town from a trip, or on to a place with its own car park: only where to park
+  if (prev && !prev.home) return m.id === "car" && (prev.drive || o.park) ? park : "";
+  return m.id === "car" ? `From the flat it's about ${h.car} minutes by car. ${park}` : `From the flat it's about ${h.walk} minutes on foot, downhill.`;
+}
+function lastLine(o, m) {
+  const h = plan.home; if (!h || o.home || o.drive) return "";
+  return `Afterwards it's about ${h.up} minutes back up to the flat on foot, or ${h.car} by car for whoever hasn't had a drink.`;
+}
 // the "Getting there" box: the line for this way of getting around, and the directions
 function goBox(o, i, day) {
   // a stop out of town (drive in plans.js) is by car even when they walk round town
-  const m0 = modeNow(), far = (o.drive || 0) > 10 && m0.id !== "car", m = far ? MODES[0] : m0;
+  const m0 = modeNow(), far = (o.drive || 0) >= 10 && m0.id !== "car", m = far ? MODES[0] : m0;
   const prev = i && day && day[i - 1] ? day[i - 1].option : null, before = i > 1 && day[i - 2] ? day[i - 2].option : null;
   const pair = prev ? pairsOf().find(p => p.a === prev.id && p.b === o.id) : null;
-  const line = far ? "It's too far to walk, so this one is by car." : pair ? (m.id === "car" ? pair.why : pair[m.id] || "") : "";
+  const line = [far ? "It's too far to walk, so this one is by car." : pair ? (m.id === "car" ? pair.why : pair[m.id] || "") : "",
+    homeLine(o, prev, m), day && i === day.length - 1 ? lastLine(o, m) : ""].filter(Boolean).join(" ");
   const rt = loopOf(o, prev), to = spot(o, prev), from = prev ? spot(prev, before) : "";
   let link = "";
   if (rt && rt.start) link = `<a href="${esc(mapsUrl("walking", rt.start, rt.start, rt.via))}" target="_blank" rel="noopener">The loop in Google Maps</a>`;

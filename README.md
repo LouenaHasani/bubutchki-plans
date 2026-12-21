@@ -49,6 +49,7 @@ Aosta can be planned for the days you're there, from Christmas Eve to New Year's
 - **The hot pools** at QC Terme come up as a day out, an afternoon or an evening.
 - **The questions** are in `Q` in that section. The first one asks what the sky is doing, because the Skyway and the gondola to Pila only make sense on a clear day.
 - **Getting around** is by car or on foot. A stop out of town stays "by car" with a Maps link for driving, even when they walk round town.
+- **The flat** (`home` in `CITIES.aosta`, and `home: true` on the stops there) is 2 km above the old town: about 25 minutes down on foot, 30 back up, 10 by car. The planner counts 25 minutes between the flat and town. The first stop in town says how far it is and where to park, since the old town is closed to traffic; a place with its own car park (`park`, like the gondola) says that instead. A stop at the flat after town says how far back it is, and so does the last stop of the day in town. The address itself is not in the files, because the site is public: Google Maps starts from the phone.
 - **Holiday hours:** what was published in December 2026 is in. Where it wasn't yet (most restaurants on the 24th, 25th and 31st), the note on those days says to book ahead.
 
 ## Museums and what's on
