@@ -383,21 +383,27 @@ function homeLine(o, prev, m) {
   if (o.drive) return "";
   const park = o.park || h.park;
   // coming back into town from a trip, or on to a place with its own car park: only where to park
-  if (prev && !prev.home) return m.id === "car" && (prev.drive || o.park) ? park : "";
+  if (prev && !prev.home) return m.id === "car" && (prev.drive || prev.afoot || o.park) ? park : "";
   return m.id === "car" ? `From the flat it's about ${h.car} minutes by car. ${park}` : `From the flat it's about ${h.walk} minutes on foot, downhill.`;
 }
-function lastLine(o, m) {
+function lastLine(o, m, back) {
   const h = plan.home; if (!h || o.home || o.drive) return "";
+  if (back === "car") return `Afterwards it's about ${h.car} minutes by car back to the flat, for whoever hasn't had a drink.`;
+  if (back === "walk") return `Afterwards it's about ${h.up} minutes on foot back up to the flat.`;
   return `Afterwards it's about ${h.up} minutes back up to the flat on foot, or ${h.car} by car for whoever hasn't had a drink.`;
 }
 // the "Getting there" box: the line for this way of getting around, and the directions
 function goBox(o, i, day) {
-  // a stop out of town (drive in plans.js) is by car even when they walk round town
-  const m0 = modeNow(), far = (o.drive || 0) >= 10 && m0.id !== "car", m = far ? MODES[0] : m0;
+  // when they walk, a stop out of town is by car, and so is a way that would make too long a walk (onFoot in planner.js)
+  const m0 = modeNow(), walk = m0.id === "walk" && day ? Planner.onFoot(plan, day) : null, w = walk ? walk.stops[i] : {by: m0.id};
+  const m = MODES.find(x => x.id === w.by) || m0;
+  const why = w.why === "far" ? "It's too far to walk, so this one is by car."
+    : w.why === "along" ? `The car comes along for this trip, because ${short(w.other)} is out of town.`
+    : w.why === "long" ? (w.mins > Planner.walks().way ? `It would be about ${w.mins} minutes on foot, so this one is ${m.by}.` : `With the walk it would be too long on foot in one go, so this one is ${m.by}.`) : "";
   const prev = i && day && day[i - 1] ? day[i - 1].option : null, before = i > 1 && day[i - 2] ? day[i - 2].option : null;
   const pair = prev ? pairsOf().find(p => p.a === prev.id && p.b === o.id) : null;
-  const line = [far ? "It's too far to walk, so this one is by car." : pair ? (m.id === "car" ? pair.why : pair[m.id] || "") : "",
-    homeLine(o, prev, m), day && i === day.length - 1 ? lastLine(o, m) : ""].filter(Boolean).join(" ");
+  const line = [why, !why && pair ? (m.id === "car" ? pair.why : pair[m.id] || "") : "",
+    homeLine(o, prev, m), day && i === day.length - 1 ? lastLine(o, m, walk && walk.back) : ""].filter(Boolean).join(" ");
   const rt = loopOf(o, prev), to = spot(o, prev), from = prev ? spot(prev, before) : "";
   let link = "";
   if (rt && rt.start) link = `<a href="${esc(mapsUrl("walking", rt.start, rt.start, rt.via))}" target="_blank" rel="noopener">The loop in Google Maps</a>`;
@@ -451,7 +457,7 @@ function card(x, i, day) {
   const meal = o.kitchen ? (plan.slots.find(s => s.id === x.slot) || {}).meal : "", fd = foodNotes[x.slot];
   const why = x.extra ? `You looked for <b>${esc(x.extra.q)}</b>.` : meal ? `You have food for ${esc(meal)}${x.reasons.length ? `, and you said ${said(x.reasons)}` : ""}.` : x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
   const badge = gone ? `<span class="badge soft">Didn't happen</span>` : x.extra ? `<span class="badge">Added</span>` : x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
-  const warn = Planner.check(plan, o.id, o.at[x.slot]);
+  const warn = Planner.check(plan, o.id, o.at[x.slot], x.slot);
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
   const onNow = s ? `<div class="onnow"><p class="lab">On now, until ${esc(dateText(s.to))}</p><p class="ttl">${esc(s.title)}</p><p>${esc(s.what)}${s.tip ? " " + esc(s.tip) : ""}</p></div>` : "";
   const fl = o.film ? filmNow() : null;
@@ -539,7 +545,7 @@ function gapFor(o, day) {
   }
   return null;
 }
-const short = o => o.name.replace(/^(Breakfast|Brunch|Cake|Kaiserschmarrn|Pastries|Ramen|Dinner|Drinks|Cocktails|A|An) (at|on|in) (the )?/, "");
+const short = o => o.name.replace(/^(Breakfast|Brunch|Coffee and cake|Cake|Kaiserschmarrn|Pastries|Ramen|Dinner|Drinks|Cocktails|A|An) (at|on|in) (the )?/, "");
 function findHits(q, day) {
   const T = searchTerms(q);
   if (!T.raw.length) return {T, hits: []};
@@ -1204,7 +1210,7 @@ if (replanBtn) replanBtn.addEventListener("click", () => { F.tap(); location.has
 
 /* a new forecast while the app is open: the quiz (before the first answer) or the day is drawn again, but only if
    the forecast changes something on it */
-const wxState = () => plan ? JSON.stringify([forecastLine(plan), Planner.prepare(plan).weathered, done ? done.map(x => Planner.check(plan, x.option.id, x.option.at[x.slot])) : Planner.auto(plan)]) : "";
+const wxState = () => plan ? JSON.stringify([forecastLine(plan), Planner.prepare(plan).weathered, done ? done.map(x => Planner.check(plan, x.option.id, x.option.at[x.slot], x.slot)) : Planner.auto(plan)]) : "";
 async function newWeather() {
   const was = wxState();
   if (!(await loadWeather()) || !plan || wxState() === was) return;

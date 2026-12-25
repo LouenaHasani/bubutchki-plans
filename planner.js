@@ -49,6 +49,62 @@
   // A text in its version for someone with food: alt: {food: "lunch", t: "..."} on an answer, or a pitch on a place.
   function say(x, plan, key) { var k = key || "t"; return x.alt && x.alt[k] && has(plan, x.alt.food) ? x.alt[k] : x[k]; }
 
+  /* walking: walks stay short (WALKS in plans.js). most: the most minutes on foot in one go, usual: a walk with the way
+     to or from it, way: the longest way between two stops. */
+  function walks() { return root.WALKS || {most: 90, usual: 60, way: 45}; }
+  // How long the way between two places takes on foot, in minutes, at an easy pace. null if nobody knows where they are (ll).
+  function wayOnFoot(a, b) {
+    if (!a || !b || !a.ll || !b.ll) return null;
+    var r = Math.PI / 180, x = (b.ll[1] - a.ll[1]) * r * Math.cos((a.ll[0] + b.ll[0]) / 2 * r), y = (b.ll[0] - a.ll[0]) * r;
+    // the streets make it about a third longer than a straight line, and 70 metres a minute is an easy pace
+    return Math.round(Math.sqrt(x * x + y * y) * 6371000 * 1.3 / 70 / 5) * 5;
+  }
+  // Is a way of so many minutes fine on foot, with the walk right before or after it (beside)?
+  function footOk(way, beside) {
+    var w = walks(), all = way + (beside || 0);
+    return way <= w.way && all <= w.most && (all <= w.usual || way <= 15);
+  }
+  /* "Walking" as the way of getting around: how each stop of a day is really reached. A stop out of town is by car, and
+     so is every way that would make too long a walk (footOk): in Munich it's by public transport instead. In Aosta the
+     car is up at the flat, so it comes along for the whole outing, from leaving the flat to being back.
+       day: the stops in order, [{slot, option}].
+     Returns {stops: [{by, why, other, mins}], back}: by is walk, car or transit; why is far (out of town), along (the car
+     is needed for another stop, other) or long (too long on foot, mins if known); back is the way home at the end. */
+  function onFoot(raw, day) {
+    var n = day.length, h = raw.home, out = day.map(function () { return {by: "walk"}; }), back = "walk";
+    function o(i) { return day[i].option; }
+    function loop(i) { return i > 0 && o(i).routes ? o(i).routes[o(i - 1).id] : null; }
+    function foot(i) { var l = loop(i); return (l && l.mins) || o(i).onFoot || 0; }
+    function far(i) { return (o(i).drive || 0) >= 10; }
+    if (!h) {
+      for (var j = 1; j < n; j++) {
+        // a loop starts and ends at the stop before it
+        var from = loop(j - 1) ? o(j - 2) : o(j - 1), w = loop(j) ? 0 : wayOnFoot(from, o(j));
+        if (w != null && !footOk(w, foot(j - 1) + foot(j))) out[j] = {by: !raw.modes || raw.modes.indexOf("transit") >= 0 ? "transit" : "car", why: "long", mins: w};
+      }
+      return {stops: out, back: back};
+    }
+    for (var a = 0; a < n; a++) {
+      if (o(a).home) continue;
+      var b = a, trip = null, long = false;
+      while (b + 1 < n && !o(b + 1).home) b++;
+      long = !footOk(h.walk + (o(a).afoot || 0), foot(a)) || !footOk(h.up + (o(b).afoot || 0), foot(b));
+      for (var i = a; i <= b; i++) {
+        if (far(i)) { trip = trip || o(i); out[i] = {by: "car", why: "far"}; }
+        else if (i > a && far(i - 1)) out[i] = {by: "car"};
+        else if (i > a && !footOk(Math.max(o(i).afoot || 0, o(i - 1).afoot || 0, 10), foot(i) + foot(i - 1))) { long = true; out[i] = {by: "car", why: "long"}; }
+      }
+      if (trip || long) {
+        // with the car along, nobody walks to or from a place outside the old town
+        for (i = a + 1; i <= b; i++) if (out[i].by === "walk" && (o(i).afoot || o(i - 1).afoot)) out[i] = {by: "car"};
+        if (!far(a)) out[a] = trip ? {by: "car", why: "along", other: trip} : {by: "car", why: "long"};
+        if (b + 1 < n) out[b + 1] = {by: "car"}; else back = "car";
+      }
+      a = b;
+    }
+    return {stops: out, back: back};
+  }
+
   /* the weather, from weather.js. wx: the forecast for a spot on a date, or null. sky: that day in one word, clear,
      cloud, snow or rain. */
   function wx(spot, date) { var s = root.WEATHER && root.WEATHER.spots && root.WEATHER.spots[spot]; return (s && date && s[date]) || null; }
@@ -137,6 +193,7 @@
     var places = plan.options || root.PLACES || [], book = plan.bookings || {}, skip = plan.skip || [], free = plan.times || {}, opts = [], weathered = [];
     places.forEach(function (o) {
       if (skip.indexOf(o.id) >= 0) return;
+      if ((o.onFoot || 0) > walks().most) return;   // too long a walk
       if (plan.date && closure(o.id, plan.date)) return;
       var shows = plan.date ? showsOn(o.id, plan.date) : [];
       if (o.needsShow && !shows.length) return;
@@ -427,12 +484,13 @@
   }
 
   // A stop that is already in his day, even if it wouldn't be offered now: an escape room you've booked
-  // shows as taken at the next check, and it still has to stay in his day.
+  // shows as taken at the next check, and it still has to stay in his day. The same goes for a place that has moved
+  // to another part of the day since.
   function known(plan, id, slot, at) {
     var o = plan.options.filter(function (x) { return x.id === id && x.slots.indexOf(slot) >= 0; })[0];
     if (o) return o;
     var base = (plan.library || []).filter(function (x) { return x.id === id; })[0];
-    if (!base || base.slots.indexOf(slot) < 0 || !at) return null;
+    if (!base || !at) return null;
     var c = copy(base);
     c.slots = [slot]; c.at = {}; c.at[slot] = at; c.times = {}; c.times[slot] = [at]; c.shows = showsOn(id, plan.date); c.about = false;
     return c;
@@ -629,15 +687,17 @@
   }
 
   // Is a planned stop still on? null if it is, or a short reason if it isn't (closed for building work,
-  // no exhibition any more, not open at that time, the forecast turned). Used to warn about a day planned
-  // before the news.
-  function check(raw, id, time) {
+  // no exhibition any more, not open at that time, the forecast turned, too long a walk, or not a place for that part of
+  // the day: notFor in plans.js). Used to warn about a day planned before the news.
+  function check(raw, id, time, slot) {
     var o = (raw.options || root.PLACES || []).filter(function (x) { return x.id === id; })[0];
     if (!o || !raw.date) return null;
     var c = closure(id, raw.date);
     if (c) return c.why || "It's closed that day.";
     if (o.needsShow && !showsOn(id, raw.date).length) return "There's no exhibition on that day.";
     if (!(raw.bookings || {})[id] && !openAt(o, raw.date, time)) return "It isn't open at " + time + " that day.";
+    if (!raw.past && (o.onFoot || 0) > walks().most) return "It's about " + Math.round(o.onFoot / 30) / 2 + " hours on foot, longer than a walk should be.";
+    if (!raw.past && slot && o.notFor && o.notFor[slot]) return o.notFor[slot];
     return weatherNo(o.weather, raw, true);
   }
 
@@ -663,7 +723,7 @@
   }
 
   var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, check: check, answers: answers, asks: asks, auto: auto,
-    has: has, meals: meals, foodOk: foodOk, say: say, refood: refood, foodLines: foodLines,
+    has: has, meals: meals, foodOk: foodOk, say: say, refood: refood, foodLines: foodLines, walks: walks, wayOnFoot: wayOnFoot, footOk: footOk, onFoot: onFoot,
     wx: wx, sky: sky, deg: deg, weatherNo: weatherNo,
     tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during, travel: function (raw, a, b) { return travel(prepare(raw), a, b); }};
   root.Planner = api;

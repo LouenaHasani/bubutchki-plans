@@ -3,8 +3,9 @@
    plans a sample of answer sets for each city on many dates (CITIES) to make sure each one gives a full day without
    overlaps, and lists what's on at the museums that day. Aosta is planned in four kinds of weather: the saved
    forecast, cold with snow, heavy rain, and no forecast at all. Every day is also planned with food where they're
-   staying, for every combination of meals, and each meal is switched on or off on the planned day. Exits with an
-   error if anything is wrong. */
+   staying, for every combination of meals, and each meal is switched on or off on the planned day. No walk may be
+   longer than an hour and a half in one go, with the ways before and after it. Exits with an error if anything is
+   wrong. */
 const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
 require(path.join(dir, "plans.js"));
@@ -18,6 +19,9 @@ const P = require(path.join(dir, "planner.js"));
 const CITIES = window.CITIES || {};
 const TAGS = ["art", "oldmasters", "conceptual", "design", "clever", "mystery", "story", "playful"];
 const problems = [], notes = [];
+const W = window.WALKS || {};
+if (!(W.most > 0 && W.most <= 90)) problems.push("plans.js WALKS: most is at most 90, no walk is ever longer than an hour and a half");
+if (!(W.usual > 0 && W.usual <= 60 && W.way > 0 && W.way <= W.usual)) problems.push("plans.js WALKS: usual is at most 60, and way no more than that");
 const isDate = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + "T12:00:00"));
 const style = (where, text) => { if (/[!–—]/.test(text || "")) problems.push(`${where}: no exclamation marks or dashes in "${text}"`); };
 
@@ -85,6 +89,14 @@ for (const p of ALL) {
   if (p.kitchen && (!p.home || mealSlots.length !== p.slots.length)) problems.push(`${w}: kitchen is for a meal at home, so it needs home: true and only slots with a meal`);
   if (p.eats && p.home) problems.push(`${w}: a place is either a meal out (eats) or at home (home)`);
   altRule(w, p, meals, "pitch");
+  // walks: an hour at most, and anything over an hour and a half never comes up (WALKS)
+  if (p.onFoot !== undefined && !(p.onFoot > 0)) problems.push(`${w}: onFoot must be minutes`);
+  if (p.onFoot > W.usual && p.onFoot <= W.most) problems.push(`${w}: ${p.onFoot} minutes on foot is too long, a walk takes ${W.usual} at most`);
+  if (p.onFoot > W.most) notes.push(`${p.name}: ${p.onFoot} minutes on foot, so it never comes up`);
+  if ([].concat(p.kind || []).some(x => ["walk", "wander", "nature"].includes(x)) && !p.onFoot) problems.push(`${w}: a walk needs onFoot, how many minutes it takes on foot`);
+  for (const [from, rt] of Object.entries(p.routes || {})) if (!(rt.mins > 0) || rt.mins > W.usual) problems.push(`${w} route from ${from}: needs mins, ${W.usual} at most`);
+  if (!C.home && p.maps && !(Array.isArray(p.ll) && p.ll.length === 2 && Math.abs(p.ll[0] - 48.14) < 0.15 && Math.abs(p.ll[1] - 11.57) < 0.25)) problems.push(`${w}: needs ll, [latitude, longitude] in Munich, to know how long the way there takes on foot`);
+  for (const [sl, t] of Object.entries(p.notFor || {})) { if (!C.slots.some(x => x.id === sl) || p.slots.includes(sl)) problems.push(`${w} notFor: ${sl} has to be a part of the day it doesn't come up in`); style(w, t); }
   (p.facts || []).forEach((f, i) => {
     if (typeof f === "string") return style(w, f);
     weather(`${w} fact ${i + 1}`, f.weather, spotsOf(p), true);
@@ -115,6 +127,7 @@ for (const e of window.EXTRAS || []) {
   [e.name, e.where, e.pitch].concat((e.facts || []).map(f => typeof f === "string" ? f : f.t)).forEach(x => style(w, x));
   (e.facts || []).forEach((f, i) => { if (typeof f !== "string" && !["car", "transit", "walk"].includes(f.mode) && !f.dates) problems.push(`${w} fact ${i + 1}: needs dates or a mode`); });
   if (!(e.stay > 0)) problems.push(`${w}: stay must be minutes`);
+  if (!Array.isArray(e.ll)) problems.push(`${w}: needs ll, [latitude, longitude], to know how long the way there takes on foot`);
   if (e.same && !ids.has(e.same)) problems.push(`${w}: same must be an id from PLACES`);
   if (!Array.isArray(e.words)) problems.push(`${w}: words must be a list`);
   for (const [id, line] of Object.entries(e.near || {})) { if (!ids.has(id)) problems.push(`${w} near: ${id} is not a place in PLACES`); style(w, line); }
@@ -283,7 +296,20 @@ for (const [k, date, n, wname, W] of runs) {
 {
   window.WEATHER = WEATHERS[0][1];
   const subsets = a => a.reduce((r, x) => r.concat(r.map(y => y.concat(x))), [[]]);
-  let count = 0;
+  let count = 0, stretch = 0;
+  // the longest stretch on foot of a day in "Walking": the ways, and the walks they lead to, until they sit down again
+  const longest = (p, d) => {
+    const ways = P.onFoot(p, d), h = p.home, o = i => d[i].option, loop = i => i > 0 && o(i).routes ? o(i).routes[o(i - 1).id] : null, foot = i => (loop(i) || {}).mins || o(i).onFoot || 0;
+    let cur = 0, max = 0;
+    d.forEach((x, i) => {
+      const out = !i || o(i - 1).home, by = ways.stops[i].by;
+      const way = by !== "walk" ? 0 : !h ? (i && !loop(i) && P.wayOnFoot(loop(i - 1) ? o(i - 2) : o(i - 1), o(i))) || 0
+        : o(i).home ? (out ? 0 : h.up + (o(i - 1).afoot || 0)) : out ? h.walk + (o(i).afoot || 0) : Math.max(o(i).afoot || 0, o(i - 1).afoot || 0, 10);
+      cur = (by === "walk" ? cur : 0) + way + foot(i); max = Math.max(max, cur); if (!foot(i)) cur = 0;
+    });
+    if (h && ways.back === "walk" && !o(d.length - 1).home) max = Math.max(max, cur + h.up);
+    return max;
+  };
   for (const [k, date] of samples) for (const food of subsets(P.meals(P.day(CITIES, k, date)))) {
     const plan = {...P.day(CITIES, k, date), food}, w = `${k} ${date} with food for ${food.join(", ") || "nothing"}`, defs = Object.fromEntries(plan.slots.map(x => [x.id, x])), bad = new Set();
     plan.auto = P.auto(plan);
@@ -305,13 +331,16 @@ for (const [k, date, n, wname, W] of runs) {
       count++;
       if (d.filter(x => !defs[x.slot].kitchen).length !== full) { bad.add("not a full day"); continue; }
       look(plan, d, "planned");
+      const far = longest(plan, d);
+      if (far > W.most) bad.add(`${far} minutes on foot in one go`);
+      if (far > stretch) stretch = far;
       const all = P.meals(plan), meal = all[Math.floor(rnd() * all.length)], on = !food.includes(meal), then = {...plan, food: on ? food.concat(meal) : food.filter(m => m !== meal)};
       const next = P.refood(then, picks, d.map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, done: false})), meal, null);
       if (!next) bad.add(`${meal} switched ${on ? "on" : "off"}: nothing fits`); else look(then, next, `${meal} switched ${on ? "on" : "off"}`);
     }
     bad.forEach(x => problems.push(`${w}: ${x}`));
   }
-  console.log(`${count} days planned with food where they're staying`);
+  console.log(`${count} days planned with food where they're staying, never more than ${stretch} minutes on foot in one go`);
 }
 console.log(`${samples.length} days sampled, ${runs.length} with the different weathers`);
 notes.forEach(n => console.log("note: " + n));
