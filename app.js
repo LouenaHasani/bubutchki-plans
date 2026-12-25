@@ -284,12 +284,16 @@ function leftOut() {
   return `<details class="wx"><summary>${n === 1 ? "One place" : `${NUM[n] ? NUM[n][0].toUpperCase() + NUM[n].slice(1) : n} places`} left out because of the weather</summary>
     <ul>${out.map(x => `<li><b>${esc(x.name)}</b>. ${esc(x.why)}</li>`).join("")}</ul></details>`;
 }
+// where the forecast is from, and from when
+function weatherFrom() {
+  const at = new Date(Date.parse(window.WEATHER.checked));
+  return `Forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, ${dayOf(at) === dayOf(now()) ? `checked at ${clock(at)}` : `from ${esc(dayName(dayOf(at)))}`}.`;
+}
 function weatherNote() {
-  const line = forecastLine(plan), W = window.WEATHER;
-  if (!line || !W) return "";
-  const at = new Date(Date.parse(W.checked));
+  const line = forecastLine(plan);
+  if (!line || !window.WEATHER) return "";
   return `<div class="note wxnote"><p><b>The weather.</b> ${esc(line)}</p>${leftOut()}
-    <p class="src">Forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, ${dayOf(at) === dayOf(now()) ? `checked at ${clock(at)}` : `from ${esc(dayName(dayOf(at)))}`}.</p></div>`;
+    <p class="src">${weatherFrom()}</p></div>`;
 }
 
 /* a day is stored as plain data and rebuilt from the places list when it is shown */
@@ -398,7 +402,7 @@ function goBox(o, i, day) {
   const m0 = modeNow(), walk = m0.id === "walk" && day ? Planner.onFoot(plan, day) : null, w = walk ? walk.stops[i] : {by: m0.id};
   const m = MODES.find(x => x.id === w.by) || m0;
   const why = w.why === "far" ? "It's too far to walk, so this one is by car."
-    : w.why === "along" ? `The car comes along for this trip, because ${short(w.other)} is out of town.`
+    : w.why === "along" ? "The car comes along from the start, because this trip also goes out of town."
     : w.why === "long" ? (w.mins > Planner.walks().way ? `It would be about ${w.mins} minutes on foot, so this one is ${m.by}.` : `With the walk it would be too long on foot in one go, so this one is ${m.by}.`) : "";
   const prev = i && day && day[i - 1] ? day[i - 1].option : null, before = i > 1 && day[i - 2] ? day[i - 2].option : null;
   const pair = prev ? pairsOf().find(p => p.a === prev.id && p.b === o.id) : null;
@@ -1213,7 +1217,9 @@ if (replanBtn) replanBtn.addEventListener("click", () => { F.tap(); location.has
 const wxState = () => plan ? JSON.stringify([forecastLine(plan), Planner.prepare(plan).weathered, done ? done.map(x => Planner.check(plan, x.option.id, x.option.at[x.slot], x.slot)) : Planner.auto(plan)]) : "";
 async function newWeather() {
   const was = wxState();
-  if (!(await loadWeather()) || !plan || wxState() === was) return;
+  if (!(await loadWeather()) || !plan) return;
+  // nothing changed for this day: only the time of the check is new
+  if (wxState() === was) { const s = view.querySelector(".wxnote .src"); if (s) s.innerHTML = weatherFrom(); return; }
   const h = location.hash.slice(1);
   if (h && !parseId(h)) return;
   if (done) return result();
