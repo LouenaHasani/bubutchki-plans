@@ -494,6 +494,7 @@ function card(x, i, day) {
     <p>${esc(Planner.say(o, plan, "pitch"))}</p>${onNow}${filmBox}${routeBox}${pauseBox(o, o.at[x.slot])}
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
+    ${o.eats && !plan.past && (CITIES[plan.city] || {}).tongue !== "de" ? `<p class="more"><a href="#translate">Translate the menu</a></p>` : ""}
     ${bagBox(o, x.slot)}
     <p class="why">${why}</p>${x.extra ? `<p class="more"><button type="button" class="link" data-unextra="${esc(o.id)}">Take it off my day</button></p>` : ""}
     ${!x.extra && markable() ? `<p class="more"><button type="button" class="link" data-skip="${esc(o.id)}">${gone ? "We did do it after all" : "We didn't do this"}</button></p>` : ""}</article></li>`;
@@ -1154,6 +1155,9 @@ function calendarView() {
     <h2 class="cityhead">Planned days</h2>
     ${upcoming.length ? `<ul class="days">${upcoming.map(id => { const x = parseId(id); return `<li><a class="dayrow" href="#${esc(id)}"><span class="dname">${esc(dayName(x.date))}</span><span class="dsub">${esc(CITIES[x.city].name)}: ${esc(stopsOf(id))}</span>${x.date === today ? `<span class="dtags"><span class="badge">Today</span></span>` : ""}</a></li>`; }).join("")}</ul>`
       : `<p class="lead">Nothing planned yet.</p>`}
+    <h2 class="cityhead">What does it say?</h2>
+    <p class="lead">Point the camera at a menu, a sign or a notice in Italian, French or German, and it's in English.</p>
+    <div class="row"><a class="btn" href="#translate">Translate something</a></div>
   </section>`;
   view.querySelectorAll("[data-city]").forEach(btn => btn.addEventListener("click", () => {
     if (btn.dataset.city === calCity) return;
@@ -1176,9 +1180,21 @@ function goDate(d) {
   const n = $("calnote"); n.scrollIntoView({behavior: reduce.matches ? "auto" : "smooth", block: "center"}); n.focus({preventScroll: true});
 }
 
+/* the translator, in translate.js: it gets the few things it needs from here */
+function translateView() {
+  if (unsub) { unsub(); unsub = null; }
+  showReplan(false); if (cat) cat.dataset.face = "open";
+  const today = dayOf(now()), at = Object.keys(CITIES).find(c => (CITIES[c].dates || []).length && Planner.during(today, CITIES[c].dates)) || "munich";
+  Translate.show({view, esc, hero, F, reduce: reduce.matches, tongue: CITIES[at].tongue || "", where: at === "munich" ? "Munich" : `${CITIES[at].name}, Italy`, claude: claudeApi(), site: SITE,
+    back: !plan ? "Back to the calendar" : done ? "Back to your day" : "Back to the quiz"});
+  window.scrollTo({top: 0}); $("hTitle").focus({preventScroll: true});
+}
+
 function route() {
   const h = location.hash.slice(1);
   getApp();
+  if (h === "translate" && window.Translate) return translateView();
+  if (window.Translate) Translate.hide();
   if (h === "install") return installView();
   if (h === "results") return saved();
   if (unsub) { unsub(); unsub = null; }

@@ -112,6 +112,16 @@ Through the day the cinnamon roll next to Bubutchki gets eaten: from 8:00 bites 
 
 On a planned day there's a search: "Looking for something?". Type a word, like sweet, cake, museum or walk, in English or German, and get up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places); with `near`, one that's close to the stop before it comes first. `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
 
+## What does it say?
+
+The button with the little text in a frame, below the bell, opens the translator (`#translate`). Point the camera at a menu, a sign or a notice in Italian, French or German, and the English stands in the picture, right where the original was, and follows it when the phone moves. "Hold the picture" stops it to read in peace, and a photo works as well. Below the picture is everything as text, dishes with their price and a word about what's in them. "Read it to me" says it aloud, and "Ask Claude about it" hands the photo to the Claude app.
+
+It all happens on the phone (`translate.js` and the folder `translate`, which has its own README). The first time it downloads what it needs, about 37 MB for the first language and 24 MB for another one. After that it works without internet, and pictures never leave the phone unless you send one on. An iPhone needs iOS 16.4 or newer.
+
+Inside Claude there's no live camera, so there a photo goes to Claude, who puts it into English, and you can go on asking about it.
+
+A restaurant in Aosta has a "Translate the menu" link on its card. For that, a city in `plans.js` says which language it speaks (`tongue`), which is also the one the translator offers first there.
+
 ## Getting the app
 
 Under the title there's a "Get the app" button until the Day Planner runs as an app. It opens `#install`, with the steps for iPhone (Safari's Share menu, Add to Home Screen) and Android (Chrome's own install button when Chrome offers it, otherwise its menu). The steps for the phone you're on come first. Inside Claude it can't be installed, so there the button opens the Day Planner's own page. The QR code goes straight to `#install`. On an iPhone the app keeps its own answers, apart from Safari's.

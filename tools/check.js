@@ -5,7 +5,8 @@
    forecast, cold with snow, heavy rain, and no forecast at all. Every day is also planned with food where they're
    staying, for every combination of meals, and each meal is switched on or off on the planned day. No walk may be
    longer than an hour and a half in one go, with the ways before and after it, and something longer needs a café that's
-   open for a break in the middle. Exits with an error if anything is wrong. */
+   open for a break in the middle. The translator gets checked too: its dictionary, its big files against their list, a few
+   signs and dishes, and that everything it needs offline is in sw.js. Exits with an error if anything is wrong. */
 const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
 require(path.join(dir, "plans.js"));
@@ -358,6 +359,50 @@ for (const [k, date, n, wname, W] of runs) {
     bad.forEach(x => problems.push(`${w}: ${x}`));
   }
   console.log(`${count} days planned with food where they're staying, never more than ${stretch} minutes on foot in one go`);
+}
+// the translator: translate.js and the folder translate
+{
+  const fs = require("fs"), T = path.join(dir, "translate"), read = f => fs.readFileSync(path.join(T, f), "utf8");
+  const Words = require(path.join(T, "words.js")), Meaning = require(path.join(T, "meaning.js")), Read = require(path.join(T, "read.js")), PACK = require(path.join(T, "pack.js"));
+  // the dictionary: every line is "phrase = translation | a word about it", and no phrase comes twice
+  const src = read("words.js"); let n = 0;
+  ["IT", "FR", "DE"].forEach(l => {
+    const seen = {};
+    src.split(`var ${l} = \``)[1].split("`")[0].split("\n").filter(x => x.trim()).forEach(x => {
+      const m = /^\s*(\+ )?(.+?) = (.+?)(?: \| (.+))?\s*$/.exec(x), w = `translate/words.js ${l} "${x.trim()}"`;
+      if (!m) return problems.push(`${w}: not a phrase = translation`);
+      const k = Words.key(m[2]); if (seen[k]) problems.push(`${w}: is in there twice`); seen[k] = 1; n++;
+      style(w, m[3]); style(w, m[4]);
+    });
+  });
+  ["it", "fr", "de"].forEach(l => [Words[l].ends, Words[l].styles].forEach(o => Object.entries(o).forEach(([k, v]) => { if (Words.key(k) !== k) problems.push(`translate/words.js ${l} "${k}": write it as "${Words.key(k)}"`); style(`translate/words.js ${l} ${k}`, v); })));
+  // the big files are the ones on the list. GitHub takes nothing over 100 MB
+  const listed = Object.values(PACK.parts).flat();
+  listed.forEach(f => {
+    const p = path.join(T, "pack", f.name), b = fs.existsSync(p) && fs.readFileSync(p);
+    if (!b) problems.push(`translate/pack/${f.name} is missing`);
+    else if (b.length !== f.size || require("crypto").createHash("sha256").update(b).digest("hex") !== f.sha) problems.push(`translate/pack/${f.name} isn't the one in pack.js: run tools/pack.py again`);
+    if (f.size > 50e6) problems.push(`translate/pack/${f.name} is too big`);
+  });
+  fs.readdirSync(path.join(T, "pack")).forEach(f => { if (!listed.some(x => x.name === f)) problems.push(`translate/pack/${f} isn't used`); });
+  // a few signs and dishes, without the engine
+  Meaning.load(read("pieces.txt"));
+  [["it", "SOSTA VIETATA", "No parking", ""], ["it", "Polenta concia 12 €", "Polenta with melted cheese", "12 €"], ["it", "Coperto € 2,50", "Cover charge", "€ 2,50"], ["it", "Ultima corsa ore 16.30", "Last ride at 16.30", ""],
+    ["fr", "Fermeture annuelle", "Closed for the holidays", ""], ["fr", "Jambon de Bosses", "Bosses ham", ""], ["de", "Heute Ruhetag", "Closed today", ""], ["de", "Käsespätzle 11,90 €", "Cheese spaetzle", "11,90 €"]].forEach(([l, t, out, price]) => {
+    const m = Meaning.meaning(t, l, x => x); if (m.out !== out || m.price !== price) problems.push(`translate/meaning.js: "${t}" gives "${m.out}" and the price "${m.price}"`);
+  });
+  [["de", "10 bis 13 Uhr", "10:00 bis 13:00"], ["fr", "de 9h à 12h30", "de 9:00 à 12:30"], ["it", "dalle 8 alle 19.30", "dalle 8:00 alle 19:30"], ["it", "ore 9", "alle 9:00"]].forEach(([l, t, out]) => { const o = Meaning.times(t, l); if (o !== out) problems.push(`translate/meaning.js: the times in "${t}" become "${o}"`); });
+  if (Meaning.tongues(["Chiuso il martedì", "Si prega di suonare"]).main !== "it" || Meaning.tongues(["Fermé le mardi", "Prière de sonner"]).main !== "fr" || Meaning.tongues(["Dienstag geschlossen", "Bitte klingeln"]).main !== "de") problems.push("translate/meaning.js: takes one language for another");
+  // a price goes to its dish, also when the menu is a little crooked
+  const at = (text, x, y, w) => ({text, x, y: y + x * 0.04, w, h: 30, a: 0.04, sure: 1});
+  const menu = Read.blocks([at("Polenta concia", 200, 100, 220), at("€ 12,00", 800, 100, 90), at("Zuppa di cipolle", 210, 145, 240), at("€ 9,00", 800, 145, 80), at("Vin brulé", 160, 190, 140), at("€ 4,00", 800, 190, 80)]);
+  if (menu.length !== 3 || menu.map(b => b.price && b.price.text).join() !== "€ 12,00,€ 9,00,€ 4,00") problems.push("translate/read.js: prices end up with the wrong dish");
+  // without internet
+  const sw = fs.readFileSync(path.join(dir, "sw.js"), "utf8"), files = [...sw.split("const FILES")[1].split("];")[0].matchAll(/"\.\/([^"]+)"/g)].map(m => m[1]);
+  files.forEach(f => { if (!fs.existsSync(path.join(dir, f))) problems.push(`sw.js: ${f} doesn't exist`); });
+  fs.readdirSync(T).filter(f => /\.(js|mjs|txt)$/.test(f)).concat("../translate.js").forEach(f => { const x = f === "../translate.js" ? "translate.js" : "translate/" + f; if (!files.includes(x)) problems.push(`sw.js: ${x} is missing in FILES`); });
+  if (files.some(f => f.includes("translate/pack/"))) problems.push("sw.js: the big files in translate/pack stay out of FILES");
+  console.log(`the translator knows ${n} signs and dishes by heart, and its files are ${Math.round(listed.reduce((s, f) => s + f.size, 0) / 1e6)} MB`);
 }
 console.log(`${samples.length} days sampled, ${runs.length} with the different weathers`);
 notes.forEach(n => console.log("note: " + n));

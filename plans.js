@@ -504,7 +504,7 @@ window.MOODS = [
 // the Christmas season, for the questions and answers that only make sense then
 var WINTER = [["11-15", "01-06"]];
 window.CITIES = {munich: {
-  name: "Munich", where: "at home",
+  name: "Munich", where: "at home", tongue: "de",
   places: window.PLACES, pairs: window.PAIRS,
   slots: [{id: "brunch", label: "Brunch", meal: "brunch"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening", meal: "dinner"}],
   taste: {oldmasters: -1, conceptual: -1, clever: 1},
@@ -1203,7 +1203,7 @@ window.AOSTA_PAIRS = [
   };
   var book = "Book ahead.";
   window.CITIES.aosta = {
-    name: "Aosta",
+    name: "Aosta", tongue: "it",
     // you're there from Christmas Eve to New Year's Day
     dates: [["2026-12-24", "2027-01-01"]],
     places: window.AOSTA, pairs: window.AOSTA_PAIRS, travel: 15, modes: ["car", "walk"], where: "at the flat",

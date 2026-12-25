@@ -1,0 +1,19 @@
+[package]
+name = "bubutchki-translate"
+version = "1.0.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "Mozilla's Firefox Translations models in the browser, for Bubutchki's Day Planner: a small door to the fxtranslate engine."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+fxtranslate = { version = "=0.5.1", default-features = false, features = ["lean-embed"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
