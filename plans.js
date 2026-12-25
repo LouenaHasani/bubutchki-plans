@@ -54,6 +54,11 @@
    - onFoot: how many minutes you walk there in one go, for a walk or anything you do on foot. See WALKS below: a walk is
      an hour at most, and a place with more than an hour and a half on foot never comes up. afoot: minutes on foot from
      the middle of Aosta, for a place in town that isn't in the old town.
+   - pause: {after, mins, first, then, cafes} for something longer on foot that you can stop halfway, like the detective
+     trail: it comes in two halves with a café in between. after: minutes until the break, mins: how long the break is,
+     first and then: a line for each half. cafes: [{name, where, maps, t, open}], open like on a place. The first one
+     that's open for the whole break is on the card, and when none is, the place doesn't come up. stay is everything
+     together, and onFoot the longer half.
    - ll: [latitude, longitude] in Munich, so the app knows how long the way between two stops takes on foot.
    - routes: {id: {title, from, start, via, path, length, mins}} for a place that depends on the stop before it, like the
      walk. mins is how long the loop takes.
@@ -100,7 +105,8 @@
    again before planning a new season. */
 
 /* Walks stay short, on every day and in every city: at most an hour and a half on foot in one go, and usually less.
-     most:  the most minutes on foot in one go. A place with more (onFoot) never comes up.
+     most:  the most minutes on foot in one go. A place with more (onFoot) never comes up. Something longer needs a break
+            in the middle (pause), and then each half counts on its own.
      usual: a walk itself takes this long at most, and so does the way to or from a stop together with the walk there.
      way:   the longest way between two stops on foot. In "Walking", a longer one is by public transport or by car. */
 window.WALKS = {most: 90, usual: 60, way: 45};
@@ -303,18 +309,33 @@ window.PLACES = [
    link: {href: "https://escapegame-muenchen.de/tresor-knacker/", text: "See free times"},
    open: {hours: {sat: ["10:00", "23:00"], sun: ["10:00", "23:00"], other: ["10:00", "22:00"]}},
    tags: {heist: 4, games: 3, clever: 1, mystery: 1, playful: 1, indoors: 2, treat: 1, value: -1}},
-  // Self-guided on the phone, any day and time. Outdoors, so in winter it has to finish before dark.
-  // two and a half hours on foot is too long a walk (WALKS), so it never comes up. It's only here for days it was already in
-  {id: "krimitrail", onFoot: 150, ll: [48.1461, 11.5635], slots: ["afternoon"], at: {afternoon: "12:30"}, stay: 150, about: true, kind: "puzzle",
+  // Self-guided on the phone, any day and time. Outdoors, so it has to finish before dark. With two to two and a half hours
+  // it's too long for one walk (WALKS), so it comes in two halves with a café break (pause). The makers say you can pause
+  // whenever you like and carry on later, even on another day: https://krimi-trails.de/faq/
+  {id: "krimitrail", onFoot: 75, ll: [48.1461, 11.5635], slots: ["afternoon"], at: {afternoon: "12:30"}, stay: 195, about: true, kind: "puzzle",
    name: "Art theft detective trail", where: "Starts at the Propyläen, Königsplatz", maps: "Propyläen, Königsplatz, München",
    pitch: "Drawings meant for an exhibition at the Museum Brandhorst have been stolen. Around Königsplatz you question suspects, check alibis and get new leads from an investigation chat on your phone until you can name the thief.",
+   pause: {after: 75, mins: 45,
+     first: "Start at the Propyläen. You choose the order of the stops, so take the ones towards the Pinakotheken first. The café is just behind them.",
+     then: "Back on the case, for the rest of the stops and the arrest.",
+     cafes: [
+       {name: "Café Brandhorst", where: "Theresienstraße 35a, in the foyer of the Museum Brandhorst", maps: "Museum Brandhorst, Theresienstraße 35a, München",
+        t: "The museum the stolen drawings were meant for. There's homemade cake, coffee and a small lunch menu, and you don't need a museum ticket.",
+        open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {thu: ["10:00", "20:00"], other: ["10:00", "18:00"]}, closedOn: ["05-01", "12-24", "12-25", "12-31", "2027-02-09"]}},
+       {name: "the Katzentempel", where: "Türkenstraße 29, round the corner from the Museum Brandhorst", maps: "Katzentempel, Türkenstraße 29, München",
+        t: "A vegan café where six cats live, so there's company with your cake.",
+        open: {hours: {fri: ["11:00", "21:00"], sat: ["10:00", "21:00"], sun: ["10:00", "20:00"], other: ["11:00", "20:00"], "12-26": ["10:00", "14:00"], "12-31": ["11:00", "17:00"]}, closedOn: ["12-24", "12-25", "01-01"]}}]},
    facts: ["€39 for the two of you, bought online. No booking and no fixed start time",
-     "Takes 2 to 2.5 hours, mostly outside",
+     "2 to 2.5 hours plus the break, mostly outside",
+     "You can pause at any point and carry on later, even on another day",
      {t: "Its stops are around Königsplatz and the Pinakotheken, so park near Königsplatz and you're never far from the car", mode: "car"},
-     {t: "It gets dark around 16:30, so start by 14:00", dates: [["11-01", "02-28"]]},
-     "Some players found a clue or two out of date, so use the hints in the chat if something doesn't add up"],
+     {t: "It gets dark around 16:30, so start by 13:15", dates: [["11-01", "02-29"]]},
+     {t: "It gets dark early now, so start by 13:45", dates: [["10-16", "10-31"]]},
+     "A clue or two may be out of date, and one may need a pub that's open. If something doesn't add up, use the hints in the chat"],
    link: {href: "https://krimi-trails.de/produkt/krimi-trail-muenchen-maxvorstadt/", text: "Get the case"},
-   open: {hours: {other: ["09:00", "20:30"]}, periods: [{dates: [["11-01", "02-28"]], hours: {other: ["09:00", "16:30"]}}]},
+   // until about sunset
+   open: {hours: {other: ["09:00", "20:00"]}, periods: [{dates: [["11-01", "02-29"]], hours: {other: ["09:00", "16:30"]}}, {dates: [["10-16", "10-31"]], hours: {other: ["09:00", "17:00"]}},
+     {dates: [["03-01", "03-31"], ["10-01", "10-15"]], hours: {other: ["09:00", "18:00"]}}, {dates: [["04-01", "04-30"], ["09-01", "09-30"]], hours: {other: ["09:00", "19:00"]}}]},
    tags: {mystery: 3, heist: 1, games: 2, story: 1, clever: 1, outdoors: 2, active: 1, value: 1}},
   {id: "vazi", ll: [48.1165, 11.5500], eats: true, slots: ["evening"], at: {evening: "19:00"}, stay: 120, name: "Georgian dinner at VAZI", where: "Valleystraße 28, Sendling", maps: "VAZI, Valleystraße 28, München",
    pitch: "Khinkali dumplings, cheese-filled khachapuri, grilled skewers and Georgian wine, shared across the table.",

@@ -350,8 +350,8 @@ const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
 
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : retakeDropped(), rt = !ch && onDay() && store.retake[plan.id];
-  return `Our ${plan.day} in ${cityName(plan)}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
-      return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})${(foodNotes[x.slot] || {}).pack ? ", with our own lunch" : ""}${!x.extra && skippedNow().has(x.option.id) ? ", didn't happen" : ""}`; }).join("\n")
+  return `Our ${plan.day} in ${cityName(plan)}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null, b = pauseOf(x.option, x.option.at[x.slot]);
+      return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})${b ? `, with a break at ${b.cafe.name} at about ${b.at}` : ""}${(foodNotes[x.slot] || {}).pack ? ", with our own lunch" : ""}${!x.extra && skippedNow().has(x.option.id) ? ", didn't happen" : ""}`; }).join("\n")
     + off.map(o => `\nOff the plan: ${offLine(o)}`).join("");
 }
 
@@ -403,7 +403,7 @@ function goBox(o, i, day) {
   const m = MODES.find(x => x.id === w.by) || m0;
   const why = w.why === "far" ? "It's too far to walk, so this one is by car."
     : w.why === "along" ? "The car comes along from the start, because this trip also goes out of town."
-    : w.why === "long" ? (w.mins > Planner.walks().way ? `It would be about ${w.mins} minutes on foot, so this one is ${m.by}.` : `With the walk it would be too long on foot in one go, so this one is ${m.by}.`) : "";
+    : w.why === "long" ? (w.mins > Planner.walks().way ? `It would be about ${w.mins} minutes on foot, so this one is ${m.by}.` : `On foot it would be too long in one go, so this one is ${m.by}.`) : "";
   const prev = i && day && day[i - 1] ? day[i - 1].option : null, before = i > 1 && day[i - 2] ? day[i - 2].option : null;
   const pair = prev ? pairsOf().find(p => p.a === prev.id && p.b === o.id) : null;
   const line = [why, !why && pair ? (m.id === "car" ? pair.why : pair[m.id] || "") : "",
@@ -414,6 +414,18 @@ function goBox(o, i, day) {
   else if (to) link = `<a href="${esc(mapsUrl(m.maps, from, to))}" target="_blank" rel="noopener">Directions in Google Maps</a>`;
   if (!line && !link) return "";
   return `<div class="go">${m.icon}<div><p class="lab">Getting there ${esc(m.by)}</p>${line ? `<p>${esc(line)}</p>` : ""}${link ? `<p>${link}</p>` : ""}</div></div>`;
+}
+
+// something long on foot comes in two halves with a café in between (pause in plans.js): when each half starts, and where
+// the break is. On a day planned before one of its cafés closed, any other on the way will do.
+const pauseOf = (o, at) => o.pause && !plan.past ? Planner.pauseAt(o, plan.date, at) : null;
+function pauseBox(o, at) {
+  const p = o.pause; if (!p || plan.past) return "";
+  const b = pauseOf(o, at), c = b && b.cafe, t = n => Planner.hhmm(Planner.mins(at) + n);
+  return `<div class="onnow"><p class="lab">In two halves, with a café break</p><ol class="halves" role="list">
+    <li><p class="ttl">${esc(at)} First half</p><p>${esc(p.first)}</p></li>
+    <li><p class="ttl">${t(p.after)} ${c ? `Break at ${esc(c.name)}` : "Café break"}</p>${c ? `<p>${esc(c.where)}</p><p>${esc(c.t)}</p><p><a href="${esc(mapsUrl("walking", "", c.maps))}" target="_blank" rel="noopener">The way to the café in Google Maps</a></p>` : "<p>Take it at a café on the way.</p>"}</li>
+    <li><p class="ttl">${t(p.after + p.mins)} Second half</p><p>${esc(p.then)} You're done at about ${t(o.stay)}.</p></li></ol></div>`;
 }
 
 const COUNT = ["No stops", "One stop", "Two stops", "Three stops", "Four stops", "Five stops", "Six stops", "Seven stops"];
@@ -479,7 +491,7 @@ function card(x, i, day) {
     ${goBox(o, i, day)}
     ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}
     ${fd ? `<div class="onnow"><p class="lab">${esc(MEALS[fd.meal])}</p><p>${esc(fd.t)}</p></div>` : ""}
-    <p>${esc(Planner.say(o, plan, "pitch"))}</p>${onNow}${filmBox}${routeBox}
+    <p>${esc(Planner.say(o, plan, "pitch"))}</p>${onNow}${filmBox}${routeBox}${pauseBox(o, o.at[x.slot])}
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
     ${bagBox(o, x.slot)}
@@ -545,7 +557,7 @@ function gapFor(o, day) {
     if (o.routes && !(prev && o.routes[prev.o.id])) continue;
     const first = Math.ceil(Math.max(floor, prev ? prev.b + 20 : 0) / 15) * 15, last = next ? next.a - 20 - stay : 22 * 60;
     const times = set ? set.filter(t => t >= first && t <= last) : Array.from({length: Math.max(0, Math.floor((last - first) / 15) + 1)}, (_, k) => first + 15 * k);
-    for (const t of times) if (Planner.openAt(o, plan.date, Planner.hhmm(t), stay)) return {at: Planner.hhmm(t), prev: prev && prev.o, next: next && next.o};
+    for (const t of times) if (Planner.goes(o, plan.date, Planner.hhmm(t), stay)) return {at: Planner.hhmm(t), prev: prev && prev.o, next: next && next.o};
   }
   return null;
 }
@@ -592,7 +604,7 @@ function hitHTML(h, i) {
     ? `<b>${esc(h.gap.at)}</b>${h.gap.prev && h.gap.next ? `, between ${esc(short(h.gap.prev))} and ${esc(short(h.gap.next))}` : h.gap.prev ? `, after ${esc(short(h.gap.prev))}` : h.gap.next ? `, before ${esc(short(h.gap.next))}` : ""}. Nothing else in your day changes.${h.close ? ` ${esc(h.close)}` : ""}`
     : swapText(h);
   return `<li class="hit"><p class="slot">${h.kind === "extra" ? `Extra stop, about ${(o.stay || 60) >= 90 ? runs(o.stay) : (o.stay || 60) + " minutes"}` : "Changes your day"}</p><h3>${esc(o.name)}</h3>
-    <p class="where">${esc(o.where)}</p><p>${esc(o.pitch)}</p><p class="fit">${fit}</p>
+    <p class="where">${esc(o.where)}</p><p>${esc(o.pitch)}${o.pause ? " It comes in two halves, with a café break." : ""}</p><p class="fit">${fit}</p>
     <button type="button" class="btn gold" data-hit="${i}">${h.kind === "extra" ? "Add it to my day" : "Put it in my day"}</button></li>`;
 }
 function showHits(q) {
@@ -601,7 +613,7 @@ function showHits(q) {
   if (!T.raw.length) { box.innerHTML = ""; return; }
   const off = hits.length || plan.past ? [] : Planner.prepare(plan).weathered.filter(x => { const o = lib().find(y => y.id === x.id); return o && matchScore(o, T) >= 3; });
   box.innerHTML = hits.length
-    ? `<p class="status">${hits.length === 1 ? "One idea" : COUNT[hits.length].replace("stops", "ideas")} for <b>${esc(q)}</b> that fit what's left of your day.</p><ul class="found">${hits.map(hitHTML).join("")}</ul>`
+    ? `<p class="status">${hits.length === 1 ? "One idea" : COUNT[hits.length].replace("stops", "ideas")} for <b>${esc(q)}</b> that ${hits.length === 1 ? "fits" : "fit"} what's left of your day.</p><ul class="found">${hits.map(hitHTML).join("")}</ul>`
     : off.length ? `<p class="status">The weather isn't right for <b>${esc(q)}</b> that day.</p><ul class="facts">${off.map(x => `<li><b>${esc(x.name)}</b>. ${esc(x.why)}</li>`).join("")}</ul>`
     : `<p class="status">Nothing for <b>${esc(q)}</b> fits what's left of your day. Try another word, like cake, museum, walk or film.</p>`;
   $("find").scrollIntoView({behavior: reduce.matches ? "auto" : "smooth", block: "start"});

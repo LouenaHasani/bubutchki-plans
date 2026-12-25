@@ -4,8 +4,8 @@
    overlaps, and lists what's on at the museums that day. Aosta is planned in four kinds of weather: the saved
    forecast, cold with snow, heavy rain, and no forecast at all. Every day is also planned with food where they're
    staying, for every combination of meals, and each meal is switched on or off on the planned day. No walk may be
-   longer than an hour and a half in one go, with the ways before and after it. Exits with an error if anything is
-   wrong. */
+   longer than an hour and a half in one go, with the ways before and after it, and something longer needs a café that's
+   open for a break in the middle. Exits with an error if anything is wrong. */
 const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
 require(path.join(dir, "plans.js"));
@@ -91,8 +91,21 @@ for (const p of ALL) {
   altRule(w, p, meals, "pitch");
   // walks: an hour at most, and anything over an hour and a half never comes up (WALKS)
   if (p.onFoot !== undefined && !(p.onFoot > 0)) problems.push(`${w}: onFoot must be minutes`);
-  if (p.onFoot > W.usual && p.onFoot <= W.most) problems.push(`${w}: ${p.onFoot} minutes on foot is too long, a walk takes ${W.usual} at most`);
+  if (p.onFoot > W.usual && p.onFoot <= W.most && !p.pause) problems.push(`${w}: ${p.onFoot} minutes on foot is too long, a walk takes ${W.usual} at most`);
   if (p.onFoot > W.most) notes.push(`${p.name}: ${p.onFoot} minutes on foot, so it never comes up`);
+  // something longer with a break in the middle: the halves add up, and there's a café open for it all week
+  if (p.pause !== undefined) {
+    const b = p.pause, rest = p.stay - b.after - b.mins, longer = Math.max(b.after, rest);
+    if (!(b.after > 0) || !(b.mins > 0) || !(rest > 0)) problems.push(`${w} pause: after and mins are minutes, and stay has to leave time for the second half`);
+    else if (p.onFoot !== longer) problems.push(`${w} pause: onFoot has to be the longer half, ${longer} minutes`);
+    for (const k of ["first", "then"]) { if (typeof b[k] !== "string" || !b[k]) problems.push(`${w} pause: needs ${k}, a line for that half`); style(`${w} pause`, b[k]); }
+    if (!Array.isArray(b.cafes) || !b.cafes.length) problems.push(`${w} pause: needs cafes`);
+    else {
+      b.cafes.forEach((c, i) => { if (["name", "where", "maps", "t"].some(k => typeof c[k] !== "string" || !c[k])) problems.push(`${w} pause: café ${i + 1} needs name, where, maps and t`); [c.name, c.where, c.t].forEach(t => style(`${w} pause`, t)); });
+      // Monday to Sunday in a week without holidays
+      ["11", "12", "13", "14", "15", "16", "17"].forEach(n => { if (p.slots.some(sl => [].concat(p.at[sl]).every(t => !P.pauseAt(p, "2027-01-" + n, t)))) problems.push(`${w} pause: no café is open for the break on 2027-01-${n}`); });
+    }
+  }
   if ([].concat(p.kind || []).some(x => ["walk", "wander", "nature"].includes(x)) && !p.onFoot) problems.push(`${w}: a walk needs onFoot, how many minutes it takes on foot`);
   for (const [from, rt] of Object.entries(p.routes || {})) if (!(rt.mins > 0) || rt.mins > W.usual) problems.push(`${w} route from ${from}: needs mins, ${W.usual} at most`);
   if (!C.home && p.maps && !(Array.isArray(p.ll) && p.ll.length === 2 && Math.abs(p.ll[0] - 48.14) < 0.15 && Math.abs(p.ll[1] - 11.57) < 0.25)) problems.push(`${w}: needs ll, [latitude, longitude] in Munich, to know how long the way there takes on foot`);
@@ -262,6 +275,8 @@ for (const [k, date, n, wname, W] of runs) {
     // only answers that show that day, in that weather
     const picks = qs.map((q, qi) => { const ok = P.foodOk(q, plan) ? P.answers(plan, q) : []; return ok.length ? ok[Math.floor(rnd() * ok.length)] : null; });
     const d = P.best(plan, picks);
+    // a stop with a break in the middle has to have a café that's open then
+    if (d.some(x => x.option.pause && !P.pauseAt(x.option, date, x.option.at[x.slot]))) { bad++; continue; }
     if (d.length !== prepared.slots.length || d.some(x => x.option.swapOnly && (x.option.swapOnly === true || x.option.swapOnly.includes(x.slot)))) { bad++; continue; }
     for (let j = 1; j < d.length; j++) {
       const a = d[j - 1].option, b = d[j].option;
@@ -305,7 +320,9 @@ for (const [k, date, n, wname, W] of runs) {
       const out = !i || o(i - 1).home, by = ways.stops[i].by;
       const way = by !== "walk" ? 0 : !h ? (i && !loop(i) && P.wayOnFoot(loop(i - 1) ? o(i - 2) : o(i - 1), o(i))) || 0
         : o(i).home ? (out ? 0 : h.up + (o(i - 1).afoot || 0)) : out ? h.walk + (o(i).afoot || 0) : Math.max(o(i).afoot || 0, o(i - 1).afoot || 0, 10);
-      cur = (by === "walk" ? cur : 0) + way + foot(i); max = Math.max(max, cur); if (!foot(i)) cur = 0;
+      cur = (by === "walk" ? cur : 0) + way + foot(i); max = Math.max(max, cur);
+      // they sit down at a stop that isn't on foot, and for the break in the middle of a longer one: then only its second half counts
+      if (!foot(i)) cur = 0; else if (o(i).pause) cur = o(i).stay - o(i).pause.after - o(i).pause.mins;
     });
     if (h && ways.back === "walk" && !o(d.length - 1).home) max = Math.max(max, cur + h.up);
     return max;

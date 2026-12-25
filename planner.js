@@ -160,6 +160,16 @@
     return true;
   }
 
+  /* something long on foot comes in two halves with a café in between (pause in plans.js). When the break is if it starts
+     at this time, and the first of its cafés that's open for all of it: {at, cafe}. null if none is. */
+  function pauseAt(o, date, time) {
+    var p = o.pause, at = p ? hhmm(mins(time) + p.after) : "";
+    var cafe = p ? p.cafes.filter(function (c) { return openAt(c, date, at, p.mins); })[0] : null;
+    return cafe ? {at: at, cafe: cafe} : null;
+  }
+  // Can he start here at this time? It has to stay open for the whole visit, and a café for the break if there is one.
+  function goes(o, date, time, minutes) { return openAt(o, date, time, minutes || o.stay || 120) && (!o.pause || !!pauseAt(o, date, time)); }
+
   /* free start times from slots.json, for places with needsFree (the escape rooms): the list for that day, or
      null if nobody checked that day. The app only hands the planner a recent check; without one it's null. */
   function freeOn(id, date) {
@@ -205,7 +215,7 @@
         if (o.eats && !b && !plan.wide && has(plan, meal[s])) return;
         if (o.kitchen && !has(plan, meal[s])) return;
         // a booking fixes the time; otherwise the day's free start times, if they were checked, or the usual ones
-        var ok = many(b && b.at ? b.at : (free[o.id] && free[o.id][s]) || o.at[s]).filter(function (t) { return openAt(o, plan.date, t, o.stay || 120) && (!open || open.indexOf(t) >= 0); });
+        var ok = many(b && b.at ? b.at : (free[o.id] && free[o.id][s]) || o.at[s]).filter(function (t) { return goes(o, plan.date, t) && (!open || open.indexOf(t) >= 0); });
         if (ok.length) { slots.push(s); at[s] = ok[0]; times[s] = ok; }
       });
       if (!slots.length) return;
@@ -298,7 +308,7 @@
     var m = Math.ceil(earliest / 15) * 15;
     // nothing starts after midnight: that would be the next day
     if (m >= 24 * 60) return null;
-    return openAt(o, plan.date, hhmm(m), o.stay || 120) ? m : null;
+    return goes(o, plan.date, hhmm(m)) ? m : null;
   }
 
   // Is this start too late for its part of the day (until on a slot)? Breakfast at two in the afternoon is lunch.
@@ -722,7 +732,7 @@
     }).sort(function (x, y) { return y.score - x.score || x.order - y.order; });
   }
 
-  var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, check: check, answers: answers, asks: asks, auto: auto,
+  var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, goes: goes, pauseAt: pauseAt, check: check, answers: answers, asks: asks, auto: auto,
     has: has, meals: meals, foodOk: foodOk, say: say, refood: refood, foodLines: foodLines, walks: walks, wayOnFoot: wayOnFoot, footOk: footOk, onFoot: onFoot,
     wx: wx, sky: sky, deg: deg, weatherNo: weatherNo,
     tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during, travel: function (raw, a, b) { return travel(prepare(raw), a, b); }};

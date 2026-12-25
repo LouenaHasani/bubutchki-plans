@@ -35,7 +35,8 @@ In `plans.js` a slot says which meal falls into it (`meal`), a café or restaura
 Walks stay short, on every day and in every city: never more than an hour and a half on foot in one go, and usually an hour at most. That counts the walk itself together with the way to it and from it. The limits are `WALKS` in `plans.js`, and `node tools/check.js` stops anything that would break them.
 
 - **A walk** says how long it takes on foot: `onFoot` on a place, `mins` on a loop. An hour is the most. The loops in Munich take 40 to 60 minutes, the old town of Aosta 40, the Ru Souverou with the cat 40.
-- **A place with more than an hour and a half on foot** never comes up. That's why the detective trail in Munich (2 to 2.5 hours) is only still in `plans.js` for days it was already part of.
+- **Something longer** needs a break in the middle: `pause` splits it into two halves with a café in between, and each half counts on its own. The detective trail in Munich takes 2 to 2.5 hours, so it's an hour and a quarter at most, then 45 minutes at the Café Brandhorst, then the rest. Its makers say you can pause it whenever you like. The card shows when each half starts and where the break is. `cafes` lists the cafés in order, and the first one that's open for the whole break is taken: on Mondays, when the museum is closed, that's the Katzentempel. If none is open, the trail doesn't come up that day.
+- **Without a break** a place with more than an hour and a half on foot never comes up.
 - **In "Walking"** the way between two stops is 45 minutes at most. In Munich a longer one is by public transport, worked out from where the places are (`ll`). In Aosta the car comes along for the whole outing when a stop is out of town, or when the way from the flat and a walk would add up to more than an hour.
 - **A new walk** needs `onFoot`, and a new place in Munich needs `ll`.
 
