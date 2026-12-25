@@ -101,6 +101,16 @@ h1:focus,h2:focus{outline:none}
 .status{margin:4px 0 0;font-weight:700;color:var(--dim)}
 .share{white-space:pre-wrap;background:var(--card);border-radius:14px;padding:12px 16px;font:1rem/1.5 "Atkinson Hyperlegible",sans-serif;user-select:all}
 @media(max-width:480px){.stop{grid-template-columns:64px 24px minmax(0,1fr);column-gap:10px}.rail::before{left:9px}.rail::after{left:0;width:22px;height:22px}.card{padding:16px}}
+/* with large text the time goes above its card, so both have room */
+.route{container-type:inline-size}
+@container (max-width:15.5em){
+  .stop{grid-template-columns:24px minmax(0,1fr);column-gap:10px}
+  .time{grid-column:2;grid-row:1;text-align:left;padding:4px 0 8px}
+  .time small{display:inline;margin-right:.4em}
+  .rail{grid-column:1;grid-row:1 / span 2}
+  .card{grid-column:2;grid-row:2}
+  .bagbtn{max-width:100%;overflow-wrap:anywhere}
+}
 
 /* saved answers */
 .saved{list-style:none;padding:0;margin:0;display:grid;gap:14px}
@@ -178,6 +188,14 @@ h1:focus,h2:focus{outline:none}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 26px;max-width:480px}
 .modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;padding:8px 6px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 .95rem/1.2 "Atkinson Hyperlegible",sans-serif;text-align:center;cursor:pointer}
 .modes button[aria-pressed=true]{border-color:var(--redbg);background:var(--redbg);color:#fff}
+/* food where they're staying: above the first question and on the day */
+.foodbox{margin:0 0 30px}
+.foodbox .modehead{margin:0 0 4px}
+.foodbox .hint{margin:0 0 12px}
+.foodbox .moods{margin:0}
+/* the tick is only for the eye: a screen reader already says that the meal is picked */
+.foodbox .chip[aria-pressed=true]::before{content:"\2713\00a0";content:"\2713\00a0" / ""}
+.foodbox .status:not(:empty){margin-top:12px}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:330px}
 /* which day and where, on top of the quiz and the day, and the list of days at #where */
 .dayline{margin:0 0 14px;color:var(--dim);font-weight:700}

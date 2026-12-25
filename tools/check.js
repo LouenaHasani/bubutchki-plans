@@ -2,7 +2,9 @@
    It loads plans.js, live.js, forecast.js, weather.js and planner.js like the app does, checks them for mistakes,
    plans a sample of answer sets for each city on many dates (CITIES) to make sure each one gives a full day without
    overlaps, and lists what's on at the museums that day. Aosta is planned in four kinds of weather: the saved
-   forecast, cold with snow, heavy rain, and no forecast at all. Exits with an error if anything is wrong. */
+   forecast, cold with snow, heavy rain, and no forecast at all. Every day is also planned with food where they're
+   staying, for every combination of meals, and each meal is switched on or off on the planned day. Exits with an
+   error if anything is wrong. */
 const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
 require(path.join(dir, "plans.js"));
@@ -24,6 +26,11 @@ if (!L || !isDate(L.checked)) problems.push("live.js: checked must be a date lik
 // every places library: Munich's PLACES and the one for Aosta. Ids have to be unique across all of them.
 const LIBS = Object.entries(CITIES).map(([k, c]) => [k, c.places || [], c.pairs || []]);
 const ALL = LIBS.flatMap(l => l[1]);
+// the meals of a place's city, for food where they're staying: an answer, a line or another text can depend on one
+const cityOfPlace = p => Object.values(CITIES).find(c => (c.places || []).includes(p)) || {slots: []};
+const mealsOf = c => (c.slots || []).map(s => s.meal).filter(Boolean);
+const foodRule = (w, x, meals) => ["food", "eatOut"].forEach(k => { if (x[k] !== undefined && !meals.includes(x[k])) problems.push(`${w}: ${k} has to be a meal of its city (${meals.join(", ") || "it has none"})`); });
+const altRule = (w, x, meals, key) => { if (x.alt === undefined) return; foodRule(`${w} alt`, x.alt, meals); if (!x.alt.food || !x.alt[key]) problems.push(`${w}: alt needs food and ${key}`); style(w, x.alt[key]); };
 const ids = new Set();
 ALL.forEach(p => { if (ids.has(p.id)) problems.push(`plans.js ${p.id}: the same id is used twice`); ids.add(p.id); });
 const munichIds = new Set(PLACES.map(p => p.id));
@@ -73,13 +80,19 @@ for (const p of ALL) {
   if (p.side !== undefined && !["west", "east", "south", "north"].includes(p.side)) problems.push(`${w}: side must be west, east, south or north`);
   if (p.drive > 0 && !p.side) problems.push(`${w}: a place with a drive needs a side`);
   weather(w, p.weather, spotsOf(p));
+  const C = cityOfPlace(p), meals = mealsOf(C), mealSlots = p.slots.filter(sl => (C.slots.find(x => x.id === sl) || {}).meal);
+  if (p.eats && !mealSlots.length) problems.push(`${w}: eats is for a place you go to for a meal, and none of its slots has one`);
+  if (p.kitchen && (!p.home || mealSlots.length !== p.slots.length)) problems.push(`${w}: kitchen is for a meal at home, so it needs home: true and only slots with a meal`);
+  if (p.eats && p.home) problems.push(`${w}: a place is either a meal out (eats) or at home (home)`);
+  altRule(w, p, meals, "pitch");
   (p.facts || []).forEach((f, i) => {
     if (typeof f === "string") return style(w, f);
     weather(`${w} fact ${i + 1}`, f.weather, spotsOf(p), true);
     if (!f || !f.t) return problems.push(`${w} fact ${i + 1}: needs t, the line itself`);
     style(w, f.t);
     if (f.mode !== undefined && !["car", "transit", "walk"].includes(f.mode)) problems.push(`${w} fact ${i + 1}: mode must be car, transit or walk`);
-    if (f.dates === undefined && f.mode === undefined && f.weather === undefined) problems.push(`${w} fact ${i + 1}: needs dates, a mode or weather, or just write the line as text`);
+    foodRule(`${w} fact ${i + 1}`, f, meals);
+    if (["dates", "mode", "weather", "food", "eatOut"].every(k => f[k] === undefined)) problems.push(`${w} fact ${i + 1}: needs dates, a mode, weather, food or eatOut, or just write the line as text`);
     if (f.dates !== undefined && (!Array.isArray(f.dates) || !f.dates.length || !f.dates.every(r => Array.isArray(r) && r.length === 2 && r.every(isDay))))
       problems.push(`${w} fact ${i + 1}: dates must be a list like [["11-16", "12-22"]]`);
   });
@@ -127,12 +140,22 @@ for (const [k, c] of Object.entries(CITIES)) {
   c.slots.forEach(sl => { if (!sl.id || !sl.label) problems.push(`${w}: every slot needs an id and a label`); style(w, sl.label); when(sl, `${w} slot ${sl.id}`); if (sl.until !== undefined && !/^\d{2}:\d{2}$/.test(sl.until)) problems.push(`${w} slot ${sl.id}: until must be a time like 11:45`); });
   for (const [id, x] of Object.entries(c.spots || {})) { if (!x.name || ![x.lat, x.lon, x.m].every(Number.isFinite)) problems.push(`${w} spot ${id}: needs name, lat, lon and m`); style(`${w} spot ${id}`, x.name); }
   (c.show || []).forEach(id => { if (!(c.spots || {})[id]) problems.push(`${w} show: ${id} isn't one of its spots`); });
-  const slotIds = new Set(c.slots.map(sl => sl.id));
+  const slotIds = new Set(c.slots.map(sl => sl.id)), meals = mealsOf(c);
+  // food where they're staying: every meal you can go out for needs a version at home, and lunch at home its time
+  if (meals.length && !c.where) problems.push(`${w}: needs where, like "at the flat", to talk about the food there`);
+  style(w, c.where);
+  c.slots.forEach(sl => {
+    if (sl.kitchen && (!sl.meal || !sl.until)) problems.push(`${w} slot ${sl.id}: kitchen needs a meal and until`);
+    if (sl.meal && (c.places || []).some(o => o.eats && o.slots.includes(sl.id)) && !(c.places || []).some(o => o.home && c.slots.some(x => x.meal === sl.meal && o.slots.includes(x.id)))) problems.push(`${w} slot ${sl.id}: nothing at home for ${sl.meal}`);
+  });
   (c.places || []).forEach(o => o.slots.forEach(sl => { if (!slotIds.has(sl)) problems.push(`plans.js ${o.id}: ${k} has no ${sl} slot`); }));
   c.questions.forEach((q, i) => {
     const qw = `${w} question ${i + 1}`;
     [q.q, ...q.a.map(x => x.t)].forEach(t => style(qw, t)); when(q, qw); q.a.forEach((x, j) => when(x, `${qw} answer ${j + 1}`));
-    if (q.a.filter(x => !x.dates && !x.not && !x.needs).length < 2) problems.push(`${qw}: needs at least two answers that show every day`);
+    if (q.a.filter(x => !x.dates && !x.not && !x.needs && !x.food).length < 2 || q.a.filter(x => !x.dates && !x.not && !x.needs && !x.eatOut).length < 2) problems.push(`${qw}: needs at least two answers that show every day, with and without food`);
+    foodRule(qw, q, meals); q.a.forEach((x, j) => { foodRule(`${qw} answer ${j + 1}`, x, meals); altRule(`${qw} answer ${j + 1}`, x, meals, "t"); });
+    if (q.pos !== undefined && !Number.isFinite(q.pos)) problems.push(`${qw}: pos must be a number, like 5.5 for between the sixth and the seventh`);
+    if (q.slot !== undefined && !(c.slots.find(x => x.id === q.slot) || {}).until) problems.push(`${qw}: slot has to be one of the city's slots with an until`);
     q.a.forEach((x, j) => [].concat(x.needs || []).forEach(id => { if (!lib.has(id)) problems.push(`${qw} answer ${j + 1}: needs ${id}, which isn't one of its places`); }));
     if (q.sky && (!(c.spots || {})[q.sky] || !["clear", "cloud", "snow"].every(k => q.a.some(x => x.sky === k)))) problems.push(`${qw}: sky needs a spot, and answers for clear, cloud and snow`);
   });
@@ -224,7 +247,7 @@ for (const [k, date, n, wname, W] of runs) {
   let bad = 0;
   for (let i = 0; i < n; i++) {
     // only answers that show that day, in that weather
-    const picks = qs.map(q => { const ok = P.answers(plan, q); return ok[Math.floor(rnd() * ok.length)]; });
+    const picks = qs.map((q, qi) => { const ok = P.foodOk(q, plan) ? P.answers(plan, q) : []; return ok.length ? ok[Math.floor(rnd() * ok.length)] : null; });
     const d = P.best(plan, picks);
     if (d.length !== prepared.slots.length || d.some(x => x.option.swapOnly && (x.option.swapOnly === true || x.option.swapOnly.includes(x.slot)))) { bad++; continue; }
     for (let j = 1; j < d.length; j++) {
@@ -254,6 +277,41 @@ for (const [k, date, n, wname, W] of runs) {
       console.log(`  ${m.name}: ${o ? (o.shows.length ? o.shows.map(s => s.title).join("; ") : "open, no special exhibition") : "not offered. " + why}`);
     });
   }
+}
+// food where they're staying: every combination of meals on every sampled day, in the usual weather. No meal out where
+// there's food, no meal at home without it, a word about every lunch, and a meal can be switched on and off afterwards
+{
+  window.WEATHER = WEATHERS[0][1];
+  const subsets = a => a.reduce((r, x) => r.concat(r.map(y => y.concat(x))), [[]]);
+  let count = 0;
+  for (const [k, date] of samples) for (const food of subsets(P.meals(P.day(CITIES, k, date)))) {
+    const plan = {...P.day(CITIES, k, date), food}, w = `${k} ${date} with food for ${food.join(", ") || "nothing"}`, defs = Object.fromEntries(plan.slots.map(x => [x.id, x])), bad = new Set();
+    plan.auto = P.auto(plan);
+    const look = (p, d, how) => {
+      const lines = P.foodLines(p, d), lunchSlot = p.slots.find(x => x.kitchen);
+      d.forEach((x, i) => {
+        const o = x.option, meal = defs[x.slot].meal, t = P.mins(o.at[x.slot]), prev = d[i - 1];
+        if (o.eats && P.has(p, meal)) bad.add(`${how}: ${o.name}, although there's food for ${meal}`);
+        if (o.kitchen && !P.has(p, meal)) bad.add(`${how}: ${o.name} without food for ${meal}`);
+        if (prev && t < P.mins(prev.option.at[prev.slot]) + (prev.option.stay || 120)) bad.add(`${how}: stops overlap`);
+        if (defs[x.slot].until && t > P.mins(defs[x.slot].until)) bad.add(`${how}: ${o.name} at ${o.at[x.slot]} is too late for ${x.slot}`);
+        if (meal === "dinner" && P.has(p, "dinner") && !o.home && !lines[x.slot]) bad.add(`${how}: no word about dinner on ${o.name}`);
+      });
+      if (lunchSlot && P.has(p, lunchSlot.meal) && !d.some(x => x.slot === lunchSlot.id) && !Object.values(lines).some(x => x.meal === lunchSlot.meal)) bad.add(`${how}: no word about lunch`);
+    };
+    for (let i = 0; i < 20; i++) {
+      const ask = P.asks(plan), picks = plan.questions.map((q, qi) => { if (plan.auto[qi] != null) return plan.auto[qi]; if (!ask.includes(qi)) return null; const ok = P.answers(plan, q); return ok[Math.floor(rnd() * ok.length)]; });
+      const d = P.best(plan, picks), full = P.prepare(plan).slots.filter(x => !x.kitchen).length;
+      count++;
+      if (d.filter(x => !defs[x.slot].kitchen).length !== full) { bad.add("not a full day"); continue; }
+      look(plan, d, "planned");
+      const all = P.meals(plan), meal = all[Math.floor(rnd() * all.length)], on = !food.includes(meal), then = {...plan, food: on ? food.concat(meal) : food.filter(m => m !== meal)};
+      const next = P.refood(then, picks, d.map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, done: false})), meal, null);
+      if (!next) bad.add(`${meal} switched ${on ? "on" : "off"}: nothing fits`); else look(then, next, `${meal} switched ${on ? "on" : "off"}`);
+    }
+    bad.forEach(x => problems.push(`${w}: ${x}`));
+  }
+  console.log(`${count} days planned with food where they're staying`);
 }
 console.log(`${samples.length} days sampled, ${runs.length} with the different weathers`);
 notes.forEach(n => console.log("note: " + n));

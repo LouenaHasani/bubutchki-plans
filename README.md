@@ -17,6 +17,19 @@ Pick the city (Munich or Aosta) and the day: Today, Tomorrow, or any day in the 
 
 From the day itself on, every stop has a "We didn't do this" button. A stop marked like that gets a dashed outline and "Didn't happen", and it no longer counts as done, so it can come up again when another day is planned. "We did do it after all" takes the mark back. The marks are kept per day (`skipped` in the app's saved data), show in the shared text and in the list under the calendar, and "Start over" clears them. Days that are already planned keep their stops; a new day, Start over or a change of plans can use the freed places.
 
+## Food where you're staying
+
+"Got food at the flat?" (in Munich "at home") sits above the first question, and on a planned day under "How are you getting around?". Tap the meals there's food for: breakfast, lunch and dinner in Aosta, brunch and dinner in Munich. It starts empty for every day, so the app never assumes anything, and it's kept per day (`food` in the app's saved data). On the day itself only the meals still ahead are there.
+
+- **What it does:** cafés and restaurants stay out of a meal there's food for, and it's planned at home instead. Cake in the afternoon and drinks after dinner still come up.
+- **The quiz** leaves out the questions and answers about eating out for that meal. With food for dinner it asks how dinner at the flat should be: cooking together, a film on the sofa, or candles.
+- **Lunch at the flat** is a stop of its own, on days that leave room for it: after the day out, or before it when the day starts late. On a day away over lunch, that stop's card says to pack it and take it along.
+- **An evening out** (the hot pools, the gondola to Pila, cocktails in Munich) can still come up if the answers ask for it. Its card then says to eat before or after.
+- **On a planned day** only that meal changes, everything else stays if it can, and "Undo this change" takes it back. What changed is said right under the choice.
+- **The search** still finds restaurants: whoever looks for pizza gets pizza.
+
+In `plans.js` a slot says which meal falls into it (`meal`), a café or restaurant has `eats: true`, and a meal that needs the food has `kitchen: true`. A question or an answer with `eatOut: "dinner"` goes when there's food for dinner, one with `food: "dinner"` only comes then, and `alt` gives a text other words. A new café or restaurant needs `eats: true`, or it would still come up.
+
 ## Adding things
 
 Everything you see is in `plans.js`.
@@ -25,6 +38,7 @@ Everything you see is in `plans.js`.
 - **Places with fixed sessions** (like the Eiszauber's time blocks): give the slot a list of start times, e.g. `["13:30", "16:30"]`. The day uses the first one that fits.
 - **Special opening hours:** a date as a key in `hours` (`"12-24"`) gives that day its own hours, and `periods` gives other days and hours for part of the season, like school holidays.
 - **A place that means something else at night:** `slotTags` gives it other tags in one slot, so evening skating only comes up when the answers want lights and noise.
+- **A café or restaurant:** add `eats: true`, so it stays out of a meal there's food for at home. See "Food where you're staying" above.
 - **A place that needs the right weather:** give it `weather`, like `{at: "courmayeur", cold: 3, snow: 10, what: "sledding"}`. See "The weather" below.
 - **An answer about one place:** give it `needs: "ao-flassin"`, and it's only offered on days when that place can come up.
 - **Two places that go well together:** add a line to `PAIRS`.
@@ -46,7 +60,7 @@ Aosta can be planned for the days you're there, from Christmas Eve to New Year's
 - **The places** are in `AOSTA` at the end of `plans.js`, with their own `AOSTA_PAIRS`. They work like `PLACES`, with three more fields: `drive` (minutes by car from Aosta, 0 in town) and `side` (west up the valley, east down it, south up a side valley, north towards the Great St Bernard), so the planner knows Courmayeur and Bard are an hour and a half apart; and `once` or `again` for how much a place counts on a second day.
 - **The holidays** are in `days`: a line for Christmas Eve, Christmas Day, Santo Stefano, Mondays (castles closed), New Year's Eve (with a Midnight stop and a question about it) and New Year's Day (nothing before 11:30), and a note on top of the day where restaurants need booking.
 - **The days don't repeat each other.** A trip already planned for another day (`once: true`, like the Skyway or a castle) only comes back if the answers really want it. A restaurant counts a little less. The market, a wander and a film at the flat (`again: true`) can come up every day.
-- **A day has five stops:** breakfast, the day out, the afternoon, the evening, and after dinner (on New Year's Eve, midnight instead). Breakfast can be at the flat, a slow morning until lunch, a pastry bar (Mafrica, Bovio, Caffè Nazionale), a café (de l'Arc, Portofino, du Théâtre) or a long late breakfast at Quot, which is the closest Aosta gets to brunch. The day out can also be a long lunch in town at Trattoria Praetoria. After dinner is a cocktail at 101bar, gin at Il Baretto, a last drink at Ad Forum, or bed. A café at breakfast means no second café in the afternoon.
+- **A day has five stops:** breakfast, the day out, the afternoon, the evening, and after dinner (on New Year's Eve, midnight instead). With food for lunch at the flat there can be a sixth. Breakfast can be at the flat, a slow morning until lunch, a pastry bar (Mafrica, Bovio, Caffè Nazionale), a café (de l'Arc, Portofino, du Théâtre) or a long late breakfast at Quot, which is the closest Aosta gets to brunch. The day out can also be a long lunch in town at Trattoria Praetoria. After dinner is a cocktail at 101bar, gin at Il Baretto, a last drink at Ad Forum, or bed. A café at breakfast means no second café in the afternoon.
 - **Food and drink:** dinners with good vegetarian food (Cibo, all vegetarian; Sapori di Casa with its vegan menu of valley dishes; Ad Forum with marked vegan dishes, in the Roman forum), the cheese tasting at ErbaVoglio's Antica Latteria, and wine at Cabernet Voltaire or the Grosjean winery.
 - **Sledding** comes in two versions, each with its own answer in its own question. "A long lunch in deep snow, at the foot of Mont Blanc" (Pick a picture for today) leads to Dolonne by Courmayeur, with the gondola up to lunch. "Sledding. Again, and again, and again." (Ten year old you gets one wish today) leads to Flassin near the Great St Bernard, the one for real sledding. Neither comes up without its answer, and both only on a cold day with snow. The small fun park at Pila is a line on the Stella di Pila card, on days cold enough for it.
 - **The wishes:** the same last question also has the free carriage ride in Saint-Vincent and an evening up in Pila, because the gondola runs until 23:30 from 26 December to 5 January.
@@ -113,7 +127,7 @@ On the day itself, "Take the quiz again" plans only what's still ahead. Stops al
 
 Once a day is planned, a signpost button sits at the top next to the bell. Tap it, say how you feel now (the `MOODS` in `plans.js`) and tick what may change. The planner keeps what still fits and reworks the rest:
 
-- On the day itself, stops that are over stay, and nothing new starts in the past.
+- On the day itself, stops that are over stay, and nothing new starts in the past. A day planned after noon has no breakfast, and a change doesn't add one.
 - Booked stops stay unless you tick them. If one drops out, the app says to cancel the booking.
 - New stops are marked, the reason says which mood led there, and "Undo this change" goes back.
 - A day is kept as it was when the quiz was finished, so adding new places later never changes a day that's already planned.
@@ -122,7 +136,7 @@ To try it at another time, add `?now=2026-12-20T15:30` to the address.
 
 After any change, run `node tools/check.js` and edit `VERSION` in `sw.js` so phones load the new version.
 
-New questions go at the end of a plan, so answers saved before still line up. A plan can have up to 30 questions; the light string fits them all.
+New questions go at the end of a plan, so answers saved before still line up. `pos: 5.5` on a question still asks it between the sixth and the seventh. A question with `slot` isn't asked any more on the day itself once that part of the day is over, like the one about the morning. A plan can have up to 30 questions; the light string fits them all.
 
 Sound and vibration are in `feel.js`. Bubutchki's purr is the same real cat recording as in Bubutchki's Kitchen (`purr.mp3`), with a made-up purr if the file can't load. The bell in the top corner turns both off, and tapping Bubutchki makes him purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
 

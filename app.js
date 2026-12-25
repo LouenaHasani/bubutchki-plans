@@ -30,11 +30,12 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
    city: the city picked last in the calendar.
    skipped: the stops that didn't happen, per day, as place ids. They don't count as done, so they can come up
    on another day.
-   auto: the questions the forecast answered for him, per day. sky: what he saw outside, on the day itself. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, city: "", skipped: {}, auto: {}, sky: {}};
+   auto: the questions the forecast answered for him, per day. sky: what he saw outside, on the day itself.
+   food: the meals they have food for where they're staying, per day. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, city: "", skipped: {}, auto: {}, sky: {}, food: {}};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, city: s.city || "", skipped: s.skipped || {}, auto: s.auto || {}, sky: s.sky || {}};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, city: s.city || "", skipped: s.skipped || {}, auto: s.auto || {}, sky: s.sky || {}, food: s.food || {}};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 /* days used to be fixed plans with their own ids. Their answers and days now belong to the city and date. */
@@ -95,25 +96,32 @@ const parseId = id => { const m = /^([a-z]+)-(\d{4}-\d{2}-\d{2})$/.exec(newId(id
 const skySaid = p => { const s = store.sky[p.id]; return s && s.on === p.date && p.date === dayOf(now()) ? s.sky : ""; };
 function setWeather(p) {
   p.past = p.date < dayOf(now()); p.sky = skySaid(p); p.auto = p.date > dayOf(now()) ? Planner.auto(p) : {};
+  p.at = p.date === dayOf(now()) ? Planner.mins(clock(now())) : null;   // when the quiz starts, on the day itself
   return p;
 }
 // the questions he gets, as numbers in the plan's list
-const asked = p => p.questions.map((q, i) => i).filter(i => !p.auto || p.auto[i] == null);
+const asked = p => Planner.asks(p);
 const skyText = w => { const s = Planner.sky(w);
   return s === "clear" ? (w.sun >= .75 ? "sunny" : "mostly sunny") : s === "cloud" ? (w.sun >= .25 ? "some sun" : "cloudy")
     : s === "snow" ? (w.rain >= 1 ? "snow and rain" : w.snow >= 10 ? "heavy snow" : "snow") : w.rain >= 10 ? "heavy rain" : w.snow >= 1 ? "rain and snow" : "rain"; };
 // "Aosta: sunny, up to 13°. Courmayeur: sunny, up to 10°."
 const forecastLine = p => p.past ? "" : (p.show || []).map(id => [p.spots[id].name, Planner.wx(id, p.date)]).filter(([, w]) => w)
   .map(([n, w]) => `${n}: ${skyText(w)}, up to ${Planner.deg(w.hi)}.`).join(" ");
+// the line on top of the quiz. How many questions there are depends on the forecast and on the food they have
+function introOf(p) {
+  const n = asked(p).length, sky = forecastLine(p);
+  return `${p.about ? p.about + " " : ""}${sky ? `The forecast for ${sky} ` : ""}Answer ${NUM[n] || n} questions and your answers pick the day.`;
+}
 // a day to plan: the city's quiz on that date, with a title and an intro
 function planFor(id) {
   const x = parseId(id), p = x && Planner.day(CITIES, x.city, x.date);
   if (!p) return null;
+  p.food = store.food[p.id] || [];
   setWeather(p);
-  const today = dayOf(now()), n = asked(p).length, sky = forecastLine(p);
+  const today = dayOf(now());
   p.day = dayName(p.date);
   p.title = p.date === today ? "How should today go?" : p.date === addDays(today, 1) ? "How should tomorrow go?" : `How should ${WEEKDAYS[dateOf(p.date).getDay()]} go?`;
-  p.intro = `${p.about ? p.about + " " : ""}${sky ? `The forecast for ${sky} ` : ""}Answer ${NUM[n] || n} questions and your answers pick the day.`;
+  p.intro = introOf(p);
   return p;
 }
 // the days already planned, as ids, and the one on a date (any city)
@@ -211,18 +219,55 @@ function hero(title, lede) { $("hTitle").textContent = title; $("hLede").textCon
 function showReplan(on) { if (replanBtn) replanBtn.hidden = !on; if (heroBand) heroBand.classList.toggle("can-replan", !!on); }
 const SIGN = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v2.5M12 10.5v3M12 18.5v3"/><path d="M5 5h11.5l3 2.75-3 2.75H5z"/><path d="M19 13.5H7.5l-3 2.5 3 2.5H19z"/></svg>`;
 
+/* food where they're staying: for which meals they have food. They say it for each day on its own, so it starts empty
+   and nothing is assumed. The choice is above the first question, and on the planned day next to how they get around.
+   With food for a meal, the planner keeps cafés and restaurants out of it and plans it at home (food in planner.js). */
+const MEALS = {breakfast: "Breakfast", brunch: "Brunch", lunch: "Lunch", dinner: "Dinner"};
+const joined = a => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
+const stayAt = () => plan.where || "at home";
+const nowMins = () => onDay() ? Planner.mins(clock(now())) : null;
+function foodBox() {
+  const list = plan.past ? [] : Planner.meals(plan, nowMins());
+  if (!list.length) return "";
+  return `<div class="foodbox"><p class="modehead" id="foodhead">Got food ${esc(stayAt())}?</p>
+    <p class="hint" id="foodhint">Tap the meals you have food for, and Bubutchki plans them ${esc(stayAt())} instead of sending you out.</p>
+    <div class="moods" role="group" aria-labelledby="foodhead" aria-describedby="foodhint">${list.map(m => `<button type="button" class="chip" data-food="${esc(m)}" aria-pressed="${Planner.has(plan, m)}">${esc(MEALS[m] || m)}</button>`).join("")}</div>
+    <p class="status" id="foodmsg" role="status"></p></div>`;
+}
+function keepFood(list) {
+  plan.food = Planner.meals(plan).filter(m => list.includes(m));
+  if (plan.food.length) store.food[plan.id] = plan.food; else delete store.food[plan.id];
+  persist();
+}
+const withMeal = (meal, on) => on ? plan.food.concat(meal) : plan.food.filter(m => m !== meal);
+
 function quiz() {
   showReplan(false);
   const rt = onDay() && store.retake[plan.id];
   hero(plan.title, rt ? (rt.keep.length ? "Answer again and Bubutchki plans the rest of your day from now. Anything that has started, or starts in the next few minutes, stays." : "Answer again and Bubutchki plans your day from now.") : plan.intro);
   drawBulbs(step); if (cat) cat.dataset.face = "open";
   if (!step) Object.assign(picks, plan.auto);
-  const list = asked(plan), qi = list[step], q = plan.questions[qi], show = Planner.answers(plan, q, onDay() ? Planner.mins(clock(now())) : null);
-  view.innerHTML = `<section class="wrap quiz">${step ? "" : dayLine()}<p class="qn">Question ${step + 1} of ${list.length}</p>
+  view.innerHTML = `<section class="wrap quiz">${step ? "" : dayLine() + foodBox()}<div id="qbox"></div>${step ? "" : leftOut()}</section>`;
+  question();
+  view.querySelectorAll("[data-food]").forEach(b => b.addEventListener("click", () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    F.tap(); b.setAttribute("aria-pressed", String(on)); keepFood(withMeal(b.dataset.food, on));
+    // some questions and answers are about meals out, so the first question and their number can change
+    plan.intro = introOf(plan); if (!rt) $("hLede").textContent = plan.intro;
+    drawBulbs(step); question();
+    $("foodmsg").textContent = plan.food.length ? `Noted: ${joined(plan.food)} ${stayAt()}.` : `Noted: no food ${stayAt()}.`;
+  }));
+}
+// the question he's at. Drawn again only if something in it changed, so a screen reader doesn't read it out for nothing
+function question() {
+  const list = asked(plan), qi = list[step], q = plan.questions[qi], show = Planner.answers(plan, q, nowMins()), box = $("qbox");
+  const html = `<p class="qn">Question ${step + 1} of ${list.length}</p>
     <h2 id="qh" tabindex="-1">${esc(q.q)}</h2>
-    <div class="ans">${show.map(i => [q.a[i], i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[qi] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
-    <div class="row">${step ? `<button type="button" class="link" id="back">Back to the last question</button>` : ""}</div>${step ? "" : leftOut()}</section>`;
-  view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
+    <div class="ans">${show.map(i => [q.a[i], i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[qi] === i ? "sel" : ""}">${esc(Planner.say(a, plan))}</button>`).join("")}</div>
+    <div class="row">${step ? `<button type="button" class="link" id="back">Back to the last question</button>` : ""}</div>`;
+  if (box.dataset.html === html) return;
+  box.innerHTML = html; box.dataset.html = html;
+  box.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
     picks[qi] = +b.dataset.i; cheer(); F.answer(step);
     // what he sees outside today counts from the next question on
     if (q.sky && onDay()) { store.sky[plan.id] = {sky: q.a[picks[qi]].sky || "", on: plan.date}; plan.sky = skySaid(plan); persist(); }
@@ -302,7 +347,7 @@ const runs = m => m ? `${Math.floor(m / 60)} h ${pad(m % 60)} min` : "";
 function planText(r) {
   const ch = lastChange(), off = ch ? dropped() : retakeDropped(), rt = !ch && onDay() && store.retake[plan.id];
   return `Our ${plan.day} in ${cityName(plan)}${ch ? ` (changed at ${ch.time})` : rt ? ` (new answers at ${rt.time})` : ""}, getting around ${modeNow().by}\n` + r.map((x, i) => { const rt = x.option.routes && i ? x.option.routes[r[i - 1].option.id] : null;
-      return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})${!x.extra && skippedNow().has(x.option.id) ? ", didn't happen" : ""}`; }).join("\n")
+      return `${x.option.at[x.slot]} ${x.option.name}${rt ? `: ${rt.title}` : ""}${x.option.film && filmNow() ? `: ${filmNow().title}` : ""} (${rt ? "loop from " + rt.from.split(",")[0] : x.option.where})${(foodNotes[x.slot] || {}).pack ? ", with our own lunch" : ""}${!x.extra && skippedNow().has(x.option.id) ? ", didn't happen" : ""}`; }).join("\n")
     + off.map(o => `\nOff the plan: ${offLine(o)}`).join("");
 }
 
@@ -361,7 +406,7 @@ function goBox(o, i, day) {
   return `<div class="go">${m.icon}<div><p class="lab">Getting there ${esc(m.by)}</p>${line ? `<p>${esc(line)}</p>` : ""}${link ? `<p>${link}</p>` : ""}</div></div>`;
 }
 
-const COUNT = ["No stops", "One stop", "Two stops", "Three stops", "Four stops", "Five stops"];
+const COUNT = ["No stops", "One stop", "Two stops", "Three stops", "Four stops", "Five stops", "Six stops", "Seven stops"];
 const LIVE = window.LIVE || {places: {}};
 const dateText = d => { const t = new Date(d + "T12:00:00"); return t.toLocaleDateString("en-GB", {day: "numeric", month: "long", ...(d.slice(0, 4) !== plan.date.slice(0, 4) ? {year: "numeric"} : {})}); };
 const said = list => `<b>${list.map(t => esc(String(t).replace(/\.$/, ""))).join("</b> and <b>")}</b>`;
@@ -373,7 +418,8 @@ const bagOn = () => !!CHALLENGES && plan.challenges !== false;
 function draw(o, slot) {
   const C = CHALLENGES, key = slot + ":" + o.id, bags = store.bag[plan.id] || (store.bag[plan.id] = {});
   const b = bags[key] || (bags[key] = {t: "", used: []});
-  const own = [].concat((C.place || {})[o.id] || [], ...[].concat(o.kind || []).map(k => (C.kind || {})[k] || []), (C.slot || {})[slot] || []), any = C.any || [];
+  // at home nobody orders from a menu, so a meal there leaves out the challenges for the time of day
+  const own = [].concat((C.place || {})[o.id] || [], ...[].concat(o.kind || []).map(k => (C.kind || {})[k] || []), (!o.kitchen && (C.slot || {})[slot]) || []), any = C.any || [];
   let left = own.filter(t => !b.used.includes(t));
   if (!left.length) left = any.filter(t => !b.used.includes(t));
   if (!left.length) { b.used = []; left = own.concat(any).filter(t => t !== b.t); }
@@ -390,12 +436,20 @@ function bagBox(o, slot) {
 /* a stop that didn't happen: from the day itself on, each stop can be marked, and it stops counting as done */
 const skippedNow = () => new Set(store.skipped[plan.id] || []);
 const markable = () => plan.date <= dayOf(now());
+// the lines about a meal they have food for when it isn't at home that day, by stop. Not on one that has already started
+let foodNotes = {};
+function noteFood(day) {
+  const nm = nowMins(), all = plan.past ? {} : Planner.foodLines(plan, day);
+  day.forEach(x => { if (nm != null && Planner.mins(x.option.at[x.slot]) <= nm) delete all[x.slot]; });
+  return (foodNotes = all);
+}
 function card(x, i, day) {
   const o = x.option, gone = !x.extra && skippedNow().has(o.id), lab = x.extra ? "Extra stop" : (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot;
   // the walk: the loop from wherever the car is parked after the stop before
   const m = modeNow(), rt = loopOf(o, i && day && day[i - 1] ? day[i - 1].option : null);
   const routeBox = rt ? `<div class="onnow"><p class="lab">Your loop</p><p class="ttl">${esc(rt.title)}</p><p>${esc(rt.path)}</p><p>${esc(rt.length)}. ${m.id === "car" ? "You end up back at the car." : "You end up back where you started."}</p></div>` : "";
-  const why = x.extra ? `You looked for <b>${esc(x.extra.q)}</b>.` : x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
+  const meal = o.kitchen ? (plan.slots.find(s => s.id === x.slot) || {}).meal : "", fd = foodNotes[x.slot];
+  const why = x.extra ? `You looked for <b>${esc(x.extra.q)}</b>.` : meal ? `You have food for ${esc(meal)}${x.reasons.length ? `, and you said ${said(x.reasons)}` : ""}.` : x.reasons.length ? `Because you said ${said(x.reasons)}.` : "It fits best with the rest of your day.";
   const badge = gone ? `<span class="badge soft">Didn't happen</span>` : x.extra ? `<span class="badge">Added</span>` : x.changed === "new" ? `<span class="badge">New</span>` : x.changed === "moved" ? `<span class="badge soft">New time</span>` : "";
   const warn = Planner.check(plan, o.id, o.at[x.slot]);
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
@@ -403,9 +457,10 @@ function card(x, i, day) {
   const fl = o.film ? filmNow() : null;
   const filmBox = !o.film ? "" : fl ? `<div class="onnow"><p class="lab">The film</p><p class="ttl">${esc(fl.title)}${fl.year ? ` (${esc(String(fl.year))})` : ""}</p>${fl.what ? `<p>${esc(fl.what)}</p>` : ""}${fl.mins ? `<p>${runs(fl.mins)}</p>` : ""}</div>${plan.film || !FILM_QUIZ ? "" : `<p class="more"><a href="#film">Pick a different film</a></p>`}`
     : FILM_QUIZ && FILMS.length ? `<p class="more"><a href="#film">Help me pick the film</a></p>` : "";
-  // a fact can be for part of the year (dates), for one way of getting around (mode) or for some weather
+  // a fact can be for part of the year (dates), for one way of getting around (mode), for some weather, or for when
+  // they have food for a meal or don't (food, eatOut)
   const fits = n => !plan.past && Planner.wx(n.at, plan.date) && !Planner.weatherNo(n, plan);
-  const facts = (o.facts || []).filter(f => typeof f === "string" || ((!f.dates || Planner.during(plan.date, f.dates)) && (!f.mode || f.mode === m.id) && (!f.weather || fits(f.weather)))).map(f => typeof f === "string" ? f : f.t)
+  const facts = (o.facts || []).filter(f => typeof f === "string" || ((!f.dates || Planner.during(plan.date, f.dates)) && (!f.mode || f.mode === m.id) && (!f.weather || fits(f.weather)) && Planner.foodOk(f, plan))).map(f => typeof f === "string" ? f : f.t)
     .concat(o.film && !fl && !(FILM_QUIZ && FILMS.length) ? ["You pick the film together"] : [])
     .concat(o.needsFree && freeNow(o, o.at[x.slot]) ? [`${o.at[x.slot]} was still free when Bubutchki checked at ${checkedAt()}`] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
@@ -413,7 +468,8 @@ function card(x, i, day) {
     <article class="card"><p class="slot">${esc(lab)}${badge}</p><h3>${esc(o.name)}</h3><p class="where">${esc(rt ? (m.id === "car" ? "Starts and ends where you parked, at " : "Starts and ends at ") + rt.from : o.where)}</p>
     ${goBox(o, i, day)}
     ${warn ? `<p class="warn"><b>Heads up:</b> ${esc(warn)} Tap the signpost at the top to change this stop.</p>` : ""}
-    <p>${esc(o.pitch)}</p>${onNow}${filmBox}${routeBox}
+    ${fd ? `<div class="onnow"><p class="lab">${esc(MEALS[fd.meal])}</p><p>${esc(fd.t)}</p></div>` : ""}
+    <p>${esc(Planner.say(o, plan, "pitch"))}</p>${onNow}${filmBox}${routeBox}
     <ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${esc(o.link.text)}</a></p>` : ""}
     ${bagBox(o, x.slot)}
@@ -487,7 +543,8 @@ const short = o => o.name.replace(/^(Breakfast|Brunch|Cake|Kaiserschmarrn|Pastri
 function findHits(q, day) {
   const T = searchTerms(q);
   if (!T.raw.length) return {T, hits: []};
-  const P = Planner.prepare(plan), ids = day.map(x => x.option.id), nowM = onDay() ? Planner.mins(clock(now())) : null;
+  // whoever looks for a restaurant gets one, even with food for that meal (wide)
+  const free = {...plan, wide: true}, P = Planner.prepare(free), ids = day.map(x => x.option.id), nowM = onDay() ? Planner.mins(clock(now())) : null;
   const soon = nowM == null ? -1 : Math.ceil((nowM + 20) / 15) * 15;
   const cur = (done || []).map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, pairWhy: x.pairWhy, done: Planner.mins(x.option.at[x.slot]) < soon}));
   const hits = [], EXTRAS = extrasNow();
@@ -502,7 +559,7 @@ function findHits(q, day) {
     const close = gap && gap.prev && o.near && o.near[gap.prev.id];
     if (gap) return void hits.push({kind: "extra", o, score: score + 1 + (close ? 4 : 0), gap, close});
     if (EXTRAS.includes(o)) return;
-    const next = Planner.swapIn(plan, picks, cur, o.id, nowM);
+    const next = Planner.swapIn(free, picks, cur, o.id, nowM);
     if (next) hits.push({kind: "swap", o: (next.find(x => x.option.id === o.id) || {}).option || o, score, next});
   });
   hits.sort((a, b) => b.score - a.score);
@@ -559,7 +616,7 @@ function result() {
   hero("Your " + plan.day, ch ? `Changed at ${ch.time}. The new stops are marked.` : rt ? `New answers at ${rt.time}.` : "This is the day your answers picked.");
   drawBulbs(nq()); if (cat) cat.dataset.face = "happy";
   const top = ch
-    ? `<div class="note"><p><b>Change of plans.</b> ${ch.search ? `You looked for <b>${esc(ch.search)}</b> and picked ${esc(ch.pick)}.` : `You said ${said(ch.moods)}.`}</p>
+    ? `<div class="note"><p><b>${ch.food ? `Food ${esc(stayAt())}.` : "Change of plans."}</b> ${ch.food ? (ch.food.on ? `You have food for ${esc(ch.food.meal)}, so Bubutchki planned around it.` : `No food for ${esc(ch.food.meal)} any more, so Bubutchki planned that meal out again.`) : ch.search ? `You looked for <b>${esc(ch.search)}</b> and picked ${esc(ch.pick)}.` : `You said ${said(ch.moods)}.`}</p>
         ${off.map(o => `<p>Off the plan now: ${esc(o.name)} (${esc(o.booked.note || "booked")}). Cancel the booking if you can.</p>`).join("")}
         <p>If you feel different again, tap the signpost ${SIGN} at the top.</p>
         <button type="button" class="link" id="undo">Undo this change</button></div>`
@@ -569,13 +626,17 @@ function result() {
         <button type="button" class="link" id="unretake">Go back to the day before</button></div>`
     : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
   const m = modeNow(), shown = withExtras(r), modes = modesNow();
+  noteFood(shown);
+  // the day's note is about restaurants, so it goes when dinner is where they're staying
+  const dinnerIn = Planner.has(plan, "dinner") && !r.some(x => x.option.eats && (plan.slots.find(s => s.id === x.slot) || {}).meal === "dinner");
   const hint = markable() ? `<p class="lead">Left something out? Tap "We didn't do this" on it. It won't count as done, so it can come up on another day.</p>` : "";
-  view.innerHTML = `<section class="wrap">${dayLine()}${weatherNote()}${plan.note ? `<div class="note daynote"><p>${esc(plan.note)}</p></div>` : ""}${top}${hint}
+  view.innerHTML = `<section class="wrap">${dayLine()}${weatherNote()}${plan.note && !dinnerIn ? `<div class="note daynote"><p>${esc(plan.note)}</p></div>` : ""}${top}${hint}
     <form class="find" id="find" role="search"><label class="modehead" for="q">Looking for something?</label>
       <div class="findrow"><input id="q" type="search" placeholder="Like sweet, museum or walk" autocomplete="off" enterkeyhint="search"><button type="submit" class="btn gold">Find</button></div></form>
     <div id="found"></div>
     <p class="modehead" id="modehead">How are you getting around?</p>
     <div class="modes${modes.length === 2 ? " two" : ""}" role="group" aria-labelledby="modehead">${modes.map(x => `<button type="button" aria-pressed="${x.id === m.id}" data-mode="${x.id}">${x.icon}<span>${esc(x.label)}</span></button>`).join("")}</div>
+    ${foodBox()}
     <ol class="route" id="route">${shown.map(card).join("")}</ol>
     <p class="status" id="status" role="status">${esc(saveMsg)}</p>
     <div class="row"><button type="button" class="btn gold" id="send">${inClaude ? "Copy this day" : ch || rt ? "Share the new plan" : "Share this day"}</button><button type="button" class="btn" id="again">${onDay() ? "Take the quiz again" : "Start over"}</button></div>
@@ -611,6 +672,7 @@ function result() {
     view.querySelectorAll(".modes button").forEach(y => y.setAttribute("aria-pressed", String(y === b)));
     $("route").innerHTML = shown.map(card).join(""); bags();
   }));
+  view.querySelectorAll("[data-food]").forEach(b => b.addEventListener("click", () => foodOnDay(b.dataset.food, b.getAttribute("aria-pressed") !== "true")));
   $("again").addEventListener("click", () => {
     F.tap();
     // on the day itself the quiz plans only what's ahead: stops already started stay, and the day before is
@@ -618,11 +680,11 @@ function result() {
     if (onDay()) {
       // what has started, or starts too soon to change (the planner starts nothing new in the next 20 minutes)
       const soon = Math.ceil((Planner.mins(clock(now())) + 20) / 15) * 15;
-      store.retake[plan.id] = {keep: pack(r.filter(x => Planner.mins(x.option.at[x.slot]) < soon)), before: pack(r), picks: picks.slice(), auto: store.auto[plan.id] || {}, time: clock(now())};
+      store.retake[plan.id] = {keep: pack(r.filter(x => Planner.mins(x.option.at[x.slot]) < soon)), before: pack(r), picks: picks.slice(), auto: store.auto[plan.id] || {}, food: plan.food.slice(), time: clock(now())};
     } else { delete store.retake[plan.id]; delete store.film[plan.id]; delete store.extras[plan.id]; delete store.skipped[plan.id]; }
     picks = []; step = 0; done = null; saveMsg = ""; plan.unsaid = {};
     delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; delete store.auto[plan.id]; delete store.sky[plan.id]; persist();
-    setWeather(plan);
+    setWeather(plan); plan.intro = introOf(plan);
     quiz(); window.scrollTo({top: 0});
   });
   const unretake = $("unretake");
@@ -633,7 +695,8 @@ function result() {
   const undo = $("undo");
   if (undo) undo.addEventListener("click", () => {
     F.back();
-    const list = store.changes[plan.id] || []; list.pop(); if (!list.length) delete store.changes[plan.id]; persist();
+    const list = store.changes[plan.id] || [], last = list.pop(); if (!list.length) delete store.changes[plan.id]; persist();
+    if (last && last.food) keepFood(withMeal(last.food.meal, !last.food.on));
     done = currentDay(); saveMsg = ""; result();
   });
 }
@@ -641,7 +704,46 @@ function result() {
 // back to the day he had before he took the quiz again
 function dayBefore(rt) {
   store.days[plan.id] = rt.before; store.last[plan.id] = rt.picks; store.auto[plan.id] = plan.unsaid = rt.auto || {};
-  picks = rt.picks.slice(); delete store.retake[plan.id]; persist();
+  picks = rt.picks.slice(); delete store.retake[plan.id]; keepFood(rt.food || []);
+}
+
+/* food for a meal, said or taken back on a day that's already planned. Only that meal changes (refood in planner.js),
+   with an undo like any other change. The page stays where it is, and what changed is said right under the choice. */
+function foodOnDay(meal, on) {
+  const was = done, nm = nowMins(), soon = nm == null ? -1 : Math.ceil((nm + 20) / 15) * 15;
+  const start = x => Planner.mins(x.option.at[x.slot]), key = d => d.map(x => [x.slot, x.option.id, x.option.at[x.slot]].join()).join(";");
+  const cur = was.map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, pairWhy: x.pairWhy, done: start(x) < soon}));
+  const busy = withExtras(was).filter(x => x.extra).map(x => [start(x), start(x) + (x.option.stay || 120)]);
+  keepFood(withMeal(meal, on));
+  const next = Planner.refood(plan, picks, cur, meal, nm, busy), changed = !!next && key(next) !== key(was);
+  if (changed) {
+    (store.changes[plan.id] || (store.changes[plan.id] = [])).push({day: pack(next), moods: [], time: clock(now()), at: Date.now(), food: {meal, on}});
+    done = next; persist();
+    record({change: `${on ? "Food" : "No more food"} ${stayAt()} for ${meal}`, off: dropped().map(o => o.name)}, "Saving the new plan...", "Saved.", "The new plan is saved on this phone.");
+    F.done(); cheer();
+  } else F.tap();
+  const spotOf = () => { const b = view.querySelector(`[data-food="${meal}"]`); return b ? b.getBoundingClientRect().top : 0; }, y = spotOf();
+  view.setAttribute("aria-live", "off");   // only the line below gets read out, not the whole day again
+  result();
+  window.scrollBy(0, spotOf() - y);
+  const b = view.querySelector(`[data-food="${meal}"]`); if (b) b.focus({preventScroll: true});
+  const text = !next ? "Nothing else fits at this time of day, so your day stays as it is." : foodSaid(meal, on, was, changed ? next : was);
+  setTimeout(() => { const s = $("foodmsg"); if (s) s.textContent = text; }, 100);
+  setTimeout(() => view.setAttribute("aria-live", "polite"), 900);
+}
+// what that did to the day, in words
+function foodSaid(meal, on, was, day) {
+  const parts = [], at = x => `${x.option.about ? "at about" : "at"} ${x.option.at[x.slot]}`;
+  day.forEach(x => {
+    const w = was.find(y => y.slot === x.slot);
+    if (!w) parts.push(`${x.option.name} is in your day now, ${at(x)}.`);
+    else if (w.option.id !== x.option.id) parts.push(`${x.option.name} ${at(x)}, instead of ${w.option.name}.`);
+    else if (w.option.at[w.slot] !== x.option.at[x.slot]) parts.push(`${short(x.option)} moves to ${x.option.at[x.slot]}.`);
+  });
+  was.forEach(w => { if (!day.some(x => x.slot === w.slot)) parts.push(`${w.option.name} is off your day.`); });
+  const line = on && Object.keys(foodNotes).find(k => foodNotes[k].meal === meal), stop = line && day.find(x => x.slot === line);
+  if (stop) parts.push(`${foodNotes[line].t} It's on the card for ${stop.option.name}.`);
+  return parts.join(" ") || (on ? "Noted. Your day already fits that." : "Noted. Nothing in your day changes.");
 }
 
 /* change of plans: how he feels now decides what happens to the stops that are still ahead */
@@ -787,6 +889,9 @@ async function finish() {
   const sky = Planner.auto(plan);
   Object.keys(plan.auto).forEach(i => { if (sky[i] != null) plan.auto[i] = sky[i]; picks[i] = plan.auto[i]; });
   plan.unsaid = {...plan.auto};
+  // questions he didn't get, or answers about a meal out that he now has food for, don't count
+  const got = asked(plan);
+  picks = plan.questions.map((q, i) => plan.auto[i] != null || (got.includes(i) && picks[i] != null && Planner.foodOk(q.a[picks[i]], plan)) ? picks[i] : null);
   const rt = onDay() && store.retake[plan.id];
   const day = Planner.best(plan, picks, onDay() ? {now: Planner.mins(clock(now())), keep: rt ? rt.keep : []} : {});
   if (!day.length || (rt && day.every(x => rt.keep.some(k => k.id === x.option.id)))) {
@@ -797,7 +902,8 @@ async function finish() {
   }
   done = day;
   store.last[plan.id] = picks.slice(); store.days[plan.id] = pack(done); delete store.changes[plan.id]; store.auto[plan.id] = plan.unsaid; persist();
-  record({answers: picks.map((ai, qi) => ({q: plan.unsaid[qi] != null ? "From the forecast:" : plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))},
+  record({answers: (plan.food.length ? [{q: `Food ${stayAt()}:`, a: joined(plan.food)}] : [])
+      .concat(picks.map((ai, qi) => ai == null ? null : {q: plan.unsaid[qi] != null ? "From the forecast:" : plan.questions[qi].q, a: Planner.say(plan.questions[qi].a[ai], plan)}).filter(Boolean))},
     "Saving your day...", "Saved.", "Your day is saved on this phone.");
   result(); F.done(); window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
 }
@@ -847,8 +953,9 @@ async function saved() {
 
 function restore() {
   const last = store.last[plan.id];
-  // answers saved before a question was added at the end still count; the new question just has no answer
-  if (Array.isArray(last) && last.length && last.length <= plan.questions.length && last.every((a, i) => plan.questions[i].a[a])) {
+  // answers saved before a question was added at the end still count; the new question just has no answer, and neither
+  // has one he didn't get (null)
+  if (Array.isArray(last) && last.some(a => a != null) && last.length <= plan.questions.length && last.every((a, i) => a == null || plan.questions[i].a[a])) {
     picks = last.slice(); plan.unsaid = store.auto[plan.id] || {};
     const sky = Planner.auto(plan); Object.keys(plan.unsaid).forEach(i => { if (sky[i] != null) picks[i] = sky[i]; });
     done = currentDay();
@@ -984,7 +1091,7 @@ function stopsOf(id) {
   return [did.join(", "), not.length ? `Didn't happen: ${not.join(", ")}` : ""].filter(Boolean).join(". ");
 }
 function forget(id) {
-  ["last", "days", "changes", "film", "bag", "retake", "mode", "extras", "skipped", "auto", "sky"].forEach(k => delete store[k][id]); persist();
+  ["last", "days", "changes", "film", "bag", "retake", "mode", "extras", "skipped", "auto", "sky", "food"].forEach(k => delete store[k][id]); persist();
   if (plan && plan.id === id) { plan = null; done = null; picks = []; step = 0; }
 }
 const ARROW = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;

@@ -44,6 +44,11 @@
        what: "sledding"   how the reason names it, as in "too mild for sledding". A lift starts with "the", like
                      "the gondola", and then the reason for wind is that it may not run
      A fact can have weather too, and then only shows while it fits. There, frost: true means it freezes or snows.
+   - eats: true for a café or restaurant you go to for a meal (breakfast, lunch or dinner). When they have food for that
+     meal where they're staying, the quiz leaves it out. In a slot without a meal, like cake in the afternoon, it stays.
+   - kitchen: true for a meal at home that only comes up when they have food for it. home: true for anything at home.
+   - alt: {food: "dinner", pitch: "..."}: another pitch when they have food for dinner.
+   - A fact can be {t, eatOut: "dinner"} to show only without food for dinner, or {t, food: "dinner"} only with it.
    - routes: {id: {title, from, start, via, path, length}} for a place that depends on the stop before it, like the walk.
      start and via are what Google Maps gets to draw the loop.
      It only comes up after one of those stops, and the card shows that stop's route. Every route is a loop
@@ -66,6 +71,12 @@
      needs: "id" (or a list) on an answer hides it on days when none of those places can come up, because of the
      weather, the season or the time. sky: a spot, on a question, lets the forecast answer it for a later day; its
      answers say which sky they mean (sky: "clear", "cloud" or "snow").
+   - where: how the cards call the place they're staying ("at the flat"). The food they have there is something they say
+     themselves for each day; the app never assumes it. For that a slot has meal: the meal that falls into it. The slot
+     with kitchen: true (lunch) only exists on days when they have food for it. A question or an answer with
+     eatOut: "dinner" is left out when they have food for dinner, one with food: "dinner" only comes up then, and
+     alt: {food: "lunch", t: "..."} gives an answer other words. pos: where a question comes in the quiz, if it isn't
+     its place in the list. slot: on the day itself, a question isn't asked any more when that part of the day is over.
    - spots: where the forecast is needed, as {id: {name, lat, lon, m}}, m being the height in metres. show: the
      spots whose forecast is shown above the day.
    - bookings: tables you've reserved, by date: {"2027-01-15": {pussers: {slot: "evening", at: "20:15",
@@ -83,32 +94,44 @@
 
 window.PLACES = [
   // Brunch
-  {id: "keko", slots: ["brunch"], at: {brunch: "10:00"}, stay: 150, name: "Turkish brunch at Keko", where: "Mariahilfplatz, Au", maps: "Keko, Mariahilfplatz, München",
+  {id: "keko", eats: true, slots: ["brunch"], at: {brunch: "10:00"}, stay: 150, name: "Turkish brunch at Keko", where: "Mariahilfplatz, Au", maps: "Keko, Mariahilfplatz, München",
    pitch: "A family-run Turkish restaurant since 1989. On weekends the whole table fills with börek, meze, spreads and eggs made to order, and you can keep going back for more.",
    facts: ["All you can eat for €23.90 per person", "Brunch runs 10:00 to 14:00"],
    open: {days: ["sat", "sun"], hours: {other: ["10:00", "14:00"]}},
    tags: {hearty: 3, sharing: 3, value: 3, near: 3, lively: 1, adventurous: 1}},
-  {id: "ya", slots: ["brunch"], at: {brunch: "11:30"}, stay: 150, name: "Dim sum brunch at Ya", where: "Leopoldstraße 42, Schwabing", maps: "Ya The Mandarin Room, Leopoldstraße 42, München",
+  {id: "ya", eats: true, slots: ["brunch"], at: {brunch: "11:30"}, stay: 150, name: "Dim sum brunch at Ya", where: "Leopoldstraße 42, Schwabing", maps: "Ya The Mandarin Room, Leopoldstraße 42, München",
    pitch: "A Cantonese dim sum brunch. Nobody queues at a buffet: the kitchen keeps sending small dishes to the table and everyone shares. Many dishes come in a meat and a vegetarian version.",
    facts: ["€49.90 per person, with a glass of Crémant, juice, tea and coffee", "Runs 11:30 to 14:30"],
    open: {days: ["sat", "sun"], hours: {other: ["11:30", "14:30"]}},
    tags: {adventurous: 3, sharing: 3, treat: 2, calm: 1, far: 1}},
-  {id: "fraeulein", slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, name: "Brunch at Café Fräulein", where: "Frauenstraße 11, by the Viktualienmarkt", maps: "Café Fräulein, Frauenstraße 11, München",
+  {id: "fraeulein", eats: true, slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, name: "Brunch at Café Fräulein", where: "Frauenstraße 11, by the Viktualienmarkt", maps: "Café Fräulein, Frauenstraße 11, München",
    pitch: "The little vintage café with the cinnamon buns. Everything is homemade, breakfast comes on tiered stands, and the buns come from their own bakery.",
    facts: ["Opens at 10:00", "Small, with only a few tables"],
    open: {hours: {other: ["10:00"]}},
    tags: {cozy: 3, sweet: 3, calm: 2, central: 3, value: 1, hearty: -1}},
-  {id: "puck", slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, name: "Breakfast at Café Puck", where: "Türkenstraße 33, Maxvorstadt", maps: "Café Puck, Türkenstraße 33, München",
+  {id: "puck", eats: true, slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, name: "Breakfast at Café Puck", where: "Türkenstraße 33, Maxvorstadt", maps: "Café Puck, Türkenstraße 33, München",
    pitch: "A wood-panelled Maxvorstadt classic with a long breakfast menu: Weißwurst with Brezn, the Puck plate of three fried eggs, bacon, Julius Brantner sourdough and fried potatoes, eggs Benedict on weekends, and brioche French toast.",
    facts: ["Open from 9:00, breakfast served until 18:00", "Most breakfasts cost about €8 to €16"],
    open: {hours: {other: ["09:00", "18:00"]}},
    tags: {hearty: 3, classic: 3, cozy: 2, value: 2, central: 3, sweet: 1, calm: 1}},
-  {id: "boulangerie", slots: ["brunch"], at: {brunch: "09:30"}, stay: 75, about: true, name: "Breakfast at the Münchner Boulangerie", where: "Bauerstraße 1, Schwabing", maps: "Münchner Boulangerie, Bauerstraße 1, München",
+  {id: "boulangerie", eats: true, slots: ["brunch"], at: {brunch: "09:30"}, stay: 75, about: true, name: "Breakfast at the Münchner Boulangerie", where: "Bauerstraße 1, Schwabing", maps: "Münchner Boulangerie, Bauerstraße 1, München",
    pitch: "A little Parisian bakery and café: croissants, pains au chocolat and tarts baked in house, with proper coffee. Breakfast the French way.",
    facts: ["Open Sundays 8:00 to 17:00", "It's small, so if every seat is taken, take the croissants along on a walk"],
    // the shop is open until 17:00 at weekends, but breakfast there only makes sense in the morning
    open: {hours: {sat: ["08:00", "12:30"], sun: ["08:00", "12:30"], other: ["07:00", "12:30"]}},
    tags: {sweet: 3, cozy: 3, calm: 2, value: 1, classic: 1, far: 1, hearty: -2}},
+
+  // At home, only on a day when they say they have food for it
+  {id: "home-brunch", home: true, kitchen: true, slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, about: true, kind: "kitchen",
+   name: "Brunch at home", where: "Home",
+   pitch: "Everything good from your own kitchen on the table at once, coffee the way you like it, and nobody waiting for your seats.",
+   facts: ["Nothing to book"],
+   tags: {cozy: 1, calm: 1, value: 1}},
+  {id: "home-dinner", home: true, kitchen: true, slots: ["evening"], at: {evening: "18:30"}, stay: 120, about: true, kind: "cooking",
+   name: "Dinner at home", where: "Home",
+   pitch: "Cook what you've got, put some music on and set the table properly. No booking, no queue, and you can stay in your socks.",
+   facts: ["Nothing to book"],
+   tags: {cook: 4, homebody: 2, cozy: 2, calm: 1, value: 2, hearty: 1}},
 
   // Afternoon and evening
   {id: "tollwood", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 180, about: true, kind: "market", name: "Tollwood winter festival", where: "Theresienwiese", maps: "Tollwood Winterfestival, Theresienwiese, München",
@@ -215,7 +238,7 @@ window.PLACES = [
    facts: ["Open every day 9:00 to 17:00", {t: "U4 or U5 to Schwanthalerhöhe", mode: "transit"}],
    open: {hours: {other: ["09:00", "17:00"]}, closedOn: ["01-01", "05-01", "11-01", "12-24", "12-25", "12-31", "2027-02-09", "2027-03-26"]},
    tags: {curious: 2, clever: 3, playful: 1, indoors: 2, calm: 1}},
-  {id: "nap", slots: ["afternoon"], at: {afternoon: "15:00"}, stay: 180, about: true, name: "Slow afternoon at home", where: "Home",
+  {id: "nap", home: true, slots: ["afternoon"], at: {afternoon: "15:00"}, stay: 180, about: true, name: "Slow afternoon at home", where: "Home",
    pitch: "Head home, put the kettle on and do nothing at all for a while.",
    facts: ["A good moment for the next chapter of Lupin", "Café Fräulein sells its cinnamon buns until 18:00, if you pass the Viktualienmarkt"],
    tags: {homebody: 3, cozy: 2, sweet: 1, calm: 1}},
@@ -277,7 +300,7 @@ window.PLACES = [
    link: {href: "https://krimi-trails.de/produkt/krimi-trail-muenchen-maxvorstadt/", text: "Get the case"},
    open: {hours: {other: ["09:00", "20:30"]}, periods: [{dates: [["11-01", "02-28"]], hours: {other: ["09:00", "16:30"]}}]},
    tags: {mystery: 3, heist: 1, games: 2, story: 1, clever: 1, outdoors: 2, active: 1, value: 1}},
-  {id: "vazi", slots: ["evening"], at: {evening: "19:00"}, stay: 120, name: "Georgian dinner at VAZI", where: "Valleystraße 28, Sendling", maps: "VAZI, Valleystraße 28, München",
+  {id: "vazi", eats: true, slots: ["evening"], at: {evening: "19:00"}, stay: 120, name: "Georgian dinner at VAZI", where: "Valleystraße 28, Sendling", maps: "VAZI, Valleystraße 28, München",
    pitch: "Khinkali dumplings, cheese-filled khachapuri, grilled skewers and Georgian wine, shared across the table.",
    facts: ["Open Sundays from 12:30", "Georgian cooking uses a lot of coriander, so ask for dishes without it"],
    open: {hours: {sun: ["12:30"]}},
@@ -288,7 +311,7 @@ window.PLACES = [
    open: {hours: {other: ["18:00", "02:00"]}},
    tags: {cocktails: 3, classic: 3, treat: 2, cozy: 1, central: 1, lively: 1}},
   // Takumi's chicken and vegan branch moved from the Viktualienmarkt to Buttermelcherstraße 17. Hours checked for Sundays only.
-  {id: "takumi", slots: ["evening"], at: {evening: "18:00"}, stay: 90, about: true, name: "Ramen at Takumi", where: "Buttermelcherstraße 17, by the Gärtnerplatz", maps: "Takumi Chicken & Vegan, Buttermelcherstraße 17, München",
+  {id: "takumi", eats: true, slots: ["evening"], at: {evening: "18:00"}, stay: 90, about: true, name: "Ramen at Takumi", where: "Buttermelcherstraße 17, by the Gärtnerplatz", maps: "Takumi Chicken & Vegan, Buttermelcherstraße 17, München",
    pitch: "Sapporo ramen from Takumi's chicken and vegan kitchen: no pork, a vegan creamy tantan and miso ramen, chicken paitan, and gyoza on the side. Big steaming bowls for a cold night.",
    facts: ["No reservations, so go early to skip the queue", "Open Sundays from 12:00 to about 21:00",
      "Ask for no coriander if a bowl comes with it"],
@@ -297,9 +320,10 @@ window.PLACES = [
    tags: {hearty: 3, cozy: 2, value: 2, adventurous: 1, indoors: 1, calm: 1}},
   // The quiz can pick it for the evening. In the afternoon it only comes up when he swaps it in during a change of plans.
   // Which film is decided on the day, with the film questions below (or set one in the plan).
-  {id: "filmnight", slots: ["afternoon", "evening"], at: {afternoon: "13:00", evening: "18:30"}, stay: 150, about: true, swapOnly: ["afternoon"], film: true, kind: "film",
+  {id: "filmnight", home: true, slots: ["afternoon", "evening"], at: {afternoon: "13:00", evening: "18:30"}, stay: 150, about: true, swapOnly: ["afternoon"], film: true, kind: "film",
    name: "A film at home", where: "Home",
    pitch: "Head home, get the blankets out and put on a film.",
+   alt: {food: "dinner", pitch: "Head home, cook what you've got, take the plates to the sofa and put on a film."},
    facts: ["Nothing to book"],
    tags: {film: 3, homebody: 2, cozy: 1, calm: 1},
    slotTags: {evening: {film: 3, homebody: 3, cozy: 2, calm: 1, value: 1}}}
@@ -441,19 +465,19 @@ window.MOODS = [
 // the Christmas season, for the questions and answers that only make sense then
 var WINTER = [["11-15", "01-06"]];
 window.CITIES = {munich: {
-  name: "Munich",
+  name: "Munich", where: "at home",
   places: window.PLACES, pairs: window.PAIRS,
-  slots: [{id: "brunch", label: "Brunch"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening"}],
+  slots: [{id: "brunch", label: "Brunch", meal: "brunch"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening", meal: "dinner"}],
   taste: {oldmasters: -1, conceptual: -1, clever: 1},
   bookings: {"2026-12-20": {pussers: {slot: "evening", at: "20:15", note: "Table booked for 20:15"}}},
 
   questions: [
-    {q: "How hungry are you this morning?", a: [
+    {q: "How hungry are you this morning?", eatOut: "brunch", a: [
       {t: "Starving. Bring all the food.", tags: {hearty: 3, value: 1}},
       {t: "Hungry, but make it special.", tags: {adventurous: 2, treat: 2}},
       {t: "Coffee first, then we'll see.", tags: {cozy: 2, calm: 1, sweet: 1}},
       {t: "I could live on cake today.", tags: {sweet: 3, cozy: 1}}]},
-    {q: "Pick a table.", a: [
+    {q: "Pick a table.", eatOut: "brunch", a: [
       {t: "Lots of small plates in the middle", tags: {sharing: 3}},
       {t: "A buffet I can keep going back to", tags: {hearty: 2, festive: 1}},
       {t: "A corner table in a café with history", tags: {cozy: 3, calm: 1, classic: 2}},
@@ -474,16 +498,17 @@ window.CITIES = {munich: {
       {t: "Lie down somewhere warm", tags: {homebody: 3, cozy: 1}},
       {t: "Get moving. Properly.", tags: {active: 4, outdoors: 1}}]},
     {q: "How should the day end?", a: [
-      {t: "Dinner out with a glass of wine", tags: {wine: 3, sharing: 1}},
+      {t: "Dinner out with a glass of wine", eatOut: "dinner", tags: {wine: 3, sharing: 1}},
       {t: "A proper cocktail somewhere classic", tags: {cocktails: 3, classic: 1, treat: 1}},
       {t: "Outside by a fire, late", tags: {fire: 3, alternative: 1}},
       {t: "On the couch with a good film", tags: {homebody: 3, cozy: 1, film: 2}},
-      {t: "Right in the middle of the lights and noise", tags: {lively: 2, festive: 1}}]},
+      {t: "Right in the middle of the lights and noise", tags: {lively: 2, festive: 1}},
+      {t: "Cooking together at home", food: "dinner", tags: {cook: 6, cozy: 1}}]},
     {q: "Budget mood?", a: [
       {t: "Keep it sensible", tags: {value: 3}},
       {t: "Treat us.", tags: {treat: 3}},
       {t: "Whatever, surprise me", tags: {adventurous: 1, treat: 1}}]},
-    {q: "How far would you go for a good brunch?", a: [
+    {q: "How far would you go for a good brunch?", eatOut: "brunch", a: [
       {t: "Across the whole city", tags: {far: 2, adventurous: 1}},
       {t: "Somewhere central is fine", tags: {central: 2}},
       {t: "As close to home as possible", tags: {near: 3}}]},
@@ -608,6 +633,9 @@ window.CHALLENGES = {
     vazi: ["Order one dish neither of you can pronounce, and ask for it without coriander."],
     takumi: ["Each of you orders the other's bowl. No vetoes.", "Guess what's in the other one's broth from one spoonful."],
     boulangerie: ["Each of you picks a pastry for the other. The other guesses what it is from the first bite."],
+    "home-brunch": ["Each of you makes one plate for the other. No peeking until it's on the table."],
+    "home-dinner": ["One of you cooks, the other may only say yes, chef. Swap after ten minutes.",
+      "Name tonight's dinner and announce it like the head waiter of a grand hotel."],
     walk: ["Plan your dream house out loud, room by room, until you're back where you started.",
       "Each of you hums a song that fits this walk. The other has to guess it."],
     nap: ["Read the next chapter of Lupin aloud, taking turns every page.",
@@ -673,47 +701,58 @@ window.AOSTA = [
   {id: "ao-breakfast", home: true, again: true, slots: ["breakfast"], at: {breakfast: "09:00"}, stay: 45, about: true, kind: "breakfast", drive: 0,
    name: "Breakfast at the flat", where: "Where you're staying",
    pitch: "Coffee from the moka pot, bread and jam, and the day ahead over a second cup.",
-   facts: ["Nothing to book", {t: "Shops are shut today, so buy breakfast the day before", dates: [["12-25", "12-26"], ["01-01", "01-01"]]}],
+   facts: ["Nothing to book", {t: "Shops are shut today, so buy breakfast the day before", eatOut: "breakfast", dates: [["12-25", "12-26"], ["01-01", "01-01"]]}],
    tags: {pyjamas: 4, homebody: 1, calm: 1, value: 2}},
+  // lunch and dinner at the flat, only on a day when they say they have food for it
+  {id: "ao-lunch", home: true, kitchen: true, again: true, slots: ["lunch"], at: {lunch: "12:30"}, stay: 60, about: true, kind: "kitchen", drive: 0,
+   name: "Lunch at the flat", where: "Where you're staying",
+   pitch: "Whatever you've got in the kitchen, at your own table and in your own time. No menu, no bill, and nobody needs the table back.",
+   facts: ["Nothing to book"],
+   tags: {calm: 1, cozy: 1, value: 1}},
+  {id: "ao-dinner", home: true, kitchen: true, again: true, slots: ["evening"], at: {evening: "19:00"}, stay: 105, about: true, kind: "cooking", drive: 0,
+   name: "Dinner at the flat", where: "Where you're staying",
+   pitch: "Cook what you've got, put some music on and set the table properly. No booking, no parking, and you can stay in your socks.",
+   facts: ["Nothing to book"],
+   tags: {cook: 4, homebody: 2, cozy: 2, calm: 2, value: 2, hearty: 1}},
   {id: "ao-slow", home: true, again: true, slots: ["breakfast"], at: {breakfast: "09:00"}, stay: 180, about: true, kind: "home", drive: 0,
    name: "A slow morning", where: "Where you're staying",
    pitch: "No alarm and no plans until lunch. Sleep in, have breakfast whenever, read the next chapter of Lupin together, or do a page of the puzzle book.",
    facts: ["Nothing to book"],
    open: {hours: {other: ["07:00", "14:30"]}},
    tags: {sleepin: 4, homebody: 2, calm: 2, cozy: 1, active: -2}},
-  {id: "ao-mafrica", slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-mafrica", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "Pasticceria Mafrica", where: "Via de Tillier 38, in the old town", maps: "Pasticceria Mafrica, Via Jean Baptiste de Tillier 38, Aosta",
    pitch: "A family pastry shop and bar in the middle of the old town, one of the four bars in Aosta that Gambero Rosso says not to miss. Strong espresso, butter croissants, krapfen, kipferl and pain au chocolat, and upstairs a little room with a big window onto the mountains. Across the street, at number 31, the same family has a chocolate shop and gelateria.",
    facts: ["Two Torte, the second highest mark, in Gambero Rosso's guide to Italy's pastry shops", "Its holiday opening hours weren't published, so check before you go"],
    tags: {coffee: 4, sweet: 2, classic: 2, views: 1, town: 1},
    slotTags: {afternoon: {sweet: 4, cozy: 2, treat: 1, classic: 1, views: 1, town: 2, indoors: 1}}},
-  {id: "ao-bovio", slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-bovio", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "La Pâtisserie Bovio", where: "Piazza Chanoux 34, the main square", maps: "La Pâtisserie Bovio, Piazza Émile Chanoux 34, Aosta",
    pitch: "Bakers in Aosta since 1927. Their bar and pastry shop on the main square does breakfast looking out at the Christmas market, and in the afternoon hot chocolate and ice cream.",
    facts: ["Vegan croissants and plant milk too", "Another of the four bars in Aosta that Gambero Rosso says not to miss", "Its holiday opening hours weren't published, so check before you go"],
    tags: {coffee: 4, classic: 2, sweet: 1, veggie: 1, festive: 1, town: 1},
    slotTags: {afternoon: {sweet: 4, cozy: 2, classic: 1, festive: 1, veggie: 1, town: 2, indoors: 1}}},
-  {id: "ao-quot", slots: ["breakfast"], at: {breakfast: "10:00"}, stay: 75, about: true, kind: "cafe", drive: 0,
+  {id: "ao-quot", eats: true, slots: ["breakfast"], at: {breakfast: "10:00"}, stay: 75, about: true, kind: "cafe", drive: 0,
    name: "A late breakfast at Quot", where: "Piazza Chanoux 12, the main square", maps: "Quot Café Green Bar, Piazza Émile Chanoux 12, Aosta",
    pitch: "The closest Aosta gets to brunch. A café bar on the main square with a green menu: vegetarian sandwiches, quinoa salads and fresh pasta as well as coffee and pastries, so a slow breakfast can turn into an early lunch.",
    facts: ["Plenty of vegetarian dishes", "Closed on Thursdays, according to the tourist board"],
    open: {days: ["mon", "tue", "wed", "fri", "sat", "sun"], hours: {sun: ["08:00", "23:59"], other: ["07:30", "23:59"]}},
    tags: {brunch: 4, veggie: 2, calm: 1, town: 1}},
-  {id: "ao-arc", slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-arc", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "Café de l'Arc", where: "Via Sant'Anselmo 130, by the Arco d'Augusto", maps: "Café de l'Arc, Via Sant'Anselmo 130, Aosta",
    pitch: "A little café beside the Roman arch, at the far end of the old town's main street. A good place to start or end a wander.",
    facts: ["Usually open from 7:30, closed on Thursdays", "Its holiday opening hours weren't published, so call first: +39 375 774 0780"],
    open: {days: ["mon", "tue", "wed", "fri", "sat", "sun"], hours: {other: ["07:30", "21:00"]}},
    tags: {coffee: 3, wander: 1, calm: 1, value: 1, town: 1},
    slotTags: {afternoon: {sweet: 2, wander: 1, calm: 1, value: 1, town: 2, indoors: 1}}},
-  {id: "ao-portofino", slots: ["breakfast", "afternoon"], at: {breakfast: "09:30", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-portofino", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:30", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "Portofino Boutique Café", where: "Via Sant'Anselmo 6b, by the Porta Praetoria", maps: "Portofino Boutique Café, Via Sant'Anselmo 6b, Aosta",
    pitch: "A café joined to a clothes boutique, right by the Roman gate. It opens a little later than the others, so it suits a slow start.",
    facts: ["Usually open from 9:00, closed on Mondays", "Its holiday opening hours weren't published, so call first: +39 0165 040405"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["09:00", "21:00"]}},
    tags: {coffee: 3, calm: 1, treat: 1, town: 1},
    slotTags: {afternoon: {sweet: 2, treat: 1, calm: 1, town: 2, indoors: 1}}},
-  {id: "ao-cafe-theatre", slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-cafe-theatre", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "Café du Théâtre", where: "Rue Xavier de Maistre 11, in the old town", maps: "Café du Théâtre, Rue Xavier de Maistre 11, Aosta",
    pitch: "A small coffee bar in the old town, a minute or two from Piazza Chanoux.",
    facts: ["Closed on Christmas Day", {t: "Only open from 14:30 to 20:00 today", dates: [["12-26", "12-26"]]}, {t: "Open 10:00 to 17:00 today", dates: [["2026-12-27", "2026-12-27"]]},
@@ -825,7 +864,7 @@ window.AOSTA = [
    tags: {cat: 4, outdoors: 1, calm: 1, nature: 1, value: 1, near: 1}},
 
   // In town, morning or afternoon
-  {id: "ao-praetoria", slots: ["out"], at: {out: "12:00"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-praetoria", eats: true, slots: ["out"], at: {out: "12:00"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "A long lunch at Trattoria Praetoria", where: "Via Sant'Anselmo 9, by the Porta Praetoria", maps: "Trattoria Praetoria, Via Sant'Anselmo 9, Aosta",
    pitch: "Old stone vaults right beside the Roman gate, and food from the valley since 1989: raclette, polenta baked with fontina, fontina fondue and filled crêpes. You walk there through the old town.",
    facts: ["Without meat there's the fontina fondue, the polenta with fontina and the classic raclette. The cooking is traditional, so ask what else they have", "Lunch 12:00 to 14:30. Call to book: +39 347 295 1337",
@@ -894,7 +933,7 @@ window.AOSTA = [
    weather: {at: "aosta", rain: 8},
    open: {dates: [["2026-11-21", "2027-01-06"]], hours: {other: ["10:00", "20:00"], "12-25": ["15:00", "20:00"], "01-01": ["11:00", "20:00"]}},
    tags: {festive: 4, lights: 2, lively: 2, outdoors: 2, value: 2, town: 2, sweet: 1, wander: 1, snow: 1}},
-  {id: "ao-nazionale", slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 60, about: true, kind: "cafe", drive: 0,
+  {id: "ao-nazionale", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 60, about: true, kind: "cafe", drive: 0,
    name: "Pastries at Caffè Nazionale", where: "Piazza Chanoux 9", maps: "Paolo Griffa al Caffè Nazionale, Piazza Chanoux 9, Aosta",
    pitch: "Aosta's grand old café on the main square, brought back to life in 2022 by the chef and pastry chef Paolo Griffa. Sit down for his pastries, chocolates and a hot chocolate while the square outside does Christmas.",
    facts: ["Top marks in Gambero Rosso's guide to Italy's bars", "Opens at 7:30, and at 8:00 at weekends",
@@ -917,7 +956,7 @@ window.AOSTA = [
      "Whoever drives only sips"],
    open: {days: ["mon", "tue", "wed", "thu", "fri", "sat"], hours: {other: ["14:00", "18:00"]}, closedOn: ["12-25", "12-26", "01-01"]},
    tags: {wine: 3, curious: 2, story: 1, treat: 1, near: 2, indoors: 1}},
-  {id: "ao-voltaire", slots: ["afternoon", "evening"], at: {afternoon: "18:00", evening: "19:30"}, stay: 90, about: true, kind: "wine", drive: 0,
+  {id: "ao-voltaire", eats: true, slots: ["afternoon", "evening"], at: {afternoon: "18:00", evening: "19:30"}, stay: 90, about: true, kind: "wine", drive: 0,
    name: "Wine at Cabernet Voltaire", where: "Via Trottechien 14b, at the edge of the old town", maps: "Cabernet Voltaire, Via Trottechien 14b, Aosta",
    pitch: "A small wine bar and shop for wines with character: small growers from the valley and good French and Italian bottles, lots of them by the glass, with plates of cheese and small dishes to go with them.",
    facts: ["Open in the evenings until 22:00, closed on Sundays", "Vegetarian friendly", "Takes bookings"],
@@ -931,32 +970,32 @@ window.AOSTA = [
    tags: {homebody: 3, calm: 3, cozy: 2, active: -2}},
 
   // Evening
-  {id: "ao-cibo", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-cibo", eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Dinner at Cibo", where: "Via de Tillier 40, just off Piazza Chanoux", maps: "Cibo, Via de Tillier 40, Aosta",
    pitch: "Aosta's vegetarian and vegan restaurant, in the old town: inventive plates from local, seasonal produce. Everything on the menu is meat free, and it shows how far vegetables can go.",
    facts: ["Book ahead", "Closed on Sunday evenings and Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat"], hours: {other: ["19:30", "22:00"]}},
    tags: {veggie: 4, adventurous: 2, calm: 2, cozy: 1, indoors: 1, town: 2}},
-  {id: "ao-sapori", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-sapori", eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Valley food without meat at Sapori di Casa", where: "Via Marché-Vaudan 15, old town", maps: "Sapori di Casa, Via Marché-Vaudan 15, Aosta",
    pitch: "A cosy, good value trattoria with a separate vegan menu over several courses, so the valley's dishes come without meat: chestnut gnocchi with a mushroom sauce, polenta with porcini, a chickpea cream to start and a warm cake to finish.",
    facts: ["Ask for the vegan menu and say clearly what you want: diners have had dishes mixed up", "Closed on Tuesdays", "Book ahead"],
    open: {days: ["mon", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:00", "22:00"]}},
    tags: {veggie: 3, classic: 2, hearty: 2, cozy: 2, value: 2, town: 2}},
-  {id: "ao-forum", slots: ["evening", "late"], at: {evening: "19:30", late: "21:30"}, stay: 105, about: true, kind: "forum", drive: 0,
+  {id: "ao-forum", eats: true, slots: ["evening", "late"], at: {evening: "19:30", late: "21:30"}, stay: 105, about: true, kind: "forum", drive: 0,
    name: "Ad Forum, in the old Roman forum", where: "Via Monsignor de Sales 11, by the cathedral", maps: "Ad Forum, Via Monsignor de Sales 11, Aosta",
    pitch: "A restaurant, wine bar and cocktail bar that rises out of the ruins of the Roman forum, with a garden ringed by old monuments and the mountains behind. The cooking is from the valley, gnocchi is the house dish, and the vegan and vegetarian dishes are clearly marked. It's also a good place for a last cocktail or a glass of wine from the valley.",
    facts: ["Several clearly marked vegan dishes, with seitan and tempeh", "Most dishes about €20 to €30", "Closed on Mondays", "Book ahead for dinner"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:00", "23:59"]}},
    tags: {veggie: 2, story: 3, treat: 2, wine: 1, cozy: 1, town: 2},
    slotTags: {late: {cocktails: 3, wine: 2, story: 1, cozy: 1, town: 1}}},
-  {id: "ao-nando", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-nando", eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Fondue at Osteria da Nando", where: "Via Sant'Anselmo 99, old town", maps: "Osteria da Nando, Via Sant'Anselmo 99, Aosta",
    pitch: "The same family has run it since 1957, in the pedestrian heart of the old town. Food from the valley: cheese fondue, polenta, cured meats with fontina, fondue bourguignonne, and rothia for dessert, a white wine custard over spiced bread.",
    facts: ["The cheese fondue and the polenta are vegetarian, so it works without meat too", "More than 100 wines from the valley, many by the glass", "Book ahead. Closed on Tuesdays"],
    open: {days: ["mon", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:15", "21:30"]}},
    tags: {fondue: 4, classic: 3, hearty: 3, cozy: 2, sharing: 1, wine: 1, town: 2}},
-  {id: "ao-bataclan", slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-bataclan", eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Pizza at Bataclan", where: "Piazza Arco d'Augusto 15", maps: "Bataclan, Piazza Arco d'Augusto 15, Aosta",
    pitch: "A big, lively restaurant and pizzeria by the Roman arch, with music, wooden beams and, at Christmas, baubles hanging all over the ceiling. Pizza, pasta and Italian classics, with plenty without meat.",
    facts: ["Most dishes €20 to €30", "Vegetarian and vegan dishes on the menu", "Book ahead, it gets busy", {t: "There's a car park close by", mode: "car"}],
@@ -975,7 +1014,8 @@ window.AOSTA = [
   {id: "ao-film", home: true, again: true, slots: ["evening"], at: {evening: "20:00"}, stay: 150, about: true, kind: "film", film: true, drive: 0,
    name: "A film night at the flat", where: "Where you're staying",
    pitch: "Takeaway or something good from a deli, the sofa, a blanket and a film.",
-   facts: ["Nothing to book", {t: "Shops are shut today, so get the food in the day before", dates: [["12-25", "12-26"], ["01-01", "01-01"]]}],
+   alt: {food: "dinner", pitch: "Dinner from your own kitchen, the sofa, a blanket and a film."},
+   facts: ["Nothing to book", {t: "Shops are shut today, so get the food in the day before", eatOut: "dinner", dates: [["12-25", "12-26"], ["01-01", "01-01"]]}],
    tags: {film: 3, homebody: 3, cozy: 2, calm: 2, value: 2}},
 
   // After dinner
@@ -983,7 +1023,7 @@ window.AOSTA = [
    name: "Cocktails at 101bar", where: "Via Édouard Aubert, in the old town", maps: "101bar, Via Edouard Aubert, Aosta",
    pitch: "A cocktail bar in the middle of the old town with good music, low lights and a certificate of excellence from the Italian Barista Federation. Ask for a gin and tonic with Gin-Up, a gin made for the bar that you only get here.",
    facts: ["Open every evening until 2:00", "Cocktails about €9 to €22"],
-   open: {hours: {other: ["16:00", "23:59"]}},
+   open: {hours: {other: ["16:00", "02:00"]}},
    tags: {cocktails: 4, gin: 2, lively: 2, music: 1, town: 1}},
   {id: "ao-baretto", slots: ["late"], at: {late: "21:30"}, stay: 60, about: true, kind: "bar", drive: 0,
    name: "Gin at Il Baretto di Sant'Orso", where: "Via Sant'Orso 1A, by the church of Sant'Orso", maps: "Il Baretto di Sant'Orso, Via Sant'Orso 1, Aosta",
@@ -1053,9 +1093,9 @@ window.AOSTA_PAIRS = [
       {t: "It's snowing.", sky: "snow", tags: {snow: 3, cozy: 1, clear: -2}},
       {t: "Grey, with low cloud", sky: "cloud", tags: {clear: -4, indoors: 2, cozy: 1}},
       {t: "No idea. We're still in bed.", tags: {homebody: 2, calm: 1}}]},
-    morning: {q: "How should the morning start?", a: [
-      {t: "Cappuccino and a cornetto at a real pastry bar", tags: {coffee: 4, classic: 1}},
-      {t: "A long, late breakfast that turns into lunch", tags: {brunch: 4}},
+    morning: {q: "How should the morning start?", slot: "breakfast", a: [
+      {t: "Cappuccino and a cornetto at a real pastry bar", eatOut: "breakfast", tags: {coffee: 4, classic: 1}},
+      {t: "A long, late breakfast that turns into lunch", eatOut: "breakfast", tags: {brunch: 4}},
       {t: "Breakfast in pyjamas", tags: {pyjamas: 4, value: 1}},
       {t: "It shouldn't. Let us sleep.", tags: {sleepin: 4, active: -1}}]},
     drive: {q: "How far do you want to drive today?", a: [
@@ -1069,7 +1109,7 @@ window.AOSTA_PAIRS = [
       {t: "A frozen waterfall in a quiet valley", needs: "ao-lillaz", tags: {nature: 3, outdoors: 2, calm: 1}},
       {t: "Cobbled streets and shop windows", tags: {wander: 3, town: 2}},
       {t: "The cat on a lead, sniffing a mountain path", needs: "ao-catwalk", tags: {cat: 5, outdoors: 1, calm: 1}},
-      {t: "A long lunch in deep snow, at the foot of Mont Blanc", needs: "ao-dolonne", tags: {blanc: 9, snow: 1, views: 1}}]},
+      {t: "A long lunch in deep snow, at the foot of Mont Blanc", alt: {food: "lunch", t: "A packed lunch in deep snow, at the foot of Mont Blanc"}, needs: "ao-dolonne", tags: {blanc: 9, snow: 1, views: 1}}]},
     dusk: {q: "It gets dark at five. Then what?", a: [
       {t: "Lights, a market and something warm in a cup", tags: {festive: 3, lights: 2, lively: 1}},
       {t: "Cake. Proper cake.", tags: {sweet: 3, cozy: 1}},
@@ -1077,7 +1117,7 @@ window.AOSTA_PAIRS = [
       {t: "A glass of something good", tags: {wine: 3, calm: 1}},
       {t: "Cheese, from an old ageing cellar", tags: {cheese: 4, curious: 1}},
       {t: "Feet up at the flat", tags: {homebody: 3, calm: 1}}]},
-    dinner: {q: "And dinner?", a: [
+    dinner: {q: "And dinner?", eatOut: "dinner", a: [
       {t: "Fondue. We're in the Alps.", tags: {fondue: 4, classic: 1}},
       {t: "Pizza in a loud, happy room", tags: {pizza: 3, lively: 2, value: 1}},
       {t: "A menu full of vegetarian dishes", tags: {veggie: 4, adventurous: 1}},
@@ -1112,19 +1152,27 @@ window.AOSTA_PAIRS = [
       {t: "Up a mountain in the dark", needs: "ao-pila-night", tags: {nightride: 7}},
       {t: "A secret tunnel under the town", tags: {mystery: 2, curious: 2}},
       {t: "The biggest cake in the window", tags: {sweet: 3}},
-      {t: "Pyjamas all day", tags: {homebody: 2, pyjamas: 1, calm: 1}}]}
+      {t: "Pyjamas all day", tags: {homebody: 2, pyjamas: 1, calm: 1}}]},
+    // instead of "And dinner?" when they have food for dinner. It comes at the same point in the quiz (pos)
+    flatDinner: {q: "Dinner's at the flat. How should it be?", food: "dinner", pos: 5.5, a: [
+      {t: "Cooking together, with music on", tags: {cook: 6, cozy: 1}},
+      {t: "On the sofa, with a film", tags: {film: 6, homebody: 2}},
+      {t: "Candles, the good plates and no hurry", tags: {cook: 6, calm: 2}}]}
   };
   var book = "Book ahead.";
   window.CITIES.aosta = {
     name: "Aosta",
     // you're there from Christmas Eve to New Year's Day
     dates: [["2026-12-24", "2027-01-01"]],
-    places: window.AOSTA, pairs: window.AOSTA_PAIRS, travel: 15, modes: ["car", "walk"],
+    places: window.AOSTA, pairs: window.AOSTA_PAIRS, travel: 15, modes: ["car", "walk"], where: "at the flat",
     // the flat: 2 km above the old town, about 25 minutes down on foot, 30 back up, 10 by car. The address
     // stays out of this file, because the site is public; Google Maps starts from the phone anyway.
     home: {travel: 25, walk: 25, up: 30, car: 10,
       park: "The old town is closed to traffic, so park in Piazza Plouves by the Roman theatre, or in a blue space (meter or the EasyPark app)."},
-    slots: [{id: "breakfast", label: "Breakfast", until: "11:45"}, {id: "out", label: "Day out"}, {id: "afternoon", label: "Afternoon", until: "18:30"}, {id: "evening", label: "Evening"},
+    slots: [{id: "breakfast", label: "Breakfast", until: "11:45", meal: "breakfast"}, {id: "out", label: "Day out", meal: "lunch"},
+            // only on days when they have food for lunch: at the flat, before or after the day out
+            {id: "lunch", label: "Lunch", until: "14:15", meal: "lunch", kitchen: true},
+            {id: "afternoon", label: "Afternoon", until: "18:30"}, {id: "evening", label: "Evening", meal: "dinner"},
             {id: "late", label: "After dinner", not: [["12-31", "12-31"]]}, {id: "midnight", label: "Midnight", dates: [["12-31", "12-31"]]}],
     taste: {clever: 1},
     // where the forecast is needed, and what's shown above the day
@@ -1137,7 +1185,7 @@ window.AOSTA_PAIRS = [
       montblanc: {name: "the Mont Blanc massif", lat: 45.845, lon: 6.935, m: 3466}
     },
     show: ["aosta", "courmayeur"],
-    questions: [Q.sky, Q.morning, Q.drive, Q.view, Q.dusk, Q.dinner, Q.after, Q.energy, Q.late, Q.hero, Q.midnight, Q.wish],
+    questions: [Q.sky, Q.morning, Q.drive, Q.view, Q.dusk, Q.dinner, Q.after, Q.energy, Q.late, Q.hero, Q.midnight, Q.wish, Q.flatDinner],
     days: {
       mon: {about: "On Mondays the castles and the megalithic site are closed, but Roman Aosta is open every day."},
       "12-24": {about: "Christmas Eve.", note: "It's Christmas Eve, so many restaurants close early or only serve a set menu. " + book},
@@ -1197,6 +1245,10 @@ window.AOSTA_PAIRS = [
       "Each of you picks the cheese the other would be, and says why."];
     place["ao-sapori"] = ["If they bring caffè alla valdostana, the carved wooden cup with several spouts, pass it round and don't put it down until it's empty."];
     place["ao-forum"] = ["Find one Roman stone in the room and invent who walked past it 2,000 years ago."];
+    place["ao-lunch"] = ["Make something out of exactly three things from the kitchen. The other one picks the three.",
+      "Whoever says the word tired first washes up."];
+    place["ao-dinner"] = ["One of you cooks, the other may only say yes, chef. Swap after ten minutes.",
+      "Name tonight's dinner and announce it like the head waiter of a grand hotel."];
     place["ao-nye-flat"] = ["Each of you writes three predictions for 2027 on your phone. Read them next New Year's Eve."];
     kind.castle = ["Choose the room you'd live in and sell it to the other like an estate agent.",
       "Find the oddest face in the paintings and give it a name and a life story."];
