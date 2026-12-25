@@ -1,4 +1,4 @@
-/* Bubutchki's Day Planner. Content is in plans.js, scoring in planner.js, sound in feel.js. */
+/* Bubutchki's Day Planner. Content is in plans.js, scoring in planner.js, the forecast in weather.js, sound in feel.js. */
 (() => {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -29,11 +29,12 @@ const getDb = () => { const c = claudeApi(); if (!c) return Promise.resolve(null
    extras: extra stops he added with the search, per day: [{id, at, q}].
    city: the city picked last in the calendar.
    skipped: the stops that didn't happen, per day, as place ids. They don't count as done, so they can come up
-   on another day. */
-let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, city: "", skipped: {}};
+   on another day.
+   auto: the questions the forecast answered for him, per day. sky: what he saw outside, on the day itself. */
+let store = {last: {}, days: {}, changes: {}, history: [], film: {}, bag: {}, retake: {}, mode: {}, extras: {}, city: "", skipped: {}, auto: {}, sky: {}};
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, city: s.city || "", skipped: s.skipped || {}};
+  if (s && typeof s === "object") store = {last: s.last || {}, days: s.days || {}, changes: s.changes || {}, history: Array.isArray(s.history) ? s.history : [], film: s.film || {}, bag: s.bag || {}, retake: s.retake || {}, mode: s.mode || {}, extras: s.extras || {}, city: s.city || "", skipped: s.skipped || {}, auto: s.auto || {}, sky: s.sky || {}};
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 /* days used to be fixed plans with their own ids. Their answers and days now belong to the city and date. */
@@ -67,6 +68,8 @@ async function loadSlots() {
   } catch (e) {}
   useSlots();
 }
+/* a new forecast from weather.js, when the app opens, when it comes back to the front and right before a day is planned */
+const loadWeather = () => window.Weather ? window.Weather.load() : Promise.resolve(false);
 const checkedAt = () => window.SLOTS ? clock(new Date(Date.parse(window.SLOTS.checked))) : "";
 const freeNow = (o, at) => { const d = window.SLOTS && window.SLOTS.days[plan.date]; return !!(d && (d[o.id] || []).includes(at)); };
 const onDay = () => !!plan && plan.date === dayOf(now());
@@ -87,14 +90,30 @@ const addDays = (d, n) => { const t = dateOf(d); t.setDate(t.getDate() + n); ret
 // "Sunday, 20 December", with the year if it isn't this year
 const dayName = d => { const t = dateOf(d); return `${WEEKDAYS[t.getDay()]}, ${t.getDate()} ${MONTHS[t.getMonth()]}${d.slice(0, 4) !== dayOf(now()).slice(0, 4) ? " " + d.slice(0, 4) : ""}`; };
 const parseId = id => { const m = /^([a-z]+)-(\d{4}-\d{2}-\d{2})$/.exec(newId(id || "")); return m && CITIES[m[1]] ? {city: m[1], date: m[2]} : null; };
+/* the forecast (weather.js) decides which places and answers come up. For a later day it also answers the question
+   about the sky. On the day itself he gets asked, and what he sees outside beats the forecast. */
+const skySaid = p => { const s = store.sky[p.id]; return s && s.on === p.date && p.date === dayOf(now()) ? s.sky : ""; };
+function setWeather(p) {
+  p.past = p.date < dayOf(now()); p.sky = skySaid(p); p.auto = p.date > dayOf(now()) ? Planner.auto(p) : {};
+  return p;
+}
+// the questions he gets, as numbers in the plan's list
+const asked = p => p.questions.map((q, i) => i).filter(i => !p.auto || p.auto[i] == null);
+const skyText = w => { const s = Planner.sky(w);
+  return s === "clear" ? (w.sun >= .75 ? "sunny" : "mostly sunny") : s === "cloud" ? (w.sun >= .25 ? "some sun" : "cloudy")
+    : s === "snow" ? (w.rain >= 1 ? "snow and rain" : w.snow >= 10 ? "heavy snow" : "snow") : w.rain >= 10 ? "heavy rain" : w.snow >= 1 ? "rain and snow" : "rain"; };
+// "Aosta: sunny, up to 13°. Courmayeur: sunny, up to 10°."
+const forecastLine = p => p.past ? "" : (p.show || []).map(id => [p.spots[id].name, Planner.wx(id, p.date)]).filter(([, w]) => w)
+  .map(([n, w]) => `${n}: ${skyText(w)}, up to ${Planner.deg(w.hi)}.`).join(" ");
 // a day to plan: the city's quiz on that date, with a title and an intro
 function planFor(id) {
   const x = parseId(id), p = x && Planner.day(CITIES, x.city, x.date);
   if (!p) return null;
-  const today = dayOf(now()), n = p.questions.length;
+  setWeather(p);
+  const today = dayOf(now()), n = asked(p).length, sky = forecastLine(p);
   p.day = dayName(p.date);
   p.title = p.date === today ? "How should today go?" : p.date === addDays(today, 1) ? "How should tomorrow go?" : `How should ${WEEKDAYS[dateOf(p.date).getDay()]} go?`;
-  p.intro = `${p.about ? p.about + " " : ""}Answer ${NUM[n] || n} questions and your answers pick the day.`;
+  p.intro = `${p.about ? p.about + " " : ""}${sky ? `The forecast for ${sky} ` : ""}Answer ${NUM[n] || n} questions and your answers pick the day.`;
   return p;
 }
 // the days already planned, as ids, and the one on a date (any city)
@@ -116,7 +135,8 @@ let plan = withUsed(planFor(plannedOn(dayOf(now())))), picks = [], step = 0, don
 /* the line on top of the quiz and the day: which day and where, with a way to pick another */
 const dayLine = () => `<p class="dayline">${esc(plan.day)} in ${esc(cityName(plan))}. <a href="#where">Pick another day</a></p>`;
 
-/* the light string: one bulb per question */
+/* the light string: one bulb per question he gets */
+const nq = () => asked(plan).length;
 const WIRE = [[[-10, 12], [90, 54], [180, 22]], [[180, 22], [270, 54], [370, 12]]];
 const SAMPLES = [];
 WIRE.forEach(([a, c, b]) => { for (let i = 0; i <= 200; i++) { const t = i / 200, u = 1 - t; SAMPLES.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } });
@@ -131,7 +151,7 @@ const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.s
 /* the whole string is always on. A bulb flashes when its question is answered, and they all flash in a row
    when the day is ready. */
 function drawBulbs(lit) {
-  const n = plan ? plan.questions.length : 8, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32), f = v => (v * k).toFixed(2);
+  const n = plan ? nq() : 8, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32), f = v => (v * k).toFixed(2);
   const from = shownLit == null || lit <= shownLit ? lit : shownLit, flash = i => i >= from && i < lit;
   shownLit = lit;
   spots = [];
@@ -196,17 +216,35 @@ function quiz() {
   const rt = onDay() && store.retake[plan.id];
   hero(plan.title, rt ? (rt.keep.length ? "Answer again and Bubutchki plans the rest of your day from now. Anything that has started, or starts in the next few minutes, stays." : "Answer again and Bubutchki plans your day from now.") : plan.intro);
   drawBulbs(step); if (cat) cat.dataset.face = "open";
-  const q = plan.questions[step];
-  view.innerHTML = `<section class="wrap quiz">${step ? "" : dayLine()}<p class="qn">Question ${step + 1} of ${plan.questions.length}</p>
+  if (!step) Object.assign(picks, plan.auto);
+  const list = asked(plan), qi = list[step], q = plan.questions[qi], show = Planner.answers(plan, q, onDay() ? Planner.mins(clock(now())) : null);
+  view.innerHTML = `<section class="wrap quiz">${step ? "" : dayLine()}<p class="qn">Question ${step + 1} of ${list.length}</p>
     <h2 id="qh" tabindex="-1">${esc(q.q)}</h2>
-    <div class="ans">${q.a.map((a, i) => [a, i]).filter(([a]) => Planner.onDate(a, plan.date)).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[step] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
-    <div class="row">${step ? `<button type="button" class="link" id="back">Back to the last question</button>` : ""}</div></section>`;
+    <div class="ans">${show.map(i => [q.a[i], i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}" class="${picks[qi] === i ? "sel" : ""}">${esc(a.t)}</button>`).join("")}</div>
+    <div class="row">${step ? `<button type="button" class="link" id="back">Back to the last question</button>` : ""}</div>${step ? "" : leftOut()}</section>`;
   view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
-    picks[step] = +b.dataset.i; cheer(); F.answer(step);
-    if (step < plan.questions.length - 1) { step++; quiz(); $("qh").focus({preventScroll: true}); }
+    picks[qi] = +b.dataset.i; cheer(); F.answer(step);
+    // what he sees outside today counts from the next question on
+    if (q.sky && onDay()) { store.sky[plan.id] = {sky: q.a[picks[qi]].sky || "", on: plan.date}; plan.sky = skySaid(plan); persist(); }
+    if (step < list.length - 1) { step++; quiz(); $("qh").focus({preventScroll: true}); }
     else finish();
   }));
   const back = $("back"); if (back) back.addEventListener("click", () => { F.back(); step--; quiz(); });
+}
+
+/* what the weather rules out that day, folded in, with the reason for each. Above the day the forecast comes first. */
+function leftOut() {
+  const out = plan.past ? [] : Planner.prepare(plan).weathered, n = out.length;
+  if (!n) return "";
+  return `<details class="wx"><summary>${n === 1 ? "One place" : `${NUM[n] ? NUM[n][0].toUpperCase() + NUM[n].slice(1) : n} places`} left out because of the weather</summary>
+    <ul>${out.map(x => `<li><b>${esc(x.name)}</b>. ${esc(x.why)}</li>`).join("")}</ul></details>`;
+}
+function weatherNote() {
+  const line = forecastLine(plan), W = window.WEATHER;
+  if (!line || !W) return "";
+  const at = new Date(Date.parse(W.checked));
+  return `<div class="note wxnote"><p><b>The weather.</b> ${esc(line)}</p>${leftOut()}
+    <p class="src">Forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, ${dayOf(at) === dayOf(now()) ? `checked at ${clock(at)}` : `from ${esc(dayName(dayOf(at)))}`}.</p></div>`;
 }
 
 /* a day is stored as plain data and rebuilt from the places list when it is shown */
@@ -365,8 +403,9 @@ function card(x, i, day) {
   const fl = o.film ? filmNow() : null;
   const filmBox = !o.film ? "" : fl ? `<div class="onnow"><p class="lab">The film</p><p class="ttl">${esc(fl.title)}${fl.year ? ` (${esc(String(fl.year))})` : ""}</p>${fl.what ? `<p>${esc(fl.what)}</p>` : ""}${fl.mins ? `<p>${runs(fl.mins)}</p>` : ""}</div>${plan.film || !FILM_QUIZ ? "" : `<p class="more"><a href="#film">Pick a different film</a></p>`}`
     : FILM_QUIZ && FILMS.length ? `<p class="more"><a href="#film">Help me pick the film</a></p>` : "";
-  // a fact can be for part of the year (dates), or for one way of getting around (mode)
-  const facts = (o.facts || []).filter(f => typeof f === "string" || ((!f.dates || Planner.during(plan.date, f.dates)) && (!f.mode || f.mode === m.id))).map(f => typeof f === "string" ? f : f.t)
+  // a fact can be for part of the year (dates), for one way of getting around (mode) or for some weather
+  const fits = n => !plan.past && Planner.wx(n.at, plan.date) && !Planner.weatherNo(n, plan);
+  const facts = (o.facts || []).filter(f => typeof f === "string" || ((!f.dates || Planner.during(plan.date, f.dates)) && (!f.mode || f.mode === m.id) && (!f.weather || fits(f.weather)))).map(f => typeof f === "string" ? f : f.t)
     .concat(o.film && !fl && !(FILM_QUIZ && FILMS.length) ? ["You pick the film together"] : [])
     .concat(o.needsFree && freeNow(o, o.at[x.slot]) ? [`${o.at[x.slot]} was still free when Bubutchki checked at ${checkedAt()}`] : [])
     .concat(tracked ? [`Exhibitions and closures checked on ${dateText(LIVE.checked)}`] : []);
@@ -493,8 +532,10 @@ function showHits(q) {
   const box = $("found"); if (!box) return;
   const {T, hits} = findHits(q, withExtras(done));
   if (!T.raw.length) { box.innerHTML = ""; return; }
+  const off = hits.length || plan.past ? [] : Planner.prepare(plan).weathered.filter(x => { const o = lib().find(y => y.id === x.id); return o && matchScore(o, T) >= 3; });
   box.innerHTML = hits.length
     ? `<p class="status">${hits.length === 1 ? "One idea" : COUNT[hits.length].replace("stops", "ideas")} for <b>${esc(q)}</b> that fit what's left of your day.</p><ul class="found">${hits.map(hitHTML).join("")}</ul>`
+    : off.length ? `<p class="status">The weather isn't right for <b>${esc(q)}</b> that day.</p><ul class="facts">${off.map(x => `<li><b>${esc(x.name)}</b>. ${esc(x.why)}</li>`).join("")}</ul>`
     : `<p class="status">Nothing for <b>${esc(q)}</b> fits what's left of your day. Try another word, like cake, museum, walk or film.</p>`;
   $("find").scrollIntoView({behavior: reduce.matches ? "auto" : "smooth", block: "start"});
   box.querySelectorAll("[data-hit]").forEach(b => b.addEventListener("click", () => {
@@ -516,7 +557,7 @@ function result() {
   const r = done, ch = lastChange(), off = ch ? dropped() : [], inClaude = !!claudeApi();
   const rt = !ch && onDay() && store.retake[plan.id], offR = rt ? retakeDropped() : [];
   hero("Your " + plan.day, ch ? `Changed at ${ch.time}. The new stops are marked.` : rt ? `New answers at ${rt.time}.` : "This is the day your answers picked.");
-  drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "happy";
+  drawBulbs(nq()); if (cat) cat.dataset.face = "happy";
   const top = ch
     ? `<div class="note"><p><b>Change of plans.</b> ${ch.search ? `You looked for <b>${esc(ch.search)}</b> and picked ${esc(ch.pick)}.` : `You said ${said(ch.moods)}.`}</p>
         ${off.map(o => `<p>Off the plan now: ${esc(o.name)} (${esc(o.booked.note || "booked")}). Cancel the booking if you can.</p>`).join("")}
@@ -529,7 +570,7 @@ function result() {
     : `<p class="lead">${COUNT[r.length] || r.length + " stops"}, in order. Each one says which of your answers led there. If you feel different later, tap the signpost ${SIGN} at the top and Bubutchki reworks the rest of the day.</p>${bagOn() ? `<p class="lead">At any stop, tap the bag ${BAG} to draw a challenge, like on your city challenge date.</p>` : ""}`;
   const m = modeNow(), shown = withExtras(r), modes = modesNow();
   const hint = markable() ? `<p class="lead">Left something out? Tap "We didn't do this" on it. It won't count as done, so it can come up on another day.</p>` : "";
-  view.innerHTML = `<section class="wrap">${dayLine()}${plan.note ? `<div class="note daynote"><p>${esc(plan.note)}</p></div>` : ""}${top}${hint}
+  view.innerHTML = `<section class="wrap">${dayLine()}${weatherNote()}${plan.note ? `<div class="note daynote"><p>${esc(plan.note)}</p></div>` : ""}${top}${hint}
     <form class="find" id="find" role="search"><label class="modehead" for="q">Looking for something?</label>
       <div class="findrow"><input id="q" type="search" placeholder="Like sweet, museum or walk" autocomplete="off" enterkeyhint="search"><button type="submit" class="btn gold">Find</button></div></form>
     <div id="found"></div>
@@ -577,16 +618,16 @@ function result() {
     if (onDay()) {
       // what has started, or starts too soon to change (the planner starts nothing new in the next 20 minutes)
       const soon = Math.ceil((Planner.mins(clock(now())) + 20) / 15) * 15;
-      store.retake[plan.id] = {keep: pack(r.filter(x => Planner.mins(x.option.at[x.slot]) < soon)), before: pack(r), picks: picks.slice(), time: clock(now())};
+      store.retake[plan.id] = {keep: pack(r.filter(x => Planner.mins(x.option.at[x.slot]) < soon)), before: pack(r), picks: picks.slice(), auto: store.auto[plan.id] || {}, time: clock(now())};
     } else { delete store.retake[plan.id]; delete store.film[plan.id]; delete store.extras[plan.id]; delete store.skipped[plan.id]; }
-    picks = []; step = 0; done = null; saveMsg = "";
-    delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; persist();
+    picks = []; step = 0; done = null; saveMsg = ""; plan.unsaid = {};
+    delete store.last[plan.id]; delete store.days[plan.id]; delete store.changes[plan.id]; delete store.auto[plan.id]; delete store.sky[plan.id]; persist();
+    setWeather(plan);
     quiz(); window.scrollTo({top: 0});
   });
   const unretake = $("unretake");
   if (unretake) unretake.addEventListener("click", () => {
-    F.back();
-    store.days[plan.id] = rt.before; store.last[plan.id] = rt.picks; picks = rt.picks.slice(); delete store.retake[plan.id]; persist();
+    F.back(); dayBefore(rt);
     done = currentDay(); saveMsg = ""; result(); window.scrollTo({top: 0});
   });
   const undo = $("undo");
@@ -597,11 +638,17 @@ function result() {
   });
 }
 
+// back to the day he had before he took the quiz again
+function dayBefore(rt) {
+  store.days[plan.id] = rt.before; store.last[plan.id] = rt.picks; store.auto[plan.id] = plan.unsaid = rt.auto || {};
+  picks = rt.picks.slice(); delete store.retake[plan.id]; persist();
+}
+
 /* change of plans: how he feels now decides what happens to the stops that are still ahead */
 function changeView() {
   showReplan(false);
   hero("Change of plans", "Tell Bubutchki how you feel now. He keeps what still fits and reworks the rest.");
-  drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "open";
+  drawBulbs(nq()); if (cat) cat.dataset.face = "open";
   const today = plan.date === dayOf(now()), nm = Planner.mins(clock(now()));
   const rows = done.map(x => {
     const o = x.option, start = Planner.mins(o.at[x.slot]);
@@ -630,7 +677,7 @@ function changeView() {
     b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); F.tap();
   }));
   view.querySelectorAll(".pick input").forEach(i => i.addEventListener("change", () => F.tap()));
-  $("go").addEventListener("click", async () => { await loadSlots(); rework(rows, today, nm, false); });
+  $("go").addEventListener("click", async () => { await Promise.all([loadSlots(), loadWeather()]); rework(rows, today, nm, false); });
   window.scrollTo({top: 0});
   $("ch").focus({preventScroll: true});
 }
@@ -662,7 +709,7 @@ let fpicks = [], fstep = 0, franked = null, fshown = 0;
 function filmView() {
   showReplan(false);
   hero("Pick the film", "A few questions, and Bubutchki finds a film for you.");
-  drawBulbs(plan.questions.length); if (cat) cat.dataset.face = "open";
+  drawBulbs(nq()); if (cat) cat.dataset.face = "open";
   const qs = FILM_QUIZ.questions, q = qs[fstep];
   view.innerHTML = `<section class="wrap quiz"><p class="qn">Film question ${fstep + 1} of ${qs.length}</p>
     <h2 id="qh" tabindex="-1">${esc(q.q)}</h2>
@@ -735,18 +782,22 @@ async function record(extra, saving, saved, local) {
 async function finish() {
   shownLit = 0;
   view.innerHTML = `<section class="wrap"><p class="lead" role="status">Bubutchki is planning your day...</p></section>`;
-  await loadSlots();
+  await Promise.all([loadSlots(), loadWeather()]);
+  // the questions the forecast answers get its newest answer, and don't count as something he said
+  const sky = Planner.auto(plan);
+  Object.keys(plan.auto).forEach(i => { if (sky[i] != null) plan.auto[i] = sky[i]; picks[i] = plan.auto[i]; });
+  plan.unsaid = {...plan.auto};
   const rt = onDay() && store.retake[plan.id];
   const day = Planner.best(plan, picks, onDay() ? {now: Planner.mins(clock(now())), keep: rt ? rt.keep : []} : {});
   if (!day.length || (rt && day.every(x => rt.keep.some(k => k.id === x.option.id)))) {
     // nothing new fits at this time of day: keep the day he had
-    if (rt) { store.days[plan.id] = rt.before; store.last[plan.id] = rt.picks; picks = rt.picks.slice(); delete store.retake[plan.id]; persist(); done = currentDay(); saveMsg = "Nothing new fits at this time of day, so your day stays as it was."; result(); return; }
+    if (rt) { dayBefore(rt); done = currentDay(); saveMsg = "Nothing new fits at this time of day, so your day stays as it was."; result(); return; }
     view.innerHTML = `<section class="wrap"><p class="lead">Nothing fits at this time of day any more. Bubutchki hopes it was a good one.</p></section>`;
     return;
   }
   done = day;
-  store.last[plan.id] = picks.slice(); store.days[plan.id] = pack(done); delete store.changes[plan.id]; persist();
-  record({answers: picks.map((ai, qi) => ({q: plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))},
+  store.last[plan.id] = picks.slice(); store.days[plan.id] = pack(done); delete store.changes[plan.id]; store.auto[plan.id] = plan.unsaid; persist();
+  record({answers: picks.map((ai, qi) => ({q: plan.unsaid[qi] != null ? "From the forecast:" : plan.questions[qi].q, a: plan.questions[qi].a[ai].t}))},
     "Saving your day...", "Saved.", "Your day is saved on this phone.");
   result(); F.done(); window.scrollTo({top: 0, behavior: reduce.matches ? "auto" : "smooth"});
 }
@@ -772,7 +823,7 @@ function bindRemove(list, remove) {
 
 async function saved() {
   showReplan(false);
-  hero("Saved answers", "Every finished quiz and change of plans, newest first."); drawBulbs(plan ? plan.questions.length : 0);
+  hero("Saved answers", "Every finished quiz and change of plans, newest first."); drawBulbs(plan ? nq() : 0);
   view.innerHTML = `<section class="wrap"><p class="lead" id="sstat">Loading...</p><ul class="saved" id="list"></ul><div class="row"><a class="btn" href="#">Back to the quiz</a></div></section>`;
   const db = await getDb();
   if (!db) {
@@ -798,7 +849,9 @@ function restore() {
   const last = store.last[plan.id];
   // answers saved before a question was added at the end still count; the new question just has no answer
   if (Array.isArray(last) && last.length && last.length <= plan.questions.length && last.every((a, i) => plan.questions[i].a[a])) {
-    picks = last.slice(); done = currentDay();
+    picks = last.slice(); plan.unsaid = store.auto[plan.id] || {};
+    const sky = Planner.auto(plan); Object.keys(plan.unsaid).forEach(i => { if (sky[i] != null) picks[i] = sky[i]; });
+    done = currentDay();
     saveMsg = claudeApi() ? "You already did the quiz. Start over to take it again." : "Saved on this phone.";
   }
 }
@@ -890,7 +943,7 @@ function getApp() {
 function installView() {
   showReplan(false); getApp();
   hero("Get the app", "Put Bubutchki's Day Planner on your home screen. It opens like an app and keeps working without internet.");
-  drawBulbs(plan && done ? plan.questions.length : step); if (cat) cat.dataset.face = "happy";
+  drawBulbs(plan && done ? nq() : step); if (cat) cat.dataset.face = "happy";
   const ios = `<section class="${isIOS ? "mine" : ""}"><h3>On iPhone or iPad</h3><ol>
       <li>Open this page in Safari.</li>
       <li>Tap the Share button, the square with an arrow pointing up. If you only see three dots, tap them first.</li>
@@ -931,7 +984,7 @@ function stopsOf(id) {
   return [did.join(", "), not.length ? `Didn't happen: ${not.join(", ")}` : ""].filter(Boolean).join(". ");
 }
 function forget(id) {
-  ["last", "days", "changes", "film", "bag", "retake", "mode", "extras", "skipped"].forEach(k => delete store[k][id]); persist();
+  ["last", "days", "changes", "film", "bag", "retake", "mode", "extras", "skipped", "auto", "sky"].forEach(k => delete store[k][id]); persist();
   if (plan && plan.id === id) { plan = null; done = null; picks = []; step = 0; }
 }
 const ARROW = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
@@ -1042,9 +1095,23 @@ if (feelBtn) {
 /* the signpost opens the change of plans */
 if (replanBtn) replanBtn.addEventListener("click", () => { F.tap(); location.hash = "change"; });
 
+/* a new forecast while the app is open: the quiz (before the first answer) or the day is drawn again, but only if
+   the forecast changes something on it */
+const wxState = () => plan ? JSON.stringify([forecastLine(plan), Planner.prepare(plan).weathered, done ? done.map(x => Planner.check(plan, x.option.id, x.option.at[x.slot])) : Planner.auto(plan)]) : "";
+async function newWeather() {
+  const was = wxState();
+  if (!(await loadWeather()) || !plan || wxState() === was) return;
+  const h = location.hash.slice(1);
+  if (h && !parseId(h)) return;
+  if (done) return result();
+  if (step || asked(plan).some(i => picks[i] != null)) return;
+  picks = []; plan = withUsed(planFor(plan.id)); quiz();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) newWeather(); });
+
 window.addEventListener("hashchange", route);
 route();
-loadSlots();
+loadSlots(); newWeather();
 
 /* works offline once installed, on a normal website only */
 if (!claudeApi() && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

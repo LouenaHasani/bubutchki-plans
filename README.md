@@ -1,6 +1,6 @@
 # Bubutchki's Day Planner
 
-A quiz that plans a whole day. Each answer adds points to tags, every option scores those points, and the best brunch, afternoon and evening become the itinerary, with the answers behind each pick. Bubutchki sits on a red cushion under a glowing string of Christmas lights, and now and then he kneads it. Each answer makes a bulb flash, and one loose bulb flickers now and then (a different one each time the app opens).
+A quiz that plans a whole day. Each answer adds points to tags, every option scores those points, and the best brunch, afternoon and evening become the itinerary, with the answers behind each pick. In Aosta it reads the weather forecast too, so nobody gets sent sledding in the rain. Bubutchki sits on a red cushion under a glowing string of Christmas lights, and now and then he kneads it. Each answer makes a bulb flash, and one loose bulb flickers now and then (a different one each time the app opens).
 
 It works in any browser and can be added to the home screen like an app. Plans are saved on the phone that made them, and "Share this day" sends one to whoever you like.
 
@@ -25,14 +25,17 @@ Everything you see is in `plans.js`.
 - **Places with fixed sessions** (like the Eiszauber's time blocks): give the slot a list of start times, e.g. `["13:30", "16:30"]`. The day uses the first one that fits.
 - **Special opening hours:** a date as a key in `hours` (`"12-24"`) gives that day its own hours, and `periods` gives other days and hours for part of the season, like school holidays.
 - **A place that means something else at night:** `slotTags` gives it other tags in one slot, so evening skating only comes up when the answers want lights and noise.
+- **A place that needs the right weather:** give it `weather`, like `{at: "courmayeur", cold: 3, snow: 10, what: "sledding"}`. See "The weather" below.
+- **An answer about one place:** give it `needs: "ao-flassin"`, and it's only offered on days when that place can come up.
 - **Two places that go well together:** add a line to `PAIRS`.
-- **A line that only holds part of the year:** write the fact as `{t: "...", dates: [["11-16", "12-22"]]}` and the card only shows it on days inside those dates, like the Christmas market in the Residenz courtyard.
+- **A line that only holds part of the year:** write the fact as `{t: "...", dates: [["11-16", "12-22"]]}` and the card only shows it on days inside those dates, like the Christmas market in the Residenz courtyard. `weather` works on a fact too, like the line about slippery paving when it freezes.
 - **A new question:** copy a question block in the city's `questions` (Munich's are in `CITIES` in plans.js). Each answer adds points to the tags you list. Give a question or an answer `dates` to show it only part of the year, like the Christmas question.
 - **A new answer:** add it at the end of its question, so answers saved before still line up. `last: true` keeps an answer like "Let's not end up in a museum" at the bottom of the list on screen.
 - **A place only for a change of plans:** give it `swapOnly: true`, or a list of slots like `swapOnly: ["afternoon"]`. The quiz never picks it there, but it can be swapped in later. "A film at home" works like this: the quiz can pick it for the evening, and in a change of plans, tap "Let's go home and watch a film." to swap it in for the afternoon or the evening.
 - **The films:** `FILMS` at the end of plans.js lists the films "A film at home" can suggest. On the day, tap "Help me pick the film" on its card, answers four questions (`FILM_QUIZ`), and Bubutchki suggests the best fit, with "Show me another" for the next ones. Take films out once you've seen them, and add new ones with a line on what they are, how long they run and a few tags. To fix one film for a day instead, add `film: {title: "...", year: 2011, what: "..."}` to the plan.
 - **A table you've booked:** add it to the city's `bookings` under its date, like `"2027-01-15": {pussers: {slot: "evening", at: "20:15", note: "Table booked for 20:15"}}`. That day the place comes at that time with the note.
 - **A line for some days:** the city's `days` takes a weekday (`mon`), a date in any year (`12-24`) or one date, with `about` (a line in the quiz intro), `note` (a line on top of the day), `from` (nothing starts earlier) and `skip` (places left out).
+- **A latest start:** `until` on a slot is the latest it can begin. Planned at noon, a day in Aosta has no breakfast any more.
 
 Seasonal dates (Tollwood, the Christmas markets, the ice rinks) move a little every year, so check them before planning a new season.
 
@@ -40,17 +43,31 @@ Seasonal dates (Tollwood, the Christmas markets, the ice rinks) move a little ev
 
 Aosta can be planned for the days you're there, from Christmas Eve to New Year's Day (`dates` in `CITIES.aosta`). The calendar starts on Aosta while you're there.
 
-- **The places** are in `AOSTA` at the end of `plans.js`, with their own `AOSTA_PAIRS`. They work like `PLACES`, with three more fields: `drive` (minutes by car from Aosta, 0 in town) and `side` (west up the valley, east down it, south up a side valley), so the planner knows Courmayeur and Bard are an hour and a half apart; and `once` or `again` for how much a place counts on a second day.
+- **The places** are in `AOSTA` at the end of `plans.js`, with their own `AOSTA_PAIRS`. They work like `PLACES`, with three more fields: `drive` (minutes by car from Aosta, 0 in town) and `side` (west up the valley, east down it, south up a side valley, north towards the Great St Bernard), so the planner knows Courmayeur and Bard are an hour and a half apart; and `once` or `again` for how much a place counts on a second day.
 - **The holidays** are in `days`: a line for Christmas Eve, Christmas Day, Santo Stefano, Mondays (castles closed), New Year's Eve (with a Midnight stop and a question about it) and New Year's Day (nothing before 11:30), and a note on top of the day where restaurants need booking.
 - **The days don't repeat each other.** A trip already planned for another day (`once: true`, like the Skyway or a castle) only comes back if the answers really want it. A restaurant counts a little less. The market, a wander and a film at the flat (`again: true`) can come up every day.
-- **A day has five stops:** breakfast, the day out, the afternoon, the evening, and after dinner (on New Year's Eve, midnight instead). Breakfast can be at the flat, a slow morning until lunch, a pastry bar (Mafrica, Bovio, Caffè Nazionale) or a long late breakfast at Quot, which is the closest Aosta gets to brunch. After dinner is a cocktail at 101bar, gin at Il Baretto, a last drink at Ad Forum, or bed. A café at breakfast means no second café in the afternoon.
+- **A day has five stops:** breakfast, the day out, the afternoon, the evening, and after dinner (on New Year's Eve, midnight instead). Breakfast can be at the flat, a slow morning until lunch, a pastry bar (Mafrica, Bovio, Caffè Nazionale), a café (de l'Arc, Portofino, du Théâtre) or a long late breakfast at Quot, which is the closest Aosta gets to brunch. The day out can also be a long lunch in town at Trattoria Praetoria. After dinner is a cocktail at 101bar, gin at Il Baretto, a last drink at Ad Forum, or bed. A café at breakfast means no second café in the afternoon.
 - **Food and drink:** dinners with good vegetarian food (Cibo, all vegetarian; Sapori di Casa with its vegan menu of valley dishes; Ad Forum with marked vegan dishes, in the Roman forum), the cheese tasting at ErbaVoglio's Antica Latteria, and wine at Cabernet Voltaire or the Grosjean winery.
+- **Sledding** comes in two versions, each with its own answer in its own question. "A long lunch in deep snow, at the foot of Mont Blanc" (Pick a picture for today) leads to Dolonne by Courmayeur, with the gondola up to lunch. "Sledding. Again, and again, and again." (Ten year old you gets one wish today) leads to Flassin near the Great St Bernard, the one for real sledding. Neither comes up without its answer, and both only on a cold day with snow. The small fun park at Pila is a line on the Stella di Pila card, on days cold enough for it.
+- **The wishes:** the same last question also has the free carriage ride in Saint-Vincent and an evening up in Pila, because the gondola runs until 23:30 from 26 December to 5 January.
 - **With the cat:** the walk along the Ru Souverou above Quart, about an hour on a wide, almost flat farm track. It comes up when the answer is the cat on a lead.
 - **The hot pools** at QC Terme come up as a day out, an afternoon or an evening.
-- **The questions** are in `Q` in that section. The first one asks what the sky is doing, because the Skyway and the gondola to Pila only make sense on a clear day.
+- **The questions** are in `Q` in that section. On the day itself the first one asks what the sky is doing, because the Skyway and the gondola to Pila only make sense on a clear day. New questions go at the end of the list, which is why the wish comes last.
 - **Getting around** is by car or on foot. A stop out of town stays "by car" with a Maps link for driving, even when they walk round town.
 - **The flat** (`home` in `CITIES.aosta`, and `home: true` on the stops there) is 2 km above the old town: about 25 minutes down on foot, 30 back up, 10 by car. The planner counts 25 minutes between the flat and town. The first stop in town says how far it is and where to park, since the old town is closed to traffic; a place with its own car park (`park`, like the gondola) says that instead. A stop at the flat after town says how far back it is, and so does the last stop of the day in town. The address itself is not in the files, because the site is public: Google Maps starts from the phone.
 - **Holiday hours:** what was published in December 2026 is in. Where it wasn't yet (most restaurants on the 24th, 25th and 31st), the note on those days says to book ahead.
+
+## The weather
+
+Some things only make sense in the right weather, so in Aosta the planner reads the forecast (`weather.js`). Munich has no places with weather yet, so nothing changes there.
+
+- **What a place needs** is in its `weather` in `plans.js`: `cold` (no warmer than this by day), `warm`, `snow` (cm on the ground and new), `clear` (for the views), `dry`, `rain` (no more than this, in mm) and `wind` (no stronger gusts, in km/h). `at` is the spot the forecast is for. The spots, with their height, are in the city's `spots`, because Pila at 1,800 m has different weather from the old town.
+- **On a day it doesn't fit,** the place isn't offered, and neither is an answer that leads to it (`needs`). Above the day, and under the first question, "places left out because of the weather" folds out with the reason for each. The search says so too.
+- **The two sledding places** need 3° or colder, at least 10 cm of snow and no real rain. The frozen waterfalls need 2° or colder, the Skyway and the Stella di Pila a clear sky and not too much wind, the walk with the cat a dry, mild day without strong wind.
+- **The question about the sky** is only asked on the day itself, and then what he sees outside beats the forecast. For a later day the forecast answers it.
+- **If the forecast turns** after a day is planned, the stop stays and its card says what changed, with the signpost to swap it.
+- **Without a forecast** nobody knows if it's cold enough, so anything that needs cold, snow or a clear sky stays out.
+- **Where it comes from:** Open-Meteo.com, free and without a key. The app gets a fresh forecast when it opens, when it comes back to the front and right before it plans a day, at most every 45 minutes, and keeps the last one on the phone. The Claude version can't read other websites, so it uses the one saved in `forecast.js` and says from when it is. `node tools/forecast.js` writes a new one. Their licence (CC BY 4.0) asks for the credit in the footer and above the day.
 
 ## Museums and what's on
 

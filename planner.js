@@ -1,7 +1,7 @@
 /* Scoring: keeps only the places that are open on the plan's date and time, then picks one per slot
    with the highest total, and finds the answers behind each pick. Exhibitions and closures come from
-   live.js. replan() reworks a day that is already planned, from how he feels now, and keeps what
-   still fits. */
+   live.js, the forecast from weather.js. replan() reworks a day that is already planned, from how he
+   feels now, and keeps what still fits. */
 (function (root) {
   var DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
   var MOOD_WEIGHT = 3;
@@ -30,6 +30,35 @@
   }
   function showsOn(id, date) {
     return (live(id).shows || []).filter(function (s) { return date >= s.from && date <= s.to; });
+  }
+
+  /* the weather, from weather.js. wx: the forecast for a spot on a date, or null. sky: that day in one word, clear,
+     cloud, snow or rain. */
+  function wx(spot, date) { var s = root.WEATHER && root.WEATHER.spots && root.WEATHER.spots[spot]; return (s && date && s[date]) || null; }
+  function sky(w) {
+    if (!w) return "";
+    if (w.snow >= 1 && w.snow >= w.rain) return "snow";
+    return w.rain >= 1 ? "rain" : w.sun >= 0.5 ? "clear" : "cloud";
+  }
+  function spotName(plan, id) { return ((plan.spots || {})[id] || {}).name || "the mountains"; }
+  function deg(n) { return (n < 0 ? "\u2212" + -n : String(n)) + "\u00b0"; }
+  /* Does the weather fit what a place needs that day (weather: {...} in plans.js)? null if it does, or the reason
+     why not. plan.sky is what he sees outside, if he answered that today, and counts more than the forecast.
+     Without a forecast nobody knows if it's cold enough or clear enough, so a place that needs that stays out.
+     sure: only say no when the forecast says no, for a day that is already planned. */
+  function weatherNo(n, plan, sure) {
+    if (!n || !plan.date || plan.past) return null;
+    var w = wx(n.at, plan.date), at = spotName(plan, n.at), s = plan.sky || sky(w), what = n.what || "this";
+    if (n.clear && s && s !== "clear") return (s === "cloud" ? "It's cloudy in " + at : (s === "snow" ? "Snow" : "Rain") + " is forecast in " + at) + ", so there's no view.";
+    if (!w) return sure || !(n.cold != null || n.snow || (n.clear && !s)) ? null : "There's no forecast for that day yet.";
+    if (n.cold != null && w.hi > n.cold) return "It gets up to " + deg(w.hi) + " in " + at + ", too mild for " + what + ".";
+    if (n.warm != null && w.hi < n.warm) return "It only gets up to " + deg(w.hi) + " in " + at + ", too cold for " + what + ".";
+    if (n.snow && w.ground != null && w.ground + w.snow < n.snow) return "There isn't enough snow in " + at + " for " + what + ".";
+    if (n.rain != null && w.rain > n.rain) return "Rain is forecast in " + at + ".";
+    if (n.dry && (w.rain >= 1 || w.snow >= 1 || plan.sky === "snow")) return (w.snow >= 1 || plan.sky === "snow" ? "Snow" : "Rain") + " is forecast in " + at + ".";
+    if (n.wind != null && w.gust > n.wind) return "Strong wind is forecast in " + at + (/^the /.test(what) ? ", so " + what + " may not run." : ", too windy for " + what + ".");
+    if (n.frost && w.lo > 0 && w.snow < 1) return "It isn't freezing in " + at + ".";
+    return null;
   }
 
   // Is place o open on this date ("YYYY-MM-DD") at this time ("HH:MM")? With minutes, it also has to stay
@@ -75,16 +104,17 @@
     var sp = {};
     [weekday(date), date.slice(5), date].forEach(function (k) { var v = (c.days || {})[k]; if (v) for (var f in v) sp[f] = v[f]; });
     return {id: city + "-" + date, city: city, date: date, options: c.places, pairs: c.pairs, travel: c.travel, modes: c.modes,
-      taste: c.taste, challenges: c.challenges, home: c.home, bookings: (c.bookings || {})[date] || {},
+      taste: c.taste, challenges: c.challenges, home: c.home, spots: c.spots, show: c.show, bookings: (c.bookings || {})[date] || {},
       slots: c.slots.filter(function (s) { return onDate(s, date); }), questions: c.questions.filter(function (q) { return onDate(q, date); }),
       from: sp.from, skip: sp.skip, note: sp.note, about: sp.about};
   }
 
-  // Builds the day's options from the shared library: open places only, with bookings and exhibitions.
-  // times[slot] lists every start time that works; at[slot] is the first of them.
+  // Builds the day's options from the shared library: open places only, in the right weather, with bookings and
+  // exhibitions. times[slot] lists every start time that works; at[slot] is the first of them. weathered lists
+  // the places that are open but that the weather rules out, with the reason.
   function prepare(plan) {
     if (plan._ready) return plan;
-    var places = plan.options || root.PLACES || [], book = plan.bookings || {}, skip = plan.skip || [], free = plan.times || {}, opts = [];
+    var places = plan.options || root.PLACES || [], book = plan.bookings || {}, skip = plan.skip || [], free = plan.times || {}, opts = [], weathered = [];
     places.forEach(function (o) {
       if (skip.indexOf(o.id) >= 0) return;
       if (plan.date && closure(o.id, plan.date)) return;
@@ -100,6 +130,8 @@
         if (ok.length) { slots.push(s); at[s] = ok[0]; times[s] = ok; }
       });
       if (!slots.length) return;
+      var no = b ? null : weatherNo(o.weather, plan);
+      if (no) { weathered.push({id: o.id, name: o.name, why: no}); return; }
       var c = copy(o);
       c.slots = slots; c.at = at; c.times = times; c.shows = shows;
       if (b) { c.about = false; c.booked = b; if (b.note) c.facts = [b.note].concat(o.facts || []); }
@@ -107,7 +139,7 @@
     });
     var slots = plan.slots.filter(function (s) { return opts.some(function (o) { return o.slots.indexOf(s.id) >= 0; }); });
     var out = copy(plan);
-    out.options = opts; out.slots = slots; out.pairs = plan.pairs || root.PAIRS || []; out.library = places; out._ready = true;
+    out.options = opts; out.slots = slots; out.pairs = plan.pairs || root.PAIRS || []; out.library = places; out.weathered = weathered; out._ready = true;
     return out;
   }
 
@@ -189,6 +221,39 @@
     return openAt(o, plan.date, hhmm(m), o.stay || 120) ? m : null;
   }
 
+  // Is this start too late for its part of the day (until on a slot)? Breakfast at two in the afternoon is lunch.
+  function tooLate(plan, slot, start) { return plan.slots.some(function (s) { return s.id === slot && s.until && start > mins(s.until); }); }
+  // Can this place still come up on that day? With now (minutes since midnight, on the day itself) only if it
+  // still fits before it closes.
+  function canCome(P, id, now) {
+    var o = P.options.filter(function (x) { return x.id === id; })[0], floor = floorOf(P, now);
+    return !!o && o.slots.some(function (s) {
+      var start = P.slots.some(function (x) { return x.id === s; }) ? startAfter(P, null, null, o, o.times[s], floor) : null;
+      return start != null && !tooLate(P, s, start);
+    });
+  }
+  // The answers a question offers that day, as numbers in its list: the ones inside their dates, and an answer
+  // about certain places (needs) only while one of them can come up, so nobody picks sledding in the rain.
+  function answers(plan, q, now) {
+    var P = null, out = [];
+    q.a.forEach(function (a, i) {
+      if (!onDate(a, plan.date)) return;
+      if (a.needs) { P = P || prepare(plan); if (!many(a.needs).some(function (id) { return canCome(P, id, now); })) return; }
+      out.push(i);
+    });
+    return out;
+  }
+  // Questions the forecast can answer: the one about the sky (sky: a spot), as {question: answer}. The app only
+  // uses it for a later day; on the day itself he looks outside.
+  function auto(plan) {
+    var out = {};
+    plan.questions.forEach(function (q, qi) {
+      var s = q.sky && sky(wx(q.sky, plan.date)); if (s === "rain") s = "cloud";
+      if (s) q.a.forEach(function (a, ai) { if (a.sky === s && out[qi] == null) out[qi] = ai; });
+    });
+    return out;
+  }
+
   // Tries every combination and keeps the best one.
   //   fixed:  {slot: {o, at, done}} stops that stay. at = their time (or their usual time if left out),
   //           done = already over, so its time can't move.
@@ -233,7 +298,7 @@
           if (o.routes && !(prev && o.routes[prev.id])) return;
           start = startAfter(plan, prev, times[i - 1], o, (o.times && o.times[s]) || [o.at[s]], opt.from);
         }
-        if (start == null) return;
+        if (start == null || ((!f || f.free) && tooLate(plan, s, start))) return;
         var p = prev ? pair(plan, prev.id, o.id) : null;
         var extra = (p ? p.bonus : 0) + (opt.prefer && opt.prefer[s] === o.id ? 0.5 : 0);
         // a long drive between two stops costs a little, and so does a place already on another day
@@ -253,7 +318,8 @@
     var reasons = [], g = tagsWithShow(o, slot, t);
     picks.forEach(function (ai, qi) {
       var q = plan.questions[qi], a = q && q.a[ai], c = 0;
-      if (!a) return;
+      // unsaid: answered by the forecast, so it isn't something he said
+      if (!a || (plan.unsaid && plan.unsaid[qi] != null)) return;
       for (var k in a.tags) c += a.tags[k] * (g[k] || 0);
       if (c > 0) reasons.push({t: a.t, c: c});
     });
@@ -407,7 +473,8 @@
   }
 
   // Is a planned stop still on? null if it is, or a short reason if it isn't (closed for building work,
-  // no exhibition any more, not open at that time). Used to warn about a day planned before the news.
+  // no exhibition any more, not open at that time, the forecast turned). Used to warn about a day planned
+  // before the news.
   function check(raw, id, time) {
     var o = (raw.options || root.PLACES || []).filter(function (x) { return x.id === id; })[0];
     if (!o || !raw.date) return null;
@@ -415,7 +482,7 @@
     if (c) return c.why || "It's closed that day.";
     if (o.needsShow && !showsOn(id, raw.date).length) return "There's no exhibition on that day.";
     if (!(raw.bookings || {})[id] && !openAt(o, raw.date, time)) return "It isn't open at " + time + " that day.";
-    return null;
+    return weatherNo(o.weather, raw, true);
   }
 
   // The films for "A film at home", best first, each with the two answers that count most for it.
@@ -439,7 +506,8 @@
     }).sort(function (x, y) { return y.score - x.score || x.order - y.order; });
   }
 
-  var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, check: check,
+  var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, check: check, answers: answers, auto: auto,
+    wx: wx, sky: sky, deg: deg, weatherNo: weatherNo,
     tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during, travel: function (raw, a, b) { return travel(prepare(raw), a, b); }};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;

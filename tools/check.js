@@ -1,11 +1,14 @@
 /* Checks the planner's data before it goes online: node tools/check.js
-   It loads plans.js, live.js and planner.js like the app does, checks live.js for mistakes, plans a sample
-   of answer sets for each city on many dates (CITIES) to make sure each one gives a full day without overlaps, and lists
-   what's on at the museums that day. Exits with an error if anything is wrong. */
+   It loads plans.js, live.js, forecast.js, weather.js and planner.js like the app does, checks them for mistakes,
+   plans a sample of answer sets for each city on many dates (CITIES) to make sure each one gives a full day without
+   overlaps, and lists what's on at the museums that day. Aosta is planned in four kinds of weather: the saved
+   forecast, cold with snow, heavy rain, and no forecast at all. Exits with an error if anything is wrong. */
 const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
 require(path.join(dir, "plans.js"));
 require(path.join(dir, "live.js"));
+require(path.join(dir, "forecast.js"));
+require(path.join(dir, "weather.js"));
 // the free times for escape rooms; the check plans with them as if they were fresh
 global.SLOTS = JSON.parse(require("fs").readFileSync(path.join(dir, "slots.json"), "utf8"));
 const P = require(path.join(dir, "planner.js"));
@@ -52,6 +55,16 @@ for (const [id, v] of Object.entries((L && L.places) || {})) {
 
 // plans.js: the texts, facts that only show part of the year, and pairs
 const isDay = d => typeof d === "string" && (/^\d{2}-\d{2}$/.test(d) || isDate(d));
+// weather: {...} on a place or a fact. The spot has to be one of its city's, and every need one the planner knows
+const spotsOf = p => (Object.values(CITIES).find(c => (c.places || []).includes(p)) || {}).spots || {};
+const NEEDS = {at: "string", cold: "number", warm: "number", snow: "number", rain: "number", wind: "number", clear: "boolean", dry: "boolean", frost: "boolean", what: "string"};
+const weather = (w, n, spots, fact) => {
+  if (n === undefined) return;
+  if (!spots[n.at]) problems.push(`${w}: weather needs at, one of the spots of its city`);
+  Object.entries(n).forEach(([k, v]) => { if (typeof v !== NEEDS[k]) problems.push(`${w}: weather ${k} isn't known or isn't a ${NEEDS[k]}`); });
+  if (!fact && ["cold", "warm", "snow", "wind"].some(k => n[k] !== undefined) && !n.what) problems.push(`${w}: weather needs what, for the reason it gives`);
+  style(w, n.what);
+};
 for (const p of ALL) {
   const w = `plans.js ${p.id}`;
   [p.name, p.where, p.pitch].forEach(t => style(w, t));
@@ -59,12 +72,14 @@ for (const p of ALL) {
   if (p.drive !== undefined && !(p.drive >= 0)) problems.push(`${w}: drive must be minutes, 0 or more`);
   if (p.side !== undefined && !["west", "east", "south", "north"].includes(p.side)) problems.push(`${w}: side must be west, east, south or north`);
   if (p.drive > 0 && !p.side) problems.push(`${w}: a place with a drive needs a side`);
+  weather(w, p.weather, spotsOf(p));
   (p.facts || []).forEach((f, i) => {
     if (typeof f === "string") return style(w, f);
+    weather(`${w} fact ${i + 1}`, f.weather, spotsOf(p), true);
     if (!f || !f.t) return problems.push(`${w} fact ${i + 1}: needs t, the line itself`);
     style(w, f.t);
     if (f.mode !== undefined && !["car", "transit", "walk"].includes(f.mode)) problems.push(`${w} fact ${i + 1}: mode must be car, transit or walk`);
-    if (f.dates === undefined && f.mode === undefined) problems.push(`${w} fact ${i + 1}: needs dates or a mode, or just write the line as text`);
+    if (f.dates === undefined && f.mode === undefined && f.weather === undefined) problems.push(`${w} fact ${i + 1}: needs dates, a mode or weather, or just write the line as text`);
     if (f.dates !== undefined && (!Array.isArray(f.dates) || !f.dates.length || !f.dates.every(r => Array.isArray(r) && r.length === 2 && r.every(isDay))))
       problems.push(`${w} fact ${i + 1}: dates must be a list like [["11-16", "12-22"]]`);
   });
@@ -109,13 +124,17 @@ for (const [k, c] of Object.entries(CITIES)) {
   if (c.dates !== undefined && !isRanges(c.dates)) problems.push(`${w}: dates must be a list like [["2026-12-24", "2027-01-01"]]`);
   if (c.modes !== undefined && (!Array.isArray(c.modes) || !c.modes.length || c.modes.some(m => !["car", "transit", "walk"].includes(m)))) problems.push(`${w}: modes is a list of car, transit and walk`);
   const when = (x, ww) => { if (x.dates !== undefined && !isRanges(x.dates)) problems.push(`${ww}: dates must be a list like [["11-15", "01-06"]]`); if (x.not !== undefined && !isRanges(x.not)) problems.push(`${ww}: not must be a list like [["01-01", "01-01"]]`); };
-  c.slots.forEach(sl => { if (!sl.id || !sl.label) problems.push(`${w}: every slot needs an id and a label`); style(w, sl.label); when(sl, `${w} slot ${sl.id}`); });
+  c.slots.forEach(sl => { if (!sl.id || !sl.label) problems.push(`${w}: every slot needs an id and a label`); style(w, sl.label); when(sl, `${w} slot ${sl.id}`); if (sl.until !== undefined && !/^\d{2}:\d{2}$/.test(sl.until)) problems.push(`${w} slot ${sl.id}: until must be a time like 11:45`); });
+  for (const [id, x] of Object.entries(c.spots || {})) { if (!x.name || ![x.lat, x.lon, x.m].every(Number.isFinite)) problems.push(`${w} spot ${id}: needs name, lat, lon and m`); style(`${w} spot ${id}`, x.name); }
+  (c.show || []).forEach(id => { if (!(c.spots || {})[id]) problems.push(`${w} show: ${id} isn't one of its spots`); });
   const slotIds = new Set(c.slots.map(sl => sl.id));
   (c.places || []).forEach(o => o.slots.forEach(sl => { if (!slotIds.has(sl)) problems.push(`plans.js ${o.id}: ${k} has no ${sl} slot`); }));
   c.questions.forEach((q, i) => {
     const qw = `${w} question ${i + 1}`;
     [q.q, ...q.a.map(x => x.t)].forEach(t => style(qw, t)); when(q, qw); q.a.forEach((x, j) => when(x, `${qw} answer ${j + 1}`));
-    if (q.a.filter(x => !x.dates && !x.not).length < 2) problems.push(`${qw}: needs at least two answers that show every day`);
+    if (q.a.filter(x => !x.dates && !x.not && !x.needs).length < 2) problems.push(`${qw}: needs at least two answers that show every day`);
+    q.a.forEach((x, j) => [].concat(x.needs || []).forEach(id => { if (!lib.has(id)) problems.push(`${qw} answer ${j + 1}: needs ${id}, which isn't one of its places`); }));
+    if (q.sky && (!(c.spots || {})[q.sky] || !["clear", "cloud", "snow"].every(k => q.a.some(x => x.sky === k)))) problems.push(`${qw}: sky needs a spot, and answers for clear, cloud and snow`);
   });
   for (const [d, v] of Object.entries(c.days || {})) {
     const dw = `${w} days ${d}`;
@@ -134,6 +153,14 @@ for (const [k, c] of Object.entries(CITIES)) {
       style(`${w} bookings ${d}`, bk.note);
     }
   }
+}
+// forecast.js: a time, and for every spot whole numbers for each day
+{
+  const S = window.FORECAST, ids = Weather.spots().map(x => x[0]);
+  if (!S || isNaN(Date.parse(S.checked)) || !/[+-]\d{2}:\d{2}$|Z$/.test(S.checked)) problems.push('forecast.js: checked must be a time with its offset, like "2026-12-25T11:20:00+01:00"');
+  ids.forEach(id => { if (!((S || {}).spots || {})[id]) problems.push(`forecast.js: no forecast for ${id}`); });
+  for (const [id, days] of Object.entries((S && S.spots) || {})) for (const [d, x] of Object.entries(days))
+    if (!isDate(d) || !["hi", "lo", "sun", "rain", "snow", "gust"].every(k => Number.isFinite(x[k])) || x.lo > x.hi + 1) problems.push(`forecast.js ${id} ${d}: needs hi, lo, sun, rain, snow and gust`);
 }
 // slots.json: a check time, and per day only places with needsFree, with times like "13:15"
 {
@@ -184,14 +211,20 @@ for (const [k, c] of Object.entries(CITIES)) {
 }
 const film = MOODS.find(m => m.id === "film");
 MOODS.forEach(m => { if (m.dates !== undefined && !isRanges(m.dates)) problems.push(`plans.js mood ${m.id}: dates must be a list like [["11-15", "01-06"]]`); });
-for (const [k, date, n] of samples) {
-  const plan = P.day(CITIES, k, date);
-  if (!plan) { problems.push(`${k} ${date}: can't be planned`); continue; }
+// the weathers: a city with spots gets planned in each of them
+const every = x => ({checked: "2026-12-25T08:00:00+01:00", spots: Object.fromEntries(Weather.spots().map(([id]) => [id, Object.fromEntries(Array.from({length: 40}, (_, i) => [plus(START, i), x]))]))});
+const WEATHERS = [["the saved forecast", window.FORECAST, 1], ["cold with snow", every({hi: -2, lo: -8, sun: 0.7, rain: 0, snow: 5, ground: 60, gust: 20}), 0.3],
+  ["heavy rain", every({hi: 6, lo: 3, sun: 0, rain: 30, snow: 0, ground: 0, gust: 80}), 0.3], ["no forecast", null, 0.3]];
+const runs = samples.flatMap(([k, date, n]) => WEATHERS.filter((w, i) => !i || CITIES[k].spots).map(([name, w, part]) => [k, date, Math.round(n * part), name, w]));
+for (const [k, date, n, wname, W] of runs) {
+  window.WEATHER = W;
+  const usual = wname === WEATHERS[0][0], plan = P.day(CITIES, k, date), day0 = usual ? date : `${date} (${wname})`;
+  if (!plan) { problems.push(`${k} ${day0}: can't be planned`); continue; }
   const qs = plan.questions, prepared = P.prepare(plan);
   let bad = 0;
   for (let i = 0; i < n; i++) {
-    // only answers that show that day
-    const picks = qs.map(q => { const ok = q.a.map((x, j) => j).filter(j => P.onDate(q.a[j], date)); return ok[Math.floor(rnd() * ok.length)]; });
+    // only answers that show that day, in that weather
+    const picks = qs.map(q => { const ok = P.answers(plan, q); return ok[Math.floor(rnd() * ok.length)]; });
     const d = P.best(plan, picks);
     if (d.length !== prepared.slots.length || d.some(x => x.option.swapOnly && (x.option.swapOnly === true || x.option.swapOnly.includes(x.slot)))) { bad++; continue; }
     for (let j = 1; j < d.length; j++) {
@@ -199,7 +232,8 @@ for (const [k, date, n] of samples) {
       if (P.mins(b.at[d[j].slot]) < P.mins(a.at[d[j - 1].slot]) + (a.stay || 120)) bad++;
     }
   }
-  if (bad) problems.push(`${k} ${date}: ${bad} of ${n} sampled answer sets don't give a full day`);
+  if (bad) problems.push(`${k} ${day0}: ${bad} of ${n} sampled answer sets don't give a full day`);
+  if (!usual) continue;
   // a change of plans to a film at home has to work for the afternoon and for the evening
   const swaps = plan.options.filter(p => p.swapOnly).map(p => p.id);
   if (film && swaps.length) {
@@ -213,6 +247,7 @@ for (const [k, date, n] of samples) {
   // the next week in detail, with what's on at the museums
   if (date <= plus(START, 6) || CITIES[k].dates) {
     console.log(`${k} ${date}: ${prepared.options.length} places open, ${qs.length} questions`);
+    prepared.weathered.forEach(x => console.log(`  left out: ${x.name}. ${x.why}`));
     if (date <= plus(START, 1)) plan.options.filter(p => [].concat(p.kind || []).includes("museum")).forEach(m => {
       const o = prepared.options.find(x => x.id === m.id);
       const why = o ? "" : (P.check(plan, m.id, [].concat(m.at.afternoon || "14:30")[0]) || "closed that day");
@@ -220,7 +255,7 @@ for (const [k, date, n] of samples) {
     });
   }
 }
-console.log(`${samples.length} days sampled`);
+console.log(`${samples.length} days sampled, ${runs.length} with the different weathers`);
 notes.forEach(n => console.log("note: " + n));
 if (problems.length) { console.log("\nProblems:\n" + problems.map(p => "  " + p).join("\n")); process.exit(1); }
 console.log("\nAll fine.");
