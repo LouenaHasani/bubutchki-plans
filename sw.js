@@ -1,8 +1,8 @@
 /* Keeps Bubutchki's Day Planner working without internet.
    Change VERSION whenever you change a file, so phones pick up the new version. */
-const VERSION = "dp-2026-12-25-6";
+const VERSION = "dp-2026-12-26-1";
 const FILES = [
-  "./", "./index.html", "./styles.css", "./app.js", "./plans.js", "./live.js", "./forecast.js", "./weather.js", "./slots.json", "./planner.js", "./feel.js", "./purr.mp3", "./manifest.webmanifest",
+  "./", "./index.html", "./styles.css", "./lang.js", "./app.js", "./plans.js", "./help.js", "./needs.js", "./errands.js", "./live.js", "./forecast.js", "./weather.js", "./slots.json", "./planner.js", "./feel.js", "./purr.mp3", "./manifest.webmanifest",
   "./translate.js", "./translate/pack.js", "./translate/store.js", "./translate/worker.js", "./translate/read.js", "./translate/words.js", "./translate/meaning.js", "./translate/pieces.txt", "./translate/ort.wasm.min.js", "./translate/ort-wasm-simd-threaded.mjs",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png",
   "./fonts/atkinson-hyperlegible-latin-400-normal.woff2", "./fonts/atkinson-hyperlegible-latin-700-normal.woff2", "./fonts/fredoka-latin-600-normal.woff2"

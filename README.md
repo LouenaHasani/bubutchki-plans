@@ -7,11 +7,28 @@ It works in any browser and can be added to the home screen like an app. Plans a
 - The app: `https://louenahasani.github.io/bubutchki-plans/`. It opens on today's plan if there is one, otherwise on the calendar.
 - The calendar: add `#where` to the address, or tap "Pick another day" above the quiz or the day
 - One day directly: `#munich-2027-01-15` or `#aosta-2026-12-26` at the end of the address
-- Saved results on this phone: add `#results` to the address
+- The other pages are in the menu at the top right: the translator (`#translate`), your trip (`#trip`), how it works (`#help`), getting the app (`#install`) and the saved answers (`#results`)
+
+## The menu and the tabs
+
+The round button at the top right opens a side bar with every page, the switch for sound and vibration, and the language. The button below it goes straight to the translator. A planned day has three tabs: **Your day**, with only the day itself, **Adjust**, with everything that changes it (how you get around, food, things to do, the search, a change of plans, the quiz again), and **How it works**, with all explanations. The explanations are in `help.js`, so the other pages don't have to explain anything.
+
+## Your trip
+
+Before anything else the app asks a few questions, once: how many people, the youngest, the money, a car, how much walking, and a cat. They are in `TRIP` in `plans.js`, and later under "About your trip" in the menu. The planner leaves out what doesn't suit the answers (`suits` in `planner.js`):
+
+- **On a budget**, places with `cost: 3` stay out, good value counts more, and the question about the budget of the day isn't asked.
+- **With children**, places with an `age` above the youngest stay out, like the hot pools (14) or the bars. Sleds, castles and games count more.
+- **Alone**, places with `two: true` stay out, like the escape rooms, and so does the challenge bag. From five people on, places with `small: true` stay out.
+- **Without a car**, a place out of town in Aosta only comes up with a line about the bus (`bus`), there's no car to pick, and nobody asks how far they want to drive.
+- **Less walking** makes every walk shorter: half an hour, or as little as possible.
+- **Without a cat**, the walk with the cat stays out (`cat: true`).
+
+Days that are planned already stay as they are.
 
 ## Planning a day
 
-Pick the city (Munich or Aosta) and the day: Today, Tomorrow, or any day in the month. The quiz for that city comes up, and the day is planned from the answers and from what is open on that date. A day that's already planned opens its plan, and "Start over" plans it again. Every date has one plan: a date already planned in the other city asks first, and either opens that plan or plans the date in this city instead. A place already planned for another day in the same city counts less, so the days don't repeat each other. Under the calendar is the list of days coming up, with their stops.
+Pick the city (Munich or Aosta) and the day: Today, Tomorrow, or any day in the month. The quiz for that city comes up, and the day is planned from the answers and from what is open on that date. A day that's already planned opens its plan, and "Start over" under Adjust plans it again. Every date has one plan: a date already planned in the other city asks first, and either opens that plan or plans the date in this city instead. A place already planned for another day in the same city counts less, so the days don't repeat each other. Under the calendar is the list of days coming up, with their stops.
 
 ## Things that didn't happen
 
@@ -19,16 +36,27 @@ From the day itself on, every stop has a "We didn't do this" button. A stop mark
 
 ## Food where you're staying
 
-"Got food at the flat?" (in Munich "at home") sits above the first question, and on a planned day under "How are you getting around?". Tap the meals there's food for: breakfast, lunch and dinner in Aosta, brunch and dinner in Munich. It starts empty for every day, so the app never assumes anything, and it's kept per day (`food` in the app's saved data). On the day itself only the meals still ahead are there.
+"Got food at the flat?" (in Munich "at home") comes before the first question, and on a planned day it's under Adjust. Tap the meals there's food for: breakfast, lunch and dinner in Aosta, brunch and dinner in Munich. It starts empty for every day, so the app never assumes anything, and it's kept per day (`food` in the app's saved data). On the day itself only the meals still ahead are there.
 
 - **What it does:** cafés and restaurants stay out of a meal there's food for, and it's planned at home instead. Cake in the afternoon and drinks after dinner still come up.
 - **The quiz** leaves out the questions and answers about eating out for that meal. With food for dinner it asks how dinner at the flat should be: cooking together, a film on the sofa, or candles.
 - **Lunch at the flat** is a stop of its own, on days that leave room for it: after the day out, or before it when the day starts late. On a day away over lunch, that stop's card says to pack it and take it along.
-- **An evening out** (the hot pools, the gondola to Pila, cocktails in Munich) can still come up if the answers ask for it. Its card then says to eat before or after.
+- **An evening out** (the hot pools, the gondola to Pila, cocktails in Munich) can still come up if the answers ask for it. Its card then says to eat back at the flat afterwards, and after that nobody goes out again.
+- **Breakfast without food there** has both ways on its card: at the flat, with the supermarket to get it from and when it's open (that morning, or the day before), or out at a café. Whichever isn't the plan has a button. "We'll eat in" puts the shopping into the day too.
 - **On a planned day** only that meal changes, everything else stays if it can, and "Undo this change" takes it back. What changed is said right under the choice.
 - **The search** still finds restaurants: whoever looks for pizza gets pizza.
 
 In `plans.js` a slot says which meal falls into it (`meal`), a café or restaurant has `eats: true`, and a meal that needs the food has `kitchen: true`. A question or an answer with `eatOut: "dinner"` goes when there's food for dinner, one with `food: "dinner"` only comes then, and `alt` gives a text other words. A new café or restaurant needs `eats: true`, or it would still come up.
+
+## Evenings
+
+Whoever goes back to where they're staying in the afternoon or the evening stays there: a plan never goes home and then out again. That holds for the quiz, for a change of plans, for food at the flat and for the search (`settles` in `planner.js`). Two exceptions: on New Year's Eve you can go out again for midnight (`again: true` on that slot), and in a change of plans a stop you want to keep stays.
+
+## Things to do on the way
+
+"Anything you need to get done?" comes before the first question and is under Adjust later: a supermarket, a pharmacy, cash, changing money. `errands.js` finds the closest one that's open when you pass by and puts it into the day as a small stop, with the way there, how long it's open, and "Another one" for the next closest. The shopping comes as late as possible, so nobody carries it around. If nothing fits, the day says why, and where to look instead. A word like pharmacy or Supermarkt in the search does the same. Nothing of this needs an AI or the internet.
+
+The places are in `needs.js`, with their opening hours, also on holidays. For Aosta they were checked on 26 December 2026. Near a stop in Munich without a place from the list, the link opens the closest one in Google Maps. To add one, copy a line there; the rules for `open` are at the top of the file. `ll` on the places in `plans.js` says where each stop is.
 
 ## Walks
 
@@ -110,11 +138,11 @@ Through the day the cinnamon roll next to Bubutchki gets eaten: from 8:00 bites 
 
 ## Looking for something
 
-On a planned day there's a search: "Looking for something?". Type a word, like sweet, cake, museum or walk, in English or German, and get up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places); with `near`, one that's close to the stop before it comes first. `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
+Under Adjust there's a search: "Looking for something?". Type a word, like sweet, cake, museum or walk, in English or German, and get up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places); with `near`, one that's close to the stop before it comes first. `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
 
 ## What does it say?
 
-The button with the little text in a frame, below the bell, opens the translator (`#translate`). Point the camera at a menu, a sign or a notice in Italian, French or German, and the English stands in the picture, right where the original was, and follows it when the phone moves. "Hold the picture" stops it to read in peace, and a photo works as well. Below the picture is everything as text, dishes with their price and a word about what's in them. "Read it to me" says it aloud, and "Ask Claude about it" hands the photo to the Claude app.
+The button with the little text in a frame, below the menu, opens the translator (`#translate`), and so does the menu. Point the camera at a menu, a sign or a notice in Italian, French or German, and the English stands in the picture, right where the original was, and follows it when the phone moves. "Hold the picture" stops it to read in peace, and a photo works as well. Below the picture is everything as text, dishes with their price and a word about what's in them. "Read it to me" says it aloud, and "Ask Claude about it" hands the photo to the Claude app.
 
 It all happens on the phone (`translate.js` and the folder `translate`, which has its own README). The first time it downloads what it needs, about 37 MB for the first language and 24 MB for another one. After that it works without internet, and pictures never leave the phone unless you send one on. An iPhone needs iOS 16.4 or newer.
 
@@ -124,11 +152,11 @@ A restaurant in Aosta has a "Translate the menu" link on its card. For that, a c
 
 ## Getting the app
 
-Under the title there's a "Get the app" button until the Day Planner runs as an app. It opens `#install`, with the steps for iPhone (Safari's Share menu, Add to Home Screen) and Android (Chrome's own install button when Chrome offers it, otherwise its menu). The steps for the phone you're on come first. Inside Claude it can't be installed, so there the button opens the Day Planner's own page. The QR code goes straight to `#install`. On an iPhone the app keeps its own answers, apart from Safari's.
+"Get the app" is in the menu and under the calendar until the Day Planner runs as an app. It opens `#install`, with the steps for iPhone (Safari's Share menu, Add to Home Screen) and Android (Chrome's own install button when Chrome offers it, otherwise its menu). The steps for the phone you're on come first. Inside Claude it can't be installed, so there the button opens the Day Planner's own page. The QR code goes straight to `#install`. On an iPhone the app keeps its own answers, apart from Safari's.
 
 ## Car, public transport or walking
 
-Above the day there's a choice like in Google Maps: Car, Public transport or Walking. Car comes first, because they usually drive. The day stays the same whichever you pick; each stop then gets a "Getting there" box with the line for that way of getting around and a link that opens the directions in Google Maps. The first stop's directions start from wherever the phone is. The choice is kept per day.
+Under Adjust there's a choice like in Google Maps: Car, Public transport or Walking. Car comes first, because they usually drive; without a car on the trip it isn't there. The day stays the same whichever you pick; each stop then gets a "Getting there" box with the line for that way of getting around and a link that opens the directions in Google Maps. The first stop's directions start from wherever the phone is. The choice is kept per day.
 
 - In `plans.js`, `maps` on a place is the address Google Maps gets. Places at home have none, so they get no link.
 - On a pair, `why` is the line for going by car, `transit` for public transport and `walk` for walking. A pair without a line for that way just shows the Maps link.
@@ -141,11 +169,11 @@ The two escape rooms (`needsFree` in `plans.js`) sell out, so they only come up 
 
 ## Taking the quiz again on the day
 
-On the day itself, "Take the quiz again" plans only what's still ahead. Stops already started stay as they are, nothing new starts in the next 20 minutes, and "Go back to the day before" undoes it. If a booked stop or an escape room drops out, the app says to cancel the booking. Before the day, "Start over" plans the whole day again.
+On the day itself, "Take the quiz again" under Adjust plans only what's still ahead. Stops already started stay as they are, nothing new starts in the next 20 minutes, and "Go back to the day before" undoes it. If a booked stop or an escape room drops out, the app says to cancel the booking. Before the day, "Start over" plans the whole day again.
 
 ## Change of plans
 
-Once a day is planned, a signpost button sits at the top next to the bell. Tap it, say how you feel now (the `MOODS` in `plans.js`) and tick what may change. The planner keeps what still fits and reworks the rest:
+Once a day is planned, a signpost button sits at the top next to the menu. Tap it, say how you feel now (the `MOODS` in `plans.js`) and tick what may change. The planner keeps what still fits and reworks the rest:
 
 - On the day itself, stops that are over stay, and nothing new starts in the past. A day planned after noon has no breakfast, and a change doesn't add one.
 - Booked stops stay unless you tick them. If one drops out, the app says to cancel the booking.
@@ -158,6 +186,6 @@ After any change, run `node tools/check.js` and edit `VERSION` in `sw.js` so pho
 
 New questions go at the end of a plan, so answers saved before still line up. `pos: 5.5` on a question still asks it between the sixth and the seventh. A question with `slot` isn't asked any more on the day itself once that part of the day is over, like the one about the morning. A plan can have up to 30 questions; the light string fits them all.
 
-Sound and vibration are in `feel.js`. Bubutchki's purr is the same real cat recording as in Bubutchki's Kitchen (`purr.mp3`), with a made-up purr if the file can't load. The bell in the top corner turns both off, and tapping Bubutchki makes him purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
+Sound and vibration are in `feel.js`. Bubutchki's purr is the same real cat recording as in Bubutchki's Kitchen (`purr.mp3`), with a made-up purr if the file can't load. A switch in the menu turns both off, and tapping Bubutchki makes him purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
 
 Plain HTML, CSS and JavaScript, no build step. Fonts: Atkinson Hyperlegible and Fredoka (SIL Open Font License, see `fonts/`).

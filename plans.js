@@ -51,6 +51,11 @@
    - kitchen: true for a meal at home that only comes up when they have food for it. home: true for anything at home.
    - alt: {food: "dinner", pitch: "..."}: another pitch when they have food for dinner.
    - A fact can be {t, eatOut: "dinner"} to show only without food for dinner, or {t, food: "dinner"} only with it.
+   - For the trip, the quiz at the very beginning (TRIP below): cost: 3 for a place that costs a lot, left out on a budget.
+     age: the youngest who may come or would like it. two: true if it takes at least two. small: true if it's too small for
+     five or more. cat: true for something only people with a cat want. bus: the line on how to get there without a car, for
+     a place out of town in Aosta; without it, the place only comes up for people with a car.
+   - short: its name inside a sentence, as in "about 5 minutes on foot from the gondola", where its full name doesn't fit.
    - onFoot: how many minutes you walk there in one go, for a walk or anything you do on foot. See WALKS below: a walk is
      an hour at most, and a place with more than an hour and a half on foot never comes up. afoot: minutes on foot from
      the middle of Aosta, for a place in town that isn't in the old town.
@@ -59,7 +64,9 @@
      first and then: a line for each half. cafes: [{name, where, maps, t, open}], open like on a place. The first one
      that's open for the whole break is on the card, and when none is, the place doesn't come up. stay is everything
      together, and onFoot the longer half.
-   - ll: [latitude, longitude] in Munich, so the app knows how long the way between two stops takes on foot.
+   - ll: [latitude, longitude], so the app knows how long the way between two stops takes on foot (Munich), and which
+     pharmacy or supermarket is close (errands.js). Close enough is good enough: Google Maps gets the address. A city has one
+     too, its middle.
    - routes: {id: {title, from, start, via, path, length, mins}} for a place that depends on the stop before it, like the
      walk. mins is how long the loop takes.
      start and via are what Google Maps gets to draw the loop.
@@ -83,6 +90,10 @@
      needs: "id" (or a list) on an answer hides it on days when none of those places can come up, because of the
      weather, the season or the time. sky: a spot, on a question, lets the forecast answer it for a later day; its
      answers say which sky they mean (sky: "clear", "cloud" or "snow").
+   - trip: {money: 1} on a question: it isn't asked when the trip (TRIP) already says so. A value can be a list.
+   - after: "dinner" on a slot: once they have food for dinner, only something at home comes up in it. Whoever goes back to
+     where they're staying in the afternoon or evening stays there (settles in planner.js); again: true on a slot is the
+     exception, midnight on New Year's Eve.
    - where: how the cards call the place they're staying ("at the flat"). The food they have there is something they say
      themselves for each day; the app never assumes it. For that a slot has meal: the meal that falls into it. The slot
      with kitchen: true (lunch) only exists on days when they have food for it. A question or an answer with
@@ -111,6 +122,32 @@
      way:   the longest way between two stops on foot. In "Walking", a longer one is by public transport or by car. */
 window.WALKS = {most: 90, usual: 60, way: 45};
 
+/* TRIP is the quiz at the very beginning, asked once and then found under "About your trip" in the menu. It leaves out what
+   doesn't suit the people who are going. Each question: id, q, and its answers with v (what the planner gets), t (the
+   answer) and s (a few words for the line "Your trip: ..."; empty if there's nothing to say). when: only ask it with
+   these answers to another question. What an answer does is in planner.js (suits, tripTags, walks):
+     n:     how many people. Places marked two need at least two, places marked small are too small for five or more.
+     kids:  the youngest. age on a place is the youngest who may come.
+     money: 1 leaves out places marked cost: 3 and picks what's good value, 3 lets a treat count a little more.
+     car:   without one, a place out of town only comes up if a bus goes there (bus: the line about it).
+     walk:  1 and 2 make the walks shorter than WALKS.
+     cat:   places marked cat: true are only for people with a cat. */
+window.TRIP = [
+  {id: "n", q: "How many of you are there?", a: [
+    {v: 1, t: "Just me", s: "just you"}, {v: 2, t: "Two of us", s: "two of you"},
+    {v: 4, t: "Three or four", s: "three or four of you"}, {v: 6, t: "Five or more", s: "five or more of you"}]},
+  {id: "kids", q: "How old is the youngest?", when: {n: [2, 4, 6]}, a: [
+    {v: "", t: "14 or older", s: ""}, {v: "big", t: "Between 6 and 13", s: "with a child"}, {v: "small", t: "Under 6", s: "with a small child"}]},
+  {id: "money", q: "How's the money on this trip?", a: [
+    {v: 1, t: "Tight. Keep it cheap.", s: "on a budget"}, {v: 2, t: "Normal, with a treat now and then", s: ""}, {v: 3, t: "Relaxed. It may cost something.", s: "with room for treats"}]},
+  {id: "car", q: "Have you got a car with you?", a: [
+    {v: true, t: "Yes", s: "with a car"}, {v: false, t: "No", s: "without a car"}]},
+  {id: "walk", q: "How much walking is fine?", a: [
+    {v: 3, t: "An hour, if there's something to see", s: ""}, {v: 2, t: "Half an hour or so", s: "short walks"}, {v: 1, t: "As little as possible", s: "as little walking as possible"}]},
+  {id: "cat", q: "Is a cat coming along?", a: [
+    {v: true, t: "Of course", s: "with a cat"}, {v: false, t: "Not this time", s: ""}]}
+];
+
 window.PLACES = [
   // Brunch
   {id: "keko", ll: [48.1264, 11.5850], eats: true, slots: ["brunch"], at: {brunch: "10:00"}, stay: 150, name: "Turkish brunch at Keko", where: "Mariahilfplatz, Au", maps: "Keko, Mariahilfplatz, München",
@@ -118,12 +155,12 @@ window.PLACES = [
    facts: ["All you can eat for €23.90 per person", "Brunch runs 10:00 to 14:00"],
    open: {days: ["sat", "sun"], hours: {other: ["10:00", "14:00"]}},
    tags: {hearty: 3, sharing: 3, value: 3, near: 3, lively: 1, adventurous: 1}},
-  {id: "ya", ll: [48.1580, 11.5850], eats: true, slots: ["brunch"], at: {brunch: "11:30"}, stay: 150, name: "Dim sum brunch at Ya", where: "Leopoldstraße 42, Schwabing", maps: "Ya The Mandarin Room, Leopoldstraße 42, München",
+  {id: "ya", cost: 3, ll: [48.1580, 11.5850], eats: true, slots: ["brunch"], at: {brunch: "11:30"}, stay: 150, name: "Dim sum brunch at Ya", where: "Leopoldstraße 42, Schwabing", maps: "Ya The Mandarin Room, Leopoldstraße 42, München",
    pitch: "A Cantonese dim sum brunch. Nobody queues at a buffet: the kitchen keeps sending small dishes to the table and everyone shares. Many dishes come in a meat and a vegetarian version.",
    facts: ["€49.90 per person, with a glass of Crémant, juice, tea and coffee", "Runs 11:30 to 14:30"],
    open: {days: ["sat", "sun"], hours: {other: ["11:30", "14:30"]}},
    tags: {adventurous: 3, sharing: 3, treat: 2, calm: 1, far: 1}},
-  {id: "fraeulein", ll: [48.1347, 11.5787], eats: true, slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, name: "Brunch at Café Fräulein", where: "Frauenstraße 11, by the Viktualienmarkt", maps: "Café Fräulein, Frauenstraße 11, München",
+  {id: "fraeulein", small: true, ll: [48.1347, 11.5787], eats: true, slots: ["brunch"], at: {brunch: "10:00"}, stay: 90, name: "Brunch at Café Fräulein", where: "Frauenstraße 11, by the Viktualienmarkt", maps: "Café Fräulein, Frauenstraße 11, München",
    pitch: "The little vintage café with the cinnamon buns. Everything is homemade, breakfast comes on tiered stands, and the buns come from their own bakery.",
    facts: ["Opens at 10:00", "Small, with only a few tables"],
    open: {hours: {other: ["10:00"]}},
@@ -134,7 +171,7 @@ window.PLACES = [
    facts: ["Open from 9:00, breakfast served until 18:00", "Most breakfasts cost about €8 to €16"],
    open: {hours: {other: ["09:00", "18:00"]}},
    tags: {hearty: 3, classic: 3, cozy: 2, value: 2, central: 3, sweet: 1, calm: 1}},
-  {id: "boulangerie", ll: [48.1607, 11.5722], eats: true, slots: ["brunch"], at: {brunch: "09:30"}, stay: 75, about: true, name: "Breakfast at the Münchner Boulangerie", where: "Bauerstraße 1, Schwabing", maps: "Münchner Boulangerie, Bauerstraße 1, München",
+  {id: "boulangerie", small: true, short: "the Münchner Boulangerie", ll: [48.1607, 11.5722], eats: true, slots: ["brunch"], at: {brunch: "09:30"}, stay: 75, about: true, name: "Breakfast at the Münchner Boulangerie", where: "Bauerstraße 1, Schwabing", maps: "Münchner Boulangerie, Bauerstraße 1, München",
    pitch: "A little Parisian bakery and café: croissants, pains au chocolat and tarts baked in house, with proper coffee. Breakfast the French way.",
    facts: ["Open Sundays 8:00 to 17:00", "It's small, so if every seat is taken, take the croissants along on a walk"],
    // the shop is open until 17:00 at weekends, but breakfast there only makes sense in the morning
@@ -153,36 +190,43 @@ window.PLACES = [
    pitch: "Cook what you've got, put some music on and set the table properly. No booking, no queue, and you can stay in your socks.",
    facts: ["Nothing to book"],
    tags: {cook: 4, homebody: 2, cozy: 2, calm: 1, value: 2, hearty: 1}},
+  // with or without food: whoever is back home in the afternoon stays there for the evening
+  {id: "home-evening", home: true, slots: ["evening"], at: {evening: "18:30"}, stay: 150, about: true, kind: "homely",
+   name: "An evening in", where: "Home",
+   pitch: "Order something in, light a candle and stay where it's warm. A board game, a record, the next chapter of Lupin, whatever you feel like.",
+   alt: {food: "dinner", pitch: "Something simple from your own kitchen, a candle on the table, and then a board game, a record or the next chapter of Lupin."},
+   facts: ["Nothing to book"],
+   tags: {homebody: 3, cozy: 2, calm: 2, value: 1}},
 
   // Afternoon and evening
-  {id: "tollwood", ll: [48.1315, 11.5497], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 180, about: true, kind: "market", name: "Tollwood winter festival", where: "Theresienwiese", maps: "Tollwood Winterfestival, Theresienwiese, München",
+  {id: "tollwood", short: "Tollwood", ll: [48.1315, 11.5497], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 180, about: true, kind: "market", name: "Tollwood winter festival", where: "Theresienwiese", maps: "Tollwood Winterfestival, Theresienwiese, München",
    pitch: "Munich's alternative Christmas market: organic food from all over the world, art and free shows instead of the usual souvenir stalls.",
    facts: ["Free entry, open until 22:30", {t: "U4 or U5 to Theresienwiese", mode: "transit"}],
    open: {dates: [["11-24", "12-23"]], hours: {sat: ["11:00", "22:30"], sun: ["11:00", "22:30"], other: ["14:00", "22:30"]}},
    tags: {lively: 3, alternative: 3, festive: 2, outdoors: 1, hearty: 1, value: 2}},
-  {id: "tollwood-summer", ll: [48.1690, 11.5490], slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "18:00"}, stay: 180, about: true, kind: "market", name: "Tollwood summer festival", where: "Olympiapark Süd", maps: "Tollwood Sommerfestival, Olympiapark Süd, München",
+  {id: "tollwood-summer", short: "Tollwood", ll: [48.1690, 11.5490], slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "18:00"}, stay: 180, about: true, kind: "market", name: "Tollwood summer festival", where: "Olympiapark Süd", maps: "Tollwood Sommerfestival, Olympiapark Süd, München",
    pitch: "Tollwood's summer edition in the Olympiapark: the market of ideas, organic food from all over the world, art and open-air concerts.",
    facts: ["Runs for about four weeks between mid-June and mid-July. Check this year's dates on tollwood.de", "The grounds are free, the big concerts need tickets"],
    open: {dates: [["06-11", "07-19"]]},
    tags: {lively: 3, alternative: 3, outdoors: 3, music: 2, hearty: 1, value: 2}},
-  {id: "tower", ll: [48.1525, 11.5920], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "market", name: "Christmas market at the Chinese Tower", where: "Englischer Garten", maps: "Chinesischer Turm, Englischer Garten, München",
+  {id: "tower", short: "the Chinese Tower", ll: [48.1525, 11.5920], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "market", name: "Christmas market at the Chinese Tower", where: "Englischer Garten", maps: "Chinesischer Turm, Englischer Garten, München",
    pitch: "A small Christmas market under old trees in the park, with live music played from the tower. Made for a slow winter walk.",
    facts: ["Free entry, open until 20:30"],
    open: {dates: [["11-19", "12-23"]], days: ["wed", "thu", "fri", "sat", "sun"], alsoOn: ["12-21", "12-22"],
           hours: {sat: ["11:00", "20:30"], sun: ["11:00", "20:30"], other: ["11:30", "20:30"]}},
    tags: {festive: 3, outdoors: 3, calm: 1, value: 1, classic: 1}},
-  {id: "utting", ll: [48.1205, 11.5556], slots: ["afternoon", "evening"], at: {afternoon: "16:00", evening: "18:00"}, stay: 150, about: true, kind: "market", name: "Sternenflotte on the Alte Utting", where: "Lagerhausstraße 15, Sendling", maps: "Alte Utting, Lagerhausstraße 15, München",
+  {id: "utting", short: "the Alte Utting", ll: [48.1205, 11.5556], slots: ["afternoon", "evening"], at: {afternoon: "16:00", evening: "18:00"}, stay: 150, about: true, kind: "market", name: "Sternenflotte on the Alte Utting", where: "Lagerhausstraße 15, Sendling", maps: "Alte Utting, Lagerhausstraße 15, München",
    pitch: "An old lake steamer parked on a railway bridge. Its Christmas market is art projects instead of stalls, with fire pits, hot drinks, live music and ice stock lanes.",
    facts: ["Free entry, 16:00 to 22:00"],
    open: {dates: [["11-18", "12-23"]], days: ["wed", "thu", "fri", "sat", "sun"], alsoOn: ["12-21", "12-22"], hours: {other: ["16:00", "22:00"]}},
    tags: {alternative: 3, fire: 3, art: 2, games: 2, outdoors: 2, festive: 1, value: 2}},
-  {id: "eiszauber", ll: [48.1391, 11.5657], slots: ["afternoon", "evening"], at: {afternoon: ["13:30", "16:30"], evening: "19:30"}, stay: 120, kind: "ice", name: "Ice skating at the Eiszauber", where: "Karlsplatz (Stachus)", maps: "Münchner Eiszauber, Karlsplatz, München",
+  {id: "eiszauber", short: "the Eiszauber", ll: [48.1391, 11.5657], slots: ["afternoon", "evening"], at: {afternoon: ["13:30", "16:30"], evening: "19:30"}, stay: 120, kind: "ice", name: "Ice skating at the Eiszauber", where: "Karlsplatz (Stachus)", maps: "Münchner Eiszauber, Karlsplatz, München",
    pitch: "Skating in the middle of the city, under the Christmas lights at the Stachus. Music, huts with Glühwein and Bavarian food around the ice, and a wooden balcony where people watch from above. Lively and busy, the classic Munich Christmas skate.",
    facts: ["Tickets are per session: 13:30 to 16:00 (€10), 16:30 to 19:00 (€12) or 19:30 to 22:00 (€14)", "Sunday evenings are two for one: come as a pair and pay for one", "Skates €8 a pair plus a €50 deposit. Cards only"],
    open: {dates: [["11-13", "01-10"]], closedOn: ["2026-11-15", "2026-11-22"], hours: {other: ["10:30", "22:00"], "12-24": ["10:30", "16:00"], "12-31": ["10:30", "16:00"]}},
    tags: {active: 3, festive: 2, lively: 3, outdoors: 2, games: 1, treat: 1, calm: -2, homebody: -2},
    slotTags: {evening: {lively: 4, festive: 2, active: 1, treat: 1, calm: -2, homebody: -3, wine: -1, cocktails: -1}}},
-  {id: "prinze", ll: [48.1390, 11.6050], slots: ["afternoon", "evening"], at: {afternoon: "14:30", evening: "18:00"}, stay: 120, about: true, kind: "ice", name: "Ice skating at the Prinzregentenstadion", where: "Prinzregentenstraße 80, Bogenhausen", maps: "Prinzregentenstadion, Prinzregentenstraße 80, München",
+  {id: "prinze", short: "the Prinzregentenstadion", ll: [48.1390, 11.6050], slots: ["afternoon", "evening"], at: {afternoon: "14:30", evening: "18:00"}, stay: 120, about: true, kind: "ice", name: "Ice skating at the Prinzregentenstadion", where: "Prinzregentenstraße 80, Bogenhausen", maps: "Prinzregentenstadion, Prinzregentenstraße 80, München",
    pitch: "The oldest artificial ice rink in southern Germany, in the open air. The ice is more than twice the size of the Stachus rink and gets smoothed between sessions, so there's room to really skate. Music plays, and after dark the floodlights come on.",
    facts: ["Day ticket €7.20. From 20:00 the evening ticket is €5.60", "Skates for rent at the rink", "Sunday mornings, couples waltz and tango on a corner of the ice, with a free lesson from 10:00 to 11:00", "A kiosk and the restaurant anasa mare are right by the ice", {t: "U4 to Prinzregentenplatz, or tram 17 to Friedensengel", mode: "transit"}],
    link: {href: "https://www.swm.de/baeder/auslastung", text: "See how busy it is right now"},
@@ -193,33 +237,33 @@ window.PLACES = [
    tags: {active: 4, outdoors: 2, classic: 2, value: 2, calm: 1, games: 1, homebody: -2},
    slotTags: {evening: {active: 2, calm: 1, classic: 1, homebody: -3, wine: -1, cocktails: -1}}},
   // Museums. What's on and when they're closed for building work is in live.js.
-  {id: "deutsches-museum", ll: [48.1299, 11.5834], slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "Deutsches Museum", where: "Museumsinsel, by the Isar", maps: "Deutsches Museum, Museumsinsel 1, München",
+  {id: "deutsches-museum", short: "the Deutsches Museum", ll: [48.1299, 11.5834], slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "Deutsches Museum", where: "Museumsinsel, by the Isar", maps: "Deutsches Museum, Museumsinsel 1, München",
    pitch: "One of the biggest science and technology museums in the world: planes, ships, a mine, robots, musical instruments and the machines behind everyday things, with plenty to try out yourself.",
    facts: ["€18, last entry 16:30", "Parts are being renovated until 2028, so not every hall is open", {t: "S-Bahn or tram 16 to Isartor", mode: "transit"}],
    open: {hours: {other: ["09:00", "17:00"]}, closedOn: ["01-01", "05-01", "11-01", "12-24", "12-25", "12-31", "2027-02-09", "2027-03-26"]},
    tags: {curious: 3, clever: 4, playful: 2, indoors: 2, lively: 1}},
-  {id: "archaeology", ll: [48.1450, 11.5910], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Archäologische Staatssammlung", where: "Lerchenfeldstraße 2, by the Englischer Garten", maps: "Archäologische Staatssammlung, Lerchenfeldstraße 2, München",
+  {id: "archaeology", short: "the Archäologische Staatssammlung", ll: [48.1450, 11.5910], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Archäologische Staatssammlung", where: "Lerchenfeldstraße 2, by the Englischer Garten", maps: "Archäologische Staatssammlung, Lerchenfeldstraße 2, München",
    pitch: "Bavaria's archaeology museum, reopened in 2024 after eight years of renovation, with finds from the Stone Age onwards.",
    facts: ["Open 10:00 to 17:00, Sundays until 19:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {sun: ["10:00", "19:00"], other: ["10:00", "17:00"]}, closedOn: ["05-01", "12-24", "12-25", "12-31", "2027-02-09", "2027-03-26"]},
    tags: {curious: 3, story: 2, indoors: 2, calm: 1}},
-  {id: "pdm", ll: [48.1472, 11.5722], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Pinakothek der Moderne", where: "Barer Straße 40, Maxvorstadt", maps: "Pinakothek der Moderne, Barer Straße 40, München",
+  {id: "pdm", short: "the Pinakothek der Moderne", ll: [48.1472, 11.5722], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Pinakothek der Moderne", where: "Barer Straße 40, Maxvorstadt", maps: "Pinakothek der Moderne, Barer Straße 40, München",
    pitch: "Four museums under one roof: modern art, drawings and prints, architecture, and Die Neue Sammlung, a design museum full of everyday things, from chairs to cars.",
    facts: ["Sundays €1", "Open 10:00 to 18:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}, closedOn: ["05-01", "12-24", "12-25", "12-31", "2027-02-09"]},
    tags: {curious: 2, design: 1, art: 1, indoors: 2, value: 2, calm: 1}},
-  {id: "kunsthalle", ll: [48.1401, 11.5768], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", needsShow: true, name: "Kunsthalle", where: "Theatinerstraße 8, in the Fünf Höfe", maps: "Kunsthalle München, Theatinerstraße 8, München",
+  {id: "kunsthalle", short: "the Kunsthalle", ll: [48.1401, 11.5768], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", needsShow: true, name: "Kunsthalle", where: "Theatinerstraße 8, in the Fünf Höfe", maps: "Kunsthalle München, Theatinerstraße 8, München",
    pitch: "An exhibition hall in the middle of the old town with three or four big shows a year, each built around one theme.",
    facts: ["Open every day 10:00 to 20:00"],
    link: {href: "https://www.kunsthalle-muc.de/en/", text: "Tickets and what's on"},
    open: {hours: {other: ["10:00", "20:00"]}},
    tags: {curious: 2, art: 1, indoors: 2, calm: 1, central: 1, adventurous: 1}},
-  {id: "alte-pinakothek", ll: [48.1483, 11.5700], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Alte Pinakothek", where: "Barer Straße 27, Maxvorstadt", maps: "Alte Pinakothek, Barer Straße 27, München",
+  {id: "alte-pinakothek", short: "the Alte Pinakothek", ll: [48.1483, 11.5700], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Alte Pinakothek", where: "Barer Straße 27, Maxvorstadt", maps: "Alte Pinakothek, Barer Straße 27, München",
    pitch: "One of the great old masters galleries: around 700 paintings from the 14th to the 18th century, with Dürer, Raphael and Rubens, in huge skylit halls. While the Neue Pinakothek is shut, some of its best 19th century paintings hang on the ground floor.",
    facts: ["Sundays €4 until 4 April 2027, with the French exhibition included", "Open 10:00 to 18:00, Tuesdays and Wednesdays until 20:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {tue: ["10:00", "20:00"], wed: ["10:00", "20:00"], other: ["10:00", "18:00"]}, closedOn: ["05-01", "12-24", "12-25", "12-31", "2027-02-09"]},
    tags: {art: 3, oldmasters: 3, curious: 1, classic: 2, calm: 2, indoors: 2, value: 2}},
-  {id: "residenz", ll: [48.1405, 11.5785], slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "Residenz", where: "Max-Joseph-Platz, Altstadt", maps: "Residenz München, Max-Joseph-Platz 3, München",
+  {id: "residenz", short: "the Residenz", ll: [48.1405, 11.5785], slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "Residenz", where: "Max-Joseph-Platz, Altstadt", maps: "Residenz München, Max-Joseph-Platz 3, München",
    pitch: "Home to Bavaria's dukes, electors and kings for four hundred years, right in the old town. Room after room of palace, from the Antiquarium, a Renaissance hall almost 66 metres long, to a courtyard grotto covered in shells, and the Treasury full of crowns, jewels and goldsmiths' work.",
    facts: ["€10, or €15 with the Treasury",
            "Open 10:00 to 17:00 in winter, 9:00 to 18:00 in summer. Last entry is an hour before closing and some rooms shut earlier, so go early",
@@ -238,23 +282,23 @@ window.PLACES = [
           closedOn: ["01-01", "12-24", "12-25", "12-31", "2027-02-09"]},
    tags: {royal: 3, clever: 2, curious: 2, design: 1, story: 1, classic: 1, calm: 2, indoors: 1, outdoors: 1}},
   // Closed for renovation (see live.js). Check its hours and prices when it reopens.
-  {id: "neue-pinakothek", ll: [48.1497, 11.5713], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Neue Pinakothek", where: "Barer Straße 29, Maxvorstadt", maps: "Neue Pinakothek, Barer Straße 29, München",
+  {id: "neue-pinakothek", short: "the Neue Pinakothek", ll: [48.1497, 11.5713], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "museum", name: "Neue Pinakothek", where: "Barer Straße 29, Maxvorstadt", maps: "Neue Pinakothek, Barer Straße 29, München",
    pitch: "European painting from the late 18th century to the beginnings of modern art, with van Gogh, Gauguin and Cézanne.",
    facts: ["Sundays €1"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}},
    tags: {art: 3, oldmasters: 1, curious: 1, classic: 2, calm: 2, indoors: 2, value: 2}},
-  {id: "werksviertel", ll: [48.1240, 11.6085], slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "17:30"}, stay: 120, about: true, kind: ["market", "ice"], name: "WinterWunderWERK in the Werksviertel", where: "Werksviertel-Mitte, by the Ostbahnhof", maps: "Werksviertel-Mitte, München",
+  {id: "werksviertel", short: "the Werksviertel", ll: [48.1240, 11.6085], slots: ["afternoon", "evening"], at: {afternoon: "15:00", evening: "17:30"}, stay: 120, about: true, kind: ["market", "ice"], name: "WinterWunderWERK in the Werksviertel", where: "Werksviertel-Mitte, by the Ostbahnhof", maps: "Werksviertel-Mitte, München",
    pitch: "A Christmas market a few stops from home, with ice skating, five covered Eisstock lanes and the Umadum Ferris wheel turning above it all. Best at dusk, when the lights come on.",
    facts: ["Sundays 11:00 to 20:00", {t: "Today is its last day this year", dates: [["2026-12-20", "2026-12-20"]]}],
    open: {dates: [["2026-11-12", "2026-12-20"]], closedOn: ["2026-11-15", "2026-11-18", "2026-11-22"],
           hours: {sat: ["11:00", "22:00"], sun: ["11:00", "20:00"], other: ["16:00", "22:00"]}},
    tags: {festive: 3, near: 2, cozy: 1, lively: 1, games: 1, active: 1, outdoors: 2, value: 1}},
-  {id: "bmw-museum", ll: [48.1768, 11.5590], slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "BMW Museum and BMW Welt", where: "Am Olympiapark 2, by the Olympiapark", maps: "BMW Museum, Am Olympiapark 2, München",
+  {id: "bmw-museum", short: "the BMW Museum", ll: [48.1768, 11.5590], slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 150, about: true, kind: "museum", name: "BMW Museum and BMW Welt", where: "Am Olympiapark 2, by the Olympiapark", maps: "BMW Museum, Am Olympiapark 2, München",
    pitch: "A century of cars and motorbikes in a building shaped like a giant bowl, with the design studios' sketches and clay models along the way. BMW Welt next door shows the newest ones and is free.",
    facts: ["€17, last entry 17:30", {t: "U3 to Olympiazentrum", mode: "transit"}],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}, closedOn: ["12-24", "12-25", "12-26", "12-31", "01-01"]},
    tags: {curious: 2, design: 3, clever: 2, indoors: 2}},
-  {id: "verkehrszentrum", ll: [48.1325, 11.5430], slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 120, about: true, kind: "museum", name: "Deutsches Museum Verkehrszentrum", where: "Am Bavariapark 5, by the Theresienwiese", maps: "Deutsches Museum Verkehrszentrum, Am Bavariapark 5, München",
+  {id: "verkehrszentrum", short: "the Verkehrszentrum", ll: [48.1325, 11.5430], slots: ["afternoon"], at: {afternoon: "14:00"}, stay: 120, about: true, kind: "museum", name: "Deutsches Museum Verkehrszentrum", where: "Am Bavariapark 5, by the Theresienwiese", maps: "Deutsches Museum Verkehrszentrum, Am Bavariapark 5, München",
    pitch: "The Deutsches Museum's transport halls: steam locomotives, trams, the first Benz motor car, the teardrop shaped Rumpler car and the BMW record motorbike from 1935, all in three old exhibition halls.",
    facts: ["Open every day 9:00 to 17:00", {t: "U4 or U5 to Schwanthalerhöhe", mode: "transit"}],
    open: {hours: {other: ["09:00", "17:00"]}, closedOn: ["01-01", "05-01", "11-01", "12-24", "12-25", "12-31", "2027-02-09", "2027-03-26"]},
@@ -265,7 +309,7 @@ window.PLACES = [
    tags: {homebody: 3, cozy: 2, sweet: 1, calm: 1}},
   // A walk. Every route is a loop that starts and ends by the breakfast place, where the car is if they drove, and the
   // card shows the one for the stop before it. It only comes up after a stop it has a route for.
-  {id: "walk", slots: ["afternoon"], at: {afternoon: "12:00"}, stay: 60, about: true, name: "A walk", where: "A loop from where you had breakfast",
+  {id: "walk", short: "the walk", slots: ["afternoon"], at: {afternoon: "12:00"}, stay: 60, about: true, name: "A walk", where: "A loop from where you had breakfast",
    pitch: "Some fresh air and a long talk. The route is a loop, so it brings you back to where you started.",
    facts: [{t: "It gets dark around 16:30, so it's best before 15:30", dates: [["11-01", "02-28"]]}],
    routes: {
@@ -289,22 +333,22 @@ window.PLACES = [
   // Puzzles and detective work. The two escape rooms have fixed start times (at), and needsFree says where to see
   // which of them are still free. They only come up at times slots.json lists as free from a recent check.
   // Bookings can only be changed for free up to 48 hours before, so book once the day is planned.
-  {id: "sherlock", ll: [48.1318, 11.5880], slots: ["afternoon"], at: {afternoon: ["13:15", "14:30", "16:15", "17:45"]}, stay: 90, kind: "puzzle",
+  {id: "sherlock", cost: 3, two: true, age: 8, short: "the Sherlock escape room", ll: [48.1318, 11.5880], slots: ["afternoon"], at: {afternoon: ["13:15", "14:30", "16:15", "17:45"]}, stay: 90, kind: "puzzle",
    needsFree: {site: "https://escapegame-muenchen.de/zeitplan/", room: "Sherlock", where: "Lilienstraße 2"},
    name: "Sherlock escape room", where: "EscapeGame, Lilienstraße 2, by the Ludwigsbrücke", maps: "EscapeGame, Lilienstraße 2, München",
    pitch: "Sherlock Holmes has vanished. You get 60 minutes in his Baker Street study to decode the clues he left behind and solve the case. Tricky rather than scary.",
    facts: ["Book it as soon as the day is planned: changes are only free up to 48 hours before",
-     "From €96 for the two of you, played in English or German",
+     "From €96 for two, played in English or German",
      "The Deutsches Museum and the Isar are right there if you want to stay out afterwards"],
    link: {href: "https://escapegame-muenchen.de/sherlock/", text: "See free times"},
    open: {hours: {sat: ["10:00", "23:00"], sun: ["10:00", "23:00"], other: ["10:00", "22:00"]}},
    tags: {mystery: 4, clever: 1, games: 2, story: 1, indoors: 2, treat: 1, value: -1}},
-  {id: "tresor", ll: [48.1520, 11.5735], slots: ["afternoon"], at: {afternoon: ["12:45", "14:15", "15:45", "17:15"]}, stay: 90, kind: "puzzle",
+  {id: "tresor", cost: 3, two: true, age: 8, short: "the Safe Crackers escape room", ll: [48.1520, 11.5735], slots: ["afternoon"], at: {afternoon: ["12:45", "14:15", "15:45", "17:15"]}, stay: 90, kind: "puzzle",
    needsFree: {site: "https://escapegame-muenchen.de/zeitplan/", room: "Die Tresor Knacker", where: "Barer Str. 65"},
    name: "The Safe Crackers escape room", where: "EscapeGame, Barer Straße 65, Maxvorstadt", maps: "EscapeGame, Barer Straße 65, München",
    pitch: "You're a crew after the diamond in a bank vault: get past the cameras and laser beams, crack the safe and get out before the night guard is back. Mechanical locks, number codes and wiring puzzles. Lupin would approve.",
    facts: ["Book it as soon as the day is planned: changes are only free up to 48 hours before",
-     "From €96 for the two of you, played in English or German",
+     "From €96 for two, played in English or German",
      "The Pinakotheken are round the corner if you want to stay out afterwards"],
    link: {href: "https://escapegame-muenchen.de/tresor-knacker/", text: "See free times"},
    open: {hours: {sat: ["10:00", "23:00"], sun: ["10:00", "23:00"], other: ["10:00", "22:00"]}},
@@ -312,7 +356,7 @@ window.PLACES = [
   // Self-guided on the phone, any day and time. Outdoors, so it has to finish before dark. With two to two and a half hours
   // it's too long for one walk (WALKS), so it comes in two halves with a café break (pause). The makers say you can pause
   // whenever you like and carry on later, even on another day: https://krimi-trails.de/faq/
-  {id: "krimitrail", onFoot: 75, ll: [48.1461, 11.5635], slots: ["afternoon"], at: {afternoon: "12:30"}, stay: 195, about: true, kind: "puzzle",
+  {id: "krimitrail", age: 8, short: "the detective trail", onFoot: 75, ll: [48.1461, 11.5635], slots: ["afternoon"], at: {afternoon: "12:30"}, stay: 195, about: true, kind: "puzzle",
    name: "Art theft detective trail", where: "Starts at the Propyläen, Königsplatz", maps: "Propyläen, Königsplatz, München",
    pitch: "Drawings meant for an exhibition at the Museum Brandhorst have been stolen. Around Königsplatz you question suspects, check alibis and get new leads from an investigation chat on your phone until you can name the thief.",
    pause: {after: 75, mins: 45,
@@ -325,7 +369,7 @@ window.PLACES = [
        {name: "the Katzentempel", where: "Türkenstraße 29, round the corner from the Museum Brandhorst", maps: "Katzentempel, Türkenstraße 29, München",
         t: "A vegan café where six cats live, so there's company with your cake.",
         open: {hours: {fri: ["11:00", "21:00"], sat: ["10:00", "21:00"], sun: ["10:00", "20:00"], other: ["11:00", "20:00"], "12-26": ["10:00", "14:00"], "12-31": ["11:00", "17:00"]}, closedOn: ["12-24", "12-25", "01-01"]}}]},
-   facts: ["€39 for the two of you, bought online. No booking and no fixed start time",
+   facts: ["€39 for two, bought online. No booking and no fixed start time",
      "2 to 2.5 hours plus the break, mostly outside",
      "You can pause at any point and carry on later, even on another day",
      {t: "Its stops are around Königsplatz and the Pinakotheken, so park near Königsplatz and you're never far from the car", mode: "car"},
@@ -342,13 +386,13 @@ window.PLACES = [
    facts: ["Open Sundays from 12:30", "Georgian cooking uses a lot of coriander, so ask for dishes without it"],
    open: {hours: {sun: ["12:30"]}},
    tags: {wine: 3, sharing: 2, adventurous: 2, hearty: 2, cozy: 1}},
-  {id: "pussers", ll: [48.1384, 11.5800], slots: ["evening"], at: {evening: "20:00"}, stay: 120, name: "Cocktails at Pusser's", where: "Falkenturmstraße 9, Altstadt", maps: "Pusser's, Falkenturmstraße 9, München",
+  {id: "pussers", age: 16, ll: [48.1384, 11.5800], slots: ["evening"], at: {evening: "20:00"}, stay: 120, name: "Cocktails at Pusser's", where: "Falkenturmstraße 9, Altstadt", maps: "Pusser's, Falkenturmstraße 9, München",
    pitch: "Munich's first American cocktail bar, open since 1974. Dark wood, a sailor's bar feel over three floors, and the house drink: the Painkiller, a rum cocktail served in its own cup.",
    facts: ["Opens at 18:00"],
    open: {hours: {other: ["18:00", "02:00"]}},
    tags: {cocktails: 3, classic: 3, treat: 2, cozy: 1, central: 1, lively: 1}},
   // Takumi's chicken and vegan branch moved from the Viktualienmarkt to Buttermelcherstraße 17. Hours checked for Sundays only.
-  {id: "takumi", ll: [48.1310, 11.5765], eats: true, slots: ["evening"], at: {evening: "18:00"}, stay: 90, about: true, name: "Ramen at Takumi", where: "Buttermelcherstraße 17, by the Gärtnerplatz", maps: "Takumi Chicken & Vegan, Buttermelcherstraße 17, München",
+  {id: "takumi", small: true, ll: [48.1310, 11.5765], eats: true, slots: ["evening"], at: {evening: "18:00"}, stay: 90, about: true, name: "Ramen at Takumi", where: "Buttermelcherstraße 17, by the Gärtnerplatz", maps: "Takumi Chicken & Vegan, Buttermelcherstraße 17, München",
    pitch: "Sapporo ramen from Takumi's chicken and vegan kitchen: no pork, a vegan creamy tantan and miso ramen, chicken paitan, and gyoza on the side. Big steaming bowls for a cold night.",
    facts: ["No reservations, so go early to skip the queue", "Open Sundays from 12:00 to about 21:00",
      "Ask for no coriander if a bowl comes with it"],
@@ -504,7 +548,7 @@ window.MOODS = [
 // the Christmas season, for the questions and answers that only make sense then
 var WINTER = [["11-15", "01-06"]];
 window.CITIES = {munich: {
-  name: "Munich", where: "at home", tongue: "de",
+  name: "Munich", where: "at home", tongue: "de", ll: [48.1372, 11.5756],
   places: window.PLACES, pairs: window.PAIRS,
   slots: [{id: "brunch", label: "Brunch", meal: "brunch"}, {id: "afternoon", label: "Afternoon"}, {id: "evening", label: "Evening", meal: "dinner"}],
   taste: {oldmasters: -1, conceptual: -1, clever: 1},
@@ -543,7 +587,7 @@ window.CITIES = {munich: {
       {t: "On the couch with a good film", tags: {homebody: 3, cozy: 1, film: 2}},
       {t: "Right in the middle of the lights and noise", tags: {lively: 2, festive: 1}},
       {t: "Cooking together at home", food: "dinner", tags: {cook: 6, cozy: 1}}]},
-    {q: "Budget mood?", a: [
+    {q: "Budget mood?", trip: {money: 1}, a: [
       {t: "Keep it sensible", tags: {value: 3}},
       {t: "Treat us.", tags: {treat: 3}},
       {t: "Whatever, surprise me", tags: {adventurous: 1, treat: 1}}]},
@@ -740,7 +784,7 @@ window.AOSTA = [
   {id: "ao-breakfast", home: true, again: true, slots: ["breakfast"], at: {breakfast: "09:00"}, stay: 45, about: true, kind: "breakfast", drive: 0,
    name: "Breakfast at the flat", where: "Where you're staying",
    pitch: "Coffee from the moka pot, bread and jam, and the day ahead over a second cup.",
-   facts: ["Nothing to book", {t: "Shops are shut today, so buy breakfast the day before", eatOut: "breakfast", dates: [["12-25", "12-26"], ["01-01", "01-01"]]}],
+   facts: ["Nothing to book"],
    tags: {pyjamas: 4, homebody: 1, calm: 1, value: 2}},
   // lunch and dinner at the flat, only on a day when they say they have food for it
   {id: "ao-lunch", home: true, kitchen: true, again: true, slots: ["lunch"], at: {lunch: "12:30"}, stay: 60, about: true, kind: "kitchen", drive: 0,
@@ -759,41 +803,41 @@ window.AOSTA = [
    facts: ["Nothing to book"],
    open: {hours: {other: ["07:00", "14:30"]}},
    tags: {sleepin: 4, homebody: 2, calm: 2, cozy: 1, active: -2}},
-  {id: "ao-mafrica", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-mafrica", ll: [45.7367, 7.3185], eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "Pasticceria Mafrica", where: "Via de Tillier 38, in the old town", maps: "Pasticceria Mafrica, Via Jean Baptiste de Tillier 38, Aosta",
    pitch: "A family pastry shop and bar in the middle of the old town, one of the four bars in Aosta that Gambero Rosso says not to miss. Strong espresso, butter croissants, krapfen, kipferl and pain au chocolat, and upstairs a little room with a big window onto the mountains. Across the street, at number 31, the same family has a chocolate shop and gelateria.",
    facts: ["Two Torte, the second highest mark, in Gambero Rosso's guide to Italy's pastry shops", "Its holiday opening hours weren't published, so check before you go"],
    words: ["bakery", "pastry", "croissant", "krapfen"],
    tags: {coffee: 4, sweet: 2, classic: 2, views: 1, town: 1},
    slotTags: {afternoon: {sweet: 4, cozy: 2, treat: 1, classic: 1, views: 1, town: 2, indoors: 1}}},
-  {id: "ao-bovio", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-bovio", ll: [45.7376, 7.3212], eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "La Pâtisserie Bovio", where: "Piazza Chanoux 34, the main square", maps: "La Pâtisserie Bovio, Piazza Émile Chanoux 34, Aosta",
    pitch: "Bakers in Aosta since 1927. Their bar and pastry shop on the main square does breakfast looking out at the Christmas market, and in the afternoon hot chocolate and ice cream.",
    facts: ["Vegan croissants and plant milk too", "Another of the four bars in Aosta that Gambero Rosso says not to miss", "Its holiday opening hours weren't published, so check before you go"],
    words: ["bakery", "bakers", "pastry", "croissant"],
    tags: {coffee: 4, classic: 2, sweet: 1, veggie: 1, festive: 1, town: 1},
    slotTags: {afternoon: {sweet: 4, cozy: 2, classic: 1, festive: 1, veggie: 1, town: 2, indoors: 1}}},
-  {id: "ao-quot", eats: true, slots: ["breakfast"], at: {breakfast: "10:00"}, stay: 75, about: true, kind: "cafe", drive: 0,
+  {id: "ao-quot", short: "Quot", ll: [45.7373, 7.3206], eats: true, slots: ["breakfast"], at: {breakfast: "10:00"}, stay: 75, about: true, kind: "cafe", drive: 0,
    name: "A late breakfast at Quot", where: "Piazza Chanoux 12, the main square", maps: "Quot Café Green Bar, Piazza Émile Chanoux 12, Aosta",
    pitch: "The closest Aosta gets to brunch. A café bar on the main square with a green menu: vegetarian sandwiches, quinoa salads and fresh pasta as well as coffee and pastries, so a slow breakfast can turn into an early lunch.",
    facts: ["Plenty of vegetarian dishes", "Closed on Thursdays, according to the tourist board"],
    open: {days: ["mon", "tue", "wed", "fri", "sat", "sun"], hours: {sun: ["08:00", "23:59"], other: ["07:30", "23:59"]}},
    tags: {brunch: 4, veggie: 2, calm: 1, town: 1}},
-  {id: "ao-arc", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-arc", small: true, ll: [45.7386, 7.3262], eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "Café de l'Arc", where: "Via Sant'Anselmo 130, by the Arco d'Augusto", maps: "Café de l'Arc, Via Sant'Anselmo 130, Aosta",
    pitch: "A little café beside the Roman arch, at the far end of the old town's main street. A good place to start or end a wander.",
    facts: ["Usually open from 7:30, closed on Thursdays", "Its holiday opening hours weren't published, so call first: +39 375 774 0780"],
    open: {days: ["mon", "tue", "wed", "fri", "sat", "sun"], hours: {other: ["07:30", "21:00"]}},
    tags: {coffee: 3, wander: 1, calm: 1, value: 1, town: 1},
    slotTags: {afternoon: {sweet: 2, wander: 1, calm: 1, value: 1, town: 2, indoors: 1}}},
-  {id: "ao-portofino", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:30", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-portofino", ll: [45.7380, 7.3233], eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:30", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "Portofino Boutique Café", where: "Via Sant'Anselmo 6b, by the Porta Praetoria", maps: "Portofino Boutique Café, Via Sant'Anselmo 6b, Aosta",
    pitch: "A café joined to a clothes boutique, right by the Roman gate. It opens a little later than the others, so it suits a slow start.",
    facts: ["Usually open from 9:00, closed on Mondays", "Its holiday opening hours weren't published, so call first: +39 0165 040405"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["09:00", "21:00"]}},
    tags: {coffee: 3, calm: 1, treat: 1, town: 1},
    slotTags: {afternoon: {sweet: 2, treat: 1, calm: 1, town: 2, indoors: 1}}},
-  {id: "ao-cafe-theatre", eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
+  {id: "ao-cafe-theatre", small: true, ll: [45.7382, 7.3210], eats: true, slots: ["breakfast", "afternoon"], at: {breakfast: "09:00", afternoon: "16:00"}, stay: 45, about: true, kind: "cafe", drive: 0,
    name: "Café du Théâtre", where: "Rue Xavier de Maistre 11, in the old town", maps: "Café du Théâtre, Rue Xavier de Maistre 11, Aosta",
    pitch: "A small coffee bar in the old town, a minute or two from Piazza Chanoux.",
    facts: ["Closed on Christmas Day", {t: "Only open from 14:30 to 20:00 today", dates: [["12-26", "12-26"]]}, {t: "Open 10:00 to 17:00 today", dates: [["2026-12-27", "2026-12-27"]]},
@@ -803,7 +847,7 @@ window.AOSTA = [
    slotTags: {afternoon: {sweet: 2, classic: 1, calm: 1, town: 2, indoors: 1}}},
 
   // The day out
-  {id: "ao-skyway", once: true, slots: ["out"], at: {out: "10:00"}, stay: 270, about: true, kind: "mountain", drive: 45, side: "west",
+  {id: "ao-skyway", cost: 3, short: "the Skyway", bus: "Buses run from Aosta's bus station to Courmayeur. The cable car is 4 km further, by local bus or taxi.", ll: [45.8141, 6.9567], once: true, slots: ["out"], at: {out: "10:00"}, stay: 270, about: true, kind: "mountain", drive: 45, side: "west",
    name: "Skyway Monte Bianco", where: "Pontal d'Entrèves, just past Courmayeur", maps: "Skyway Monte Bianco, Strada Statale 26 dir 48, Courmayeur",
    pitch: "Up Mont Blanc in cable cars whose cabins turn a full circle on the way, from 1,300 m to the crystal shaped station at Punta Helbronner, 3,466 m up. From the round terrace at the top you look straight at the Dente del Gigante, the Grandes Jorasses and the highest peaks of the western Alps. Up there are a bar, a crystal exhibition and Europe's highest bookshop.",
    facts: ["About 45 minutes' drive from Aosta",
@@ -815,7 +859,7 @@ window.AOSTA = [
    open: {dates: [["2026-12-05", "2027-04-18"]], hours: {sat: ["08:30", "16:30"], sun: ["08:30", "16:30"], other: ["08:30", "15:30"]},
           periods: [{dates: [["2026-12-27", "2027-01-06"]], hours: {other: ["08:30", "16:30"]}}]},
    tags: {clear: 4, views: 4, adventurous: 2, treat: 2, clever: 1, outdoors: 1, active: 1, drive: 2, homebody: -3}},
-  {id: "ao-pila", once: true, slots: ["out"], at: {out: "10:00"}, stay: 240, about: true, kind: ["mountain", "gondola"], drive: 0,
+  {id: "ao-pila", short: "the gondola", ll: [45.7318, 7.3215], once: true, slots: ["out"], at: {out: "10:00"}, stay: 240, about: true, kind: ["mountain", "gondola"], drive: 0,
    name: "Up to the Stella di Pila by gondola", where: "The gondola leaves from Aosta itself", maps: "Telecabina Aosta Pila, Aosta",
    park: "Park for free in the big car park at the gondola station, behind the railway station.",
    pitch: "No driving today. A gondola takes you from Aosta up to Pila in 18 minutes, and since last winter a second one carries on to the Stella di Pila at 2,723 m, on the ridge towards the Cogne valley. Lunch up top with the whole valley below you, a short walk in the snow at Pila, then float back down into town.",
@@ -829,7 +873,7 @@ window.AOSTA = [
    tags: {views: 3, clear: 3, snow: 2, outdoors: 2, town: 2, adventurous: 1, treat: 1, value: 1, homebody: -2}},
   // Two sledding days. Each has its own answer in its own question: the picture of lunch in the snow leads to
   // Dolonne, the ten year old's wish to Flassin. Both only come up when it's cold enough and there's snow.
-  {id: "ao-dolonne", slots: ["out"], at: {out: "10:30"}, stay: 210, about: true, kind: ["sled", "mountain"], drive: 40, side: "west",
+  {id: "ao-dolonne", short: "Dolonne", bus: "Buses run from Aosta's bus station to Courmayeur, and Dolonne is about 20 minutes from there on foot.", ll: [45.7905, 6.9625], slots: ["out"], at: {out: "10:30"}, stay: 210, about: true, kind: ["sled", "mountain"], drive: 40, side: "west",
    name: "Sleds and lunch in the snow at Dolonne", where: "Dolonne, on the edge of Courmayeur", maps: "Telecabina Dolonne, Strada Dolonne La Villette 1b, Courmayeur",
    pitch: "Everything in one spot at the foot of Mont Blanc. Slide down the bob and tube runs at Fun Park Dolonne and let the moving carpet bring you back up. Then take the gondola from right next door up to Plan Chécrouit, at 1,704 m, where the snow is deeper and there are bars and restaurants for a long lunch. On a clear day Mont Blanc is right in front of you.",
    facts: ["About 40 minutes' drive from Aosta", "Park under cover at the gondola, €2.50 an hour",
@@ -840,7 +884,7 @@ window.AOSTA = [
    open: {dates: [["2026-12-25", "2027-01-10"]], hours: {other: ["09:00", "16:30"]}},
    words: ["sled", "sledding", "sledging", "sledge", "toboggan", "tubing", "bob", "schlitten", "rodeln", "snow", "schnee", "gondola"],
    tags: {blanc: 5, sled: 1, views: 1, snow: 1, outdoors: 1, treat: 1, drive: 1, homebody: -2}},
-  {id: "ao-flassin", slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "13:30"}, stay: 150, about: true, kind: "sled", drive: 25, side: "north",
+  {id: "ao-flassin", ll: [45.8215, 7.2075], slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "13:30"}, stay: 150, about: true, kind: "sled", drive: 25, side: "north",
    name: "Sledding at Flassin", where: "Flassin, Saint-Oyen, towards the Great St Bernard", maps: "Snow Park Flassin, Saint-Oyen",
    pitch: "The one for real sledding. A big snow park below the Great St Bernard with a 300 m sled run, more runs for bobs, tubes and snow bikes, and moving carpets that take you back up, for adults as much as for children. The cross-country hut next door has a bar and restaurant to thaw out in.",
    facts: ["About 25 minutes' drive from Aosta, and you park right in front", "€16 each, open 10:00 to 16:30. In quieter weeks it's closed on Mondays and Tuesdays",
@@ -850,7 +894,7 @@ window.AOSTA = [
    weather: {at: "flassin", cold: 3, snow: 10, rain: 2, what: "sledding"},
    open: {dates: [["2026-12-25", "2027-03-29"]], hours: {other: ["10:00", "16:30"]}},
    tags: {sled: 5, active: 1, snow: 1, outdoors: 1, value: 1, drive: 1, homebody: -2}},
-  {id: "ao-lillaz", onFoot: 40, once: true, slots: ["out"], at: {out: "10:30"}, stay: 210, about: true, kind: "nature", drive: 45, side: "south",
+  {id: "ao-lillaz", short: "the waterfalls of Lillaz", bus: "Buses run from Aosta to Cogne. Lillaz is 3 km further, by local bus or along the flat valley floor on foot.", ll: [45.5935, 7.3895], onFoot: 40, once: true, slots: ["out"], at: {out: "10:30"}, stay: 210, about: true, kind: "nature", drive: 45, side: "south",
    name: "The frozen waterfalls of Lillaz, and Cogne", where: "Lillaz, 3 km past Cogne, in the Gran Paradiso", maps: "Cascate di Lillaz, Cogne",
    pitch: "Up a quiet side valley into the Gran Paradiso national park. From the hamlet of Lillaz an easy path leads to waterfalls that freeze into walls of blue ice in winter. Afterwards, lunch in Cogne, a mountain village around a huge meadow facing the Gran Paradiso peaks.",
    facts: ["About 45 minutes' drive from Aosta, the last part up a winding mountain road", "An easy walk, about 20 minutes each way between the car park at Lillaz and the foot of the falls",
@@ -860,7 +904,7 @@ window.AOSTA = [
    // daylight: the walk and lunch have to fit before it gets dark
    open: {hours: {other: ["09:00", "16:30"]}},
    tags: {nature: 4, outdoors: 3, calm: 2, snow: 2, value: 3, views: 2, clear: 1, active: 1, drive: 2, homebody: -2}},
-  {id: "ao-qcterme", once: true, slots: ["out", "afternoon", "evening"], at: {out: "10:30", afternoon: "15:30", evening: "18:30"}, stay: 180, about: true, kind: "spa", drive: 35, side: "west",
+  {id: "ao-qcterme", cost: 3, age: 14, bus: "The buses from Aosta's bus station to Courmayeur stop in Pré-Saint-Didier, near the baths.", ll: [45.7620, 6.9845], once: true, slots: ["out", "afternoon", "evening"], at: {out: "10:30", afternoon: "15:30", evening: "18:30"}, stay: 180, about: true, kind: "spa", drive: 35, side: "west",
    name: "Hot pools at QC Terme Pré-Saint-Didier", where: "Pré-Saint-Didier, below Courmayeur", maps: "QC Terme Pré-Saint-Didier, Allée des Thermes, Pré-Saint-Didier",
    pitch: "A thermal spa in an old bath house at the foot of Mont Blanc. The best part is outside: steaming hot pools in the snow with the mountains all round. Inside there are saunas, steam rooms, waterfalls and quiet rooms to lie down in, about 40 things to try in all.",
    facts: ["About 35 minutes' drive from Aosta", "Day entry from about €65 each, less in the evening. Book ahead, it sells out over the holidays",
@@ -869,31 +913,31 @@ window.AOSTA = [
    open: {hours: {other: ["09:00", "22:00"], "12-31": ["09:00", "21:00"]}},
    tags: {spa: 4, calm: 3, treat: 2, cozy: 2, snow: 2, indoors: 1, near: 1, drive: 1, active: -1},
    slotTags: {evening: {spa: 4, calm: 3, treat: 3, cozy: 3, snow: 2, wine: 1, near: 1, drive: 1, homebody: -1}}},
-  {id: "ao-fenis", once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 75, about: true, kind: "castle", drive: 20, side: "east",
+  {id: "ao-fenis", ll: [45.7367, 7.4931], once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 75, about: true, kind: "castle", drive: 20, side: "east",
    name: "Fénis Castle", where: "Fénis, down the valley", maps: "Castello di Fénis, Fénis",
    pitch: "The fairy tale castle of the valley: towers, two rings of battlements, and a courtyard with wooden balconies where painted wise men hold up scrolls of advice in old French. The Challant family built it as their showpiece in the 1300s.",
    facts: ["About 20 minutes' drive from Aosta", "Guided visits only, every half hour, €10 each. The last one starts half an hour before closing", "Open 10:00 to 13:00 and 14:00 to 17:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "17:00"]}, closedOn: ["12-25", "01-01"]},
    tags: {castle: 4, story: 3, curious: 2, mystery: 1, indoors: 1, near: 2, value: 1, drive: 1}},
-  {id: "ao-issogne", once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:00"}, stay: 75, about: true, kind: "castle", drive: 40, side: "east",
+  {id: "ao-issogne", ll: [45.6545, 7.6862], once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:00"}, stay: 75, about: true, kind: "castle", drive: 40, side: "east",
    name: "Issogne Castle", where: "Issogne, ten minutes from Bard", maps: "Castello di Issogne, Issogne",
    pitch: "Less fortress, more Renaissance home. Under the arches of the courtyard, paintings from around 1500 show everyday life in the valley: a market, a tailor, an apothecary, a baker and the guard room. In the middle stands an iron fountain shaped like a pomegranate tree.",
    facts: ["About 40 minutes' drive from Aosta, ten minutes from the Forte di Bard", "Guided visits every half hour, €10 each", "Open 10:00 to 13:00 and 14:00 to 17:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "17:00"]}, closedOn: ["12-25", "01-01"]},
    tags: {castle: 4, story: 3, curious: 3, clever: 1, indoors: 1, drive: 2}},
-  {id: "ao-sarre", once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 75, about: true, kind: "castle", drive: 10, side: "west",
+  {id: "ao-sarre", short: "the hunting lodge at Sarre", ll: [45.7168, 7.2593], once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 75, about: true, kind: "castle", drive: 10, side: "west",
    name: "The royal hunting lodge at Sarre", where: "Sarre, just west of Aosta", maps: "Castello Reale di Sarre, Sarre",
    pitch: "The Savoy kings came to the valley to hunt ibex, and this was their lodge. One gallery is lined with hundreds of ibex and chamois horns, and upstairs are the royal rooms.",
    facts: ["Ten minutes' drive from Aosta", "€8 each, with guided visits every half hour", "Open 10:00 to 13:00 and 14:00 to 17:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "17:00"]}, closedOn: ["12-25", "01-01"]},
    tags: {royal: 3, castle: 3, story: 2, curious: 1, indoors: 1, near: 3}},
-  {id: "ao-aymavilles", once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 75, about: true, kind: "castle", drive: 10, side: "south",
+  {id: "ao-aymavilles", ll: [45.7012, 7.2488], once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 75, about: true, kind: "castle", drive: 10, side: "south",
    name: "Aymavilles Castle", where: "Aymavilles, where the road to Cogne starts", maps: "Castello di Aymavilles, Aymavilles",
    pitch: "A white castle on a hill of vineyards: a medieval fortress with four round towers that the Challant family turned into an elegant home in the 1700s, with balustrades and balconies. It reopened in 2022 after 18 years of restoration. Inside are 18 rooms on four floors with the collections of the Académie Saint-Anselme, the valley's old learned society, and round it a terraced park.",
    facts: ["Ten minutes' drive from Aosta", "€10 each, and you go round on your own. Allow about an hour", "Open 10:00 to 18:00, closed on Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"]}, closedOn: ["12-25", "01-01"]},
    tags: {castle: 4, story: 2, curious: 2, views: 1, near: 3, indoors: 1}},
-  {id: "ao-catwalk", onFoot: 40, slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "13:30"}, stay: 75, about: true, kind: "walk", drive: 15, side: "east",
+  {id: "ao-catwalk", cat: true, short: "the walk with the cat", ll: [45.7475, 7.4060], onFoot: 40, slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "13:30"}, stay: 75, about: true, kind: "walk", drive: 15, side: "east",
    name: "A walk with the cat along the Ru Souverou", where: "Quart, from the monastery car park", maps: "Monastero Mater Misericordiae, Quart",
    pitch: "Above Quart an old irrigation channel, a ru, runs along the hillside, and the wide farm track beside it climbs only 40 m in all. It's quiet, there's something to sniff at every step and the whole valley lies below, so the cat can walk on the lead while it's curious and ride in the backpack when it's had enough. It starts at the Carmelite monastery, and you turn round whenever you like.",
    facts: ["About 15 minutes' drive from Aosta", "About 40 minutes on foot: 20 out, then turn round. The cat decides how fast. The whole track would be 3.5 km there and back, about an hour",
@@ -905,7 +949,7 @@ window.AOSTA = [
    tags: {cat: 4, outdoors: 1, calm: 1, nature: 1, value: 1, near: 1}},
 
   // In town, morning or afternoon
-  {id: "ao-praetoria", eats: true, slots: ["out"], at: {out: "12:00"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-praetoria", ll: [45.7380, 7.3235], eats: true, slots: ["out"], at: {out: "12:00"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "A long lunch at Trattoria Praetoria", where: "Via Sant'Anselmo 9, by the Porta Praetoria", maps: "Trattoria Praetoria, Via Sant'Anselmo 9, Aosta",
    pitch: "Old stone vaults right beside the Roman gate, and food from the valley since 1989: raclette, polenta baked with fontina, fontina fondue and filled crêpes. You walk there through the old town.",
    facts: ["Without meat there's the fontina fondue, the polenta with fontina and the classic raclette. The cooking is traditional, so ask what else they have", "Lunch 12:00 to 14:30. Call to book: +39 347 295 1337",
@@ -913,14 +957,14 @@ window.AOSTA = [
      {t: "The middle of the old town is for walking, so park at the edge", mode: "car"}],
    open: {days: ["mon", "tue", "wed", "fri", "sat", "sun"], hours: {other: ["12:00", "14:30"]}},
    tags: {lunch: 5, town: 2, classic: 1, cozy: 1, calm: 1, indoors: 1}},
-  {id: "ao-roman", once: true, slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "14:30"}, stay: 105, about: true, kind: "museum", drive: 0,
+  {id: "ao-roman", short: "Roman Aosta", ll: [45.7385, 7.3180], once: true, slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "14:30"}, stay: 105, about: true, kind: "museum", drive: 0,
    name: "Roman Aosta underground", where: "The cathedral square and Piazza Roncas", maps: "Criptoportico forense, Aosta",
    pitch: "Aosta was a Roman town, and some of it is still down below. Under the cathedral square runs the Criptoportico, a long, dim, vaulted gallery 2,000 years old, and nobody knows for sure what it was for. Five minutes away the archaeology museum, the MAR, shows how the town was laid out, with the foundations of a Roman gate in its basement.",
    facts: ["One €5 ticket gets you into both, and into the church of San Lorenzo", "The Roman theatre is closed for works, so you only see that from the street", "The Criptoportico is open 10:00 to 13:00 and 14:00 to 17:00, the museum until 18:00",
      "The MAR was one of the first museums here with a route for blind visitors: Braille panels, a guide path in the floor, magnifying glasses and copies of finds to touch"],
    open: {hours: {other: ["10:00", "17:00"]}, closedOn: ["12-25", "01-01"]},
    tags: {mystery: 3, curious: 3, story: 2, clever: 1, indoors: 2, calm: 1, value: 3, town: 2}},
-  {id: "ao-megalith", afoot: 25, once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 90, about: true, kind: "museum", drive: 0,
+  {id: "ao-megalith", short: "the MegaMuseo", ll: [45.7392, 7.2990], afoot: 25, once: true, slots: ["out", "afternoon"], at: {out: "10:30", afternoon: "14:30"}, stay: 90, about: true, kind: "museum", drive: 0,
    name: "The MegaMuseo, the megalithic site of Saint-Martin-de-Corléans", where: "The west side of Aosta",
    park: "There's a free car park at Saint-Martin-de-Corléans.", maps: "Area megalitica, Corso Saint-Martin-de-Corléans, Aosta",
    pitch: "Found by chance in 1969, when diggers started on a block of flats: a sacred site used for thousands of years, from more than 5,000 years ago. Under one huge roof, with 500 lights that go from dawn to dusk to night, are standing stones carved as people with belts, necklaces and daggers, stone tombs, and the furrows a plough left in the ground more than 6,300 years ago.",
@@ -928,7 +972,7 @@ window.AOSTA = [
      "Tactile models and Braille texts, for visitors who can't see", {t: "It opens at 13:00 today", dates: [["01-01", "01-01"]]}],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["10:00", "18:00"], "01-01": ["13:00", "18:00"]}, closedOn: ["12-25"]},
    tags: {mystery: 4, curious: 3, clever: 1, story: 1, indoors: 2, calm: 1, town: 1}},
-  {id: "ao-wander", onFoot: 40, again: true, slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "15:30"}, stay: 60, about: true, kind: "wander", drive: 0,
+  {id: "ao-wander", short: "the old town", ll: [45.7386, 7.3268], onFoot: 40, again: true, slots: ["out", "afternoon"], at: {out: "11:00", afternoon: "15:30"}, stay: 60, about: true, kind: "wander", drive: 0,
    name: "A wander through the old town", where: "Starting at the Arco d'Augusto", maps: "Arco d'Augusto, Aosta",
    pitch: "Through the Roman arch of Augustus and the double Porta Praetoria gate, along the pedestrian Via Sant'Anselmo and Via de Tillier with their little shops, cafés and delis, past the 22 m high wall of the Roman theatre to Sant'Orso, whose cloister has carved capitals telling Bible stories, and on to the cathedral. Just past the arch, the Roman bridge Pont de Pierre now crosses dry ground, because the river moved. No plan, just looking in windows.",
    facts: ["Free. All of it is about 40 minutes on foot, with cafés to sit down in the whole way, and you can stop wherever you like", "The Roman theatre is closed for works, so you see it from the street", "After dark the Roman ruins are lit up, so they're worth passing again in the evening",
@@ -939,7 +983,7 @@ window.AOSTA = [
    tags: {wander: 4, calm: 2, outdoors: 2, value: 3, town: 3, story: 1, festive: 1, curious: 1}},
 
   // Afternoon
-  {id: "ao-bard", once: true, slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 195, about: true, kind: "museum", drive: 45, side: "east",
+  {id: "ao-bard", short: "the Forte di Bard", ll: [45.6087, 7.7447], once: true, slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 195, about: true, kind: "museum", drive: 45, side: "east",
    name: "Forte di Bard", where: "Bard, at the bottom of the valley", maps: "Forte di Bard, Bard",
    pitch: "A fortress on a rock that closes off the valley. In 1800 the old fort held Napoleon's army up for two weeks, so he had it torn down; this one was built in its place in the 1830s. Inside are the Museo delle Alpi, the old prisons and a museum of forts and frontiers. Until New Year's Eve, after dark the parade ground turns into a 360 degree light and sound show.",
    facts: ["About 45 minutes' drive from Aosta, down the valley", "Glass lifts take you up from the village, so there's no steep climb",
@@ -952,20 +996,20 @@ window.AOSTA = [
           hours: {sat: ["10:00", "19:00"], sun: ["10:00", "19:00"], other: ["10:00", "18:00"], "12-31": ["10:00", "18:00"], "01-01": ["14:00", "20:00"]},
           periods: [{dates: [["12-26", "01-06"]], hours: {other: ["10:00", "20:00"]}}]},
    tags: {lights: 3, heist: 3, festive: 2, story: 2, clever: 2, curious: 2, castle: 1, views: 1, indoors: 1, drive: 2}},
-  {id: "ao-courmayeur", onFoot: 30, once: true, slots: ["afternoon"], at: {afternoon: "15:00"}, stay: 75, about: true, kind: "wander", drive: 40, side: "west",
+  {id: "ao-courmayeur", short: "Via Roma in Courmayeur", bus: "Buses run from Aosta's bus station to Courmayeur.", ll: [45.7925, 6.9695], onFoot: 30, once: true, slots: ["afternoon"], at: {afternoon: "15:00"}, stay: 75, about: true, kind: "wander", drive: 40, side: "west",
    name: "A stroll down Via Roma in Courmayeur", where: "Courmayeur", maps: "Via Roma, Courmayeur",
    pitch: "Courmayeur's pedestrian main street, with old stone houses, mountain shops, cafés and pastry shops, and Mont Blanc filling the end of the view.",
    facts: ["About 40 minutes' drive from Aosta, five minutes from the Skyway", "It's a short stroll: the street is only a few hundred metres long, with cafés to sit down in"],
    weather: {at: "courmayeur", rain: 2},
    tags: {wander: 3, views: 2, festive: 1, sweet: 1, treat: 1, lively: 1, clear: 1, drive: 1}},
-  {id: "ao-carriage", slots: ["afternoon"], at: {afternoon: "16:00"}, stay: 60, about: true, kind: "carriage", drive: 30, side: "east",
+  {id: "ao-carriage", short: "the carriage ride", ll: [45.7503, 7.6440], slots: ["afternoon"], at: {afternoon: "16:00"}, stay: 60, about: true, kind: "carriage", drive: 30, side: "east",
    name: "A carriage ride through Saint-Vincent", where: "From the Grand Hôtel Billia, Saint-Vincent", maps: "Grand Hôtel Billia, Viale Piemonte 72, Saint-Vincent",
    pitch: "A carriage with real horses that sets off from the grand old hotel on the edge of town, goes round through the streets of Saint-Vincent and brings you back. It gets dark while it's running, so you see the Christmas lights from up there.",
    facts: ["About 30 minutes' drive from Aosta, down the valley", "Free, 15:30 to 19:00, repeated until 6 January", "It's a loop that starts and ends at the Grand Hôtel Billia"],
    weather: {at: "aosta", rain: 1},
    open: {dates: [["2026-12-25", "2027-01-06"]], hours: {other: ["15:30", "19:00"]}},
    tags: {carriage: 5, festive: 1, lights: 1, calm: 1, value: 1, outdoors: 1, drive: 1}},
-  {id: "ao-market", again: true, slots: ["afternoon"], at: {afternoon: "16:00"}, stay: 90, about: true, kind: "market", drive: 0,
+  {id: "ao-market", short: "the Marché Vert Noël", ll: [45.7375, 7.3206], again: true, slots: ["afternoon"], at: {afternoon: "16:00"}, stay: 90, about: true, kind: "market", drive: 0,
    name: "Marché Vert Noël", where: "Piazza Chanoux, the main square", maps: "Piazza Émile Chanoux, Aosta",
    pitch: "Aosta's Christmas market turns the main square into an alpine village of wooden chalets under the big tree: wood carvers turning logs into figures, fontina and mountain cheeses, pastries, and something hot to drink.",
    facts: ["Free, every day 10:00 to 20:00", "In past years the Alpini poured vin brulé and apple juice for a donation to charity",
@@ -975,7 +1019,7 @@ window.AOSTA = [
    open: {dates: [["2026-11-21", "2027-01-06"]], hours: {other: ["10:00", "20:00"], "12-25": ["15:00", "20:00"], "01-01": ["11:00", "20:00"]}},
    tags: {festive: 4, lights: 2, lively: 2, outdoors: 2, value: 2, town: 2, sweet: 1, wander: 1, snow: 1}},
   // been there: an afternoon place for coffee and something sweet, not a bakery and not for breakfast
-  {id: "ao-nazionale", slots: ["afternoon"], at: {afternoon: "15:30"}, stay: 60, about: true, kind: "cafe", drive: 0,
+  {id: "ao-nazionale", ll: [45.7373, 7.3203], slots: ["afternoon"], at: {afternoon: "15:30"}, stay: 60, about: true, kind: "cafe", drive: 0,
    name: "Coffee and cake at Caffè Nazionale", where: "Piazza Chanoux 9", maps: "Paolo Griffa al Caffè Nazionale, Piazza Chanoux 9, Aosta",
    pitch: "Aosta's grand old café on the main square, brought back to life in 2022 by the chef and pastry chef Paolo Griffa. It's one for the afternoon: a coffee or a hot chocolate with cream, and something from a counter full of handmade sweets, little tarts and cakes for one. Come for those rather than for bread or breakfast.",
    facts: ["Top marks in Gambero Rosso's guide to Italy's bars", "Usually open until 21:00, on Tuesdays until 20:30",
@@ -986,65 +1030,65 @@ window.AOSTA = [
    words: ["coffee", "cake", "sweets", "hot chocolate", "tart", "kuchen"],
    notFor: {breakfast: "It's more of an afternoon place, for coffee and cake rather than breakfast."},
    tags: {sweet: 5, treat: 2, cozy: 2, classic: 2, town: 2, calm: 1, indoors: 1}},
-  {id: "ao-erbavoglio", slots: ["afternoon"], at: {afternoon: "15:30"}, stay: 60, about: true, kind: "cheese", drive: 0,
+  {id: "ao-erbavoglio", ll: [45.7384, 7.3187], slots: ["afternoon"], at: {afternoon: "15:30"}, stay: 60, about: true, kind: "cheese", drive: 0,
    name: "Cheese tasting at ErbaVoglio's Antica Latteria", where: "Rue Monseigneur de Sales 14, on the corner of the cathedral square", maps: "ErbaVoglio Antica Latteria, Via Monsignor de Sales 14, Aosta",
    pitch: "An old dairy shop by the cathedral with the last cheese ageing cellar left in Aosta. Its owner, Stefano Lunardi, knows his cheeses and his mountain herbs, and the shop sells the alpine fontinas that win the valley's yearly Modon d'Or prize. Book a tasting and try fontina young and well aged, side by side.",
    facts: ["Book the tasting ahead: +39 0165 31187 or info@erbavoglio.food", "Prices and opening hours weren't published, so ask when you book"],
    open: {closedOn: ["12-25", "12-26", "01-01"]},
    tags: {cheese: 4, fondue: 1, curious: 2, classic: 1, treat: 1, town: 2, indoors: 1}},
-  {id: "ao-grosjean", slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "wine", drive: 15, side: "east",
+  {id: "ao-grosjean", age: 16, ll: [45.7440, 7.3760], slots: ["afternoon"], at: {afternoon: "14:30"}, stay: 120, about: true, kind: "wine", drive: 15, side: "east",
    name: "Wine tasting at Grosjean Vins", where: "Ollignan, above Quart", maps: "Grosjean Vins, Quart",
    pitch: "A family winery on the slopes above Quart, started by grandfather Dauphin Grosjean in 1968 and organic since 2011. A walk through the cellar, then the valley's own grapes in the heated tasting room: Fumin, Cornalin and Prëmetta, with cheese and cured meats to go with them.",
    facts: ["About 15 minutes' drive from Aosta", "Three wines from about €28 each, five from about €38", "Monday to Saturday, booked at least a day ahead on their website or by WhatsApp on +39 379 1289169",
      "Whoever drives only sips"],
    open: {days: ["mon", "tue", "wed", "thu", "fri", "sat"], hours: {other: ["14:00", "18:00"]}, closedOn: ["12-25", "12-26", "01-01"]},
    tags: {wine: 3, curious: 2, story: 1, treat: 1, near: 2, indoors: 1}},
-  {id: "ao-voltaire", eats: true, slots: ["afternoon", "evening"], at: {afternoon: "18:00", evening: "19:30"}, stay: 90, about: true, kind: "wine", drive: 0,
+  {id: "ao-voltaire", age: 16, small: true, ll: [45.7362, 7.3170], eats: true, slots: ["afternoon", "evening"], at: {afternoon: "18:00", evening: "19:30"}, stay: 90, about: true, kind: "wine", drive: 0,
    name: "Wine at Cabernet Voltaire", where: "Via Trottechien 14b, at the edge of the old town", maps: "Cabernet Voltaire, Via Trottechien 14b, Aosta",
    pitch: "A small wine bar and shop for wines with character: small growers from the valley and good French and Italian bottles, lots of them by the glass, with plates of cheese and small dishes to go with them.",
    facts: ["Open in the evenings until 22:00, closed on Sundays", "Vegetarian friendly", "Takes bookings"],
    open: {days: ["mon", "tue", "wed", "thu", "fri", "sat"], hours: {other: ["18:00", "22:00"]}, closedOn: ["12-25", "12-26", "01-01"]},
    tags: {wine: 4, cozy: 2, calm: 2, sharing: 1, treat: 1, town: 2},
    slotTags: {evening: {wine: 4, sharing: 2, cozy: 2, calm: 2, veggie: 1, town: 2, hearty: -1}}},
-  {id: "ao-rest", home: true, again: true, slots: ["afternoon"], at: {afternoon: "16:00"}, stay: 120, about: true, kind: "home", drive: 0,
+  {id: "ao-rest", short: "the flat", home: true, again: true, slots: ["afternoon"], at: {afternoon: "16:00"}, stay: 120, about: true, kind: "home", drive: 0,
    name: "Back to the flat for a rest", where: "Where you're staying",
    pitch: "Feet up, a nap, or a chapter of Lupin before the evening.",
    facts: ["Nothing to book"],
    tags: {homebody: 3, calm: 3, cozy: 2, active: -2}},
 
   // Evening
-  {id: "ao-cibo", eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-cibo", ll: [45.7367, 7.3184], eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Dinner at Cibo", where: "Via de Tillier 40, just off Piazza Chanoux", maps: "Cibo, Via de Tillier 40, Aosta",
    pitch: "Aosta's vegetarian and vegan restaurant, in the old town: inventive plates from local, seasonal produce. Everything on the menu is meat free, and it shows how far vegetables can go.",
    facts: ["Book ahead", "Closed on Sunday evenings and Mondays"],
    open: {days: ["tue", "wed", "thu", "fri", "sat"], hours: {other: ["19:30", "22:00"]}},
    tags: {veggie: 4, adventurous: 2, calm: 2, cozy: 1, indoors: 1, town: 2}},
-  {id: "ao-sapori", eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-sapori", ll: [45.7374, 7.3182], eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Valley food without meat at Sapori di Casa", where: "Via Marché-Vaudan 15, old town", maps: "Sapori di Casa, Via Marché-Vaudan 15, Aosta",
    pitch: "A cosy, good value trattoria with a separate vegan menu over several courses, so the valley's dishes come without meat: chestnut gnocchi with a mushroom sauce, polenta with porcini, a chickpea cream to start and a warm cake to finish.",
    facts: ["Ask for the vegan menu and say clearly what you want: diners have had dishes mixed up", "Closed on Tuesdays", "Book ahead"],
    open: {days: ["mon", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:00", "22:00"]}},
    tags: {veggie: 3, classic: 2, hearty: 2, cozy: 2, value: 2, town: 2}},
-  {id: "ao-forum", eats: true, slots: ["evening", "late"], at: {evening: "19:30", late: "21:30"}, stay: 105, about: true, kind: "forum", drive: 0,
+  {id: "ao-forum", cost: 3, short: "Ad Forum", ll: [45.7383, 7.3188], eats: true, slots: ["evening", "late"], at: {evening: "19:30", late: "21:30"}, stay: 105, about: true, kind: "forum", drive: 0,
    name: "Ad Forum, in the old Roman forum", where: "Via Monsignor de Sales 11, by the cathedral", maps: "Ad Forum, Via Monsignor de Sales 11, Aosta",
    pitch: "A restaurant, wine bar and cocktail bar that rises out of the ruins of the Roman forum, with a garden ringed by old monuments and the mountains behind. The cooking is from the valley, gnocchi is the house dish, and the vegan and vegetarian dishes are clearly marked. It's also a good place for a last cocktail or a glass of wine from the valley.",
    facts: ["Several clearly marked vegan dishes, with seitan and tempeh", "Most dishes about €20 to €30", "Closed on Mondays", "Book ahead for dinner"],
    open: {days: ["tue", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:00", "23:59"]}},
    tags: {veggie: 2, story: 3, treat: 2, wine: 1, cozy: 1, town: 2},
    slotTags: {late: {cocktails: 3, wine: 2, story: 1, cozy: 1, town: 1}}},
-  {id: "ao-nando", eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-nando", ll: [45.7385, 7.3255], eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Fondue at Osteria da Nando", where: "Via Sant'Anselmo 99, old town", maps: "Osteria da Nando, Via Sant'Anselmo 99, Aosta",
    pitch: "The same family has run it since 1957, in the pedestrian heart of the old town. Food from the valley: cheese fondue, polenta, cured meats with fontina, fondue bourguignonne, and rothia for dessert, a white wine custard over spiced bread.",
    facts: ["The cheese fondue and the polenta are vegetarian, so it works without meat too", "More than 100 wines from the valley, many by the glass", "Book ahead. Closed on Tuesdays"],
    open: {days: ["mon", "wed", "thu", "fri", "sat", "sun"], hours: {other: ["19:15", "21:30"]}},
    tags: {fondue: 4, classic: 3, hearty: 3, cozy: 2, sharing: 1, wine: 1, town: 2}},
-  {id: "ao-bataclan", eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
+  {id: "ao-bataclan", ll: [45.7387, 7.3270], eats: true, slots: ["evening"], at: {evening: "19:30"}, stay: 105, about: true, kind: "dinner", drive: 0,
    name: "Pizza at Bataclan", where: "Piazza Arco d'Augusto 15", maps: "Bataclan, Piazza Arco d'Augusto 15, Aosta",
    pitch: "A big, lively restaurant and pizzeria by the Roman arch, with music, wooden beams and, at Christmas, baubles hanging all over the ceiling. Pizza, pasta and Italian classics, with plenty without meat.",
    facts: ["Most dishes €20 to €30", "Vegetarian and vegan dishes on the menu", "Book ahead, it gets busy", {t: "There's a car park close by", mode: "car"}],
    open: {hours: {other: ["19:00", "23:59"]}},
    tags: {pizza: 4, lively: 3, hearty: 2, value: 2, music: 1, sharing: 1, veggie: 1, town: 2}},
-  {id: "ao-pila-night", slots: ["evening"], at: {evening: "18:30"}, stay: 150, about: true, kind: "gondola", drive: 0,
+  {id: "ao-pila-night", short: "the gondola", ll: [45.7318, 7.3215], slots: ["evening"], at: {evening: "18:30"}, stay: 150, about: true, kind: "gondola", drive: 0,
    name: "An evening up in Pila by gondola", where: "The gondola leaves from Aosta itself", maps: "Telecabina Aosta Pila, Aosta",
    park: "Park for free in the big car park at the gondola station, behind the railway station.",
    pitch: "This winter, as a trial, the gondola runs into the night. In 18 minutes you're up at 1,800 m, for dinner or a drink in the snow, and later you float back down towards the lights of Aosta.",
@@ -1058,17 +1102,24 @@ window.AOSTA = [
    name: "A film night at the flat", where: "Where you're staying",
    pitch: "Takeaway or something good from a deli, the sofa, a blanket and a film.",
    alt: {food: "dinner", pitch: "Dinner from your own kitchen, the sofa, a blanket and a film."},
-   facts: ["Nothing to book", {t: "Shops are shut today, so get the food in the day before", eatOut: "dinner", dates: [["12-25", "12-26"], ["01-01", "01-01"]]}],
+   facts: ["Nothing to book", {t: "Shops are shut today, so get the food in the day before", eatOut: "dinner", dates: [["12-25", "12-25"], ["01-01", "01-01"]]}, {t: "Most shops are shut today. The Conad by the airport in Saint-Christophe is open until 20:00", eatOut: "dinner", dates: [["2026-12-26", "2026-12-26"]]}],
    tags: {film: 3, homebody: 3, cozy: 2, calm: 2, value: 2}},
 
+  {id: "ao-evening", home: true, again: true, slots: ["evening"], at: {evening: "19:30"}, stay: 120, about: true, kind: "homely", drive: 0,
+   name: "An evening in at the flat", where: "Where you're staying",
+   pitch: "Takeaway or something good from a deli, a candle on the table, and then the puzzle book or a game. Nobody has to be anywhere.",
+   alt: {food: "dinner", pitch: "Something simple from your own kitchen, a candle on the table, and then the puzzle book or a game. Nobody has to be anywhere."},
+   facts: ["Nothing to book", {t: "Shops are shut today, so get the food in the day before", eatOut: "dinner", dates: [["12-25", "12-25"], ["01-01", "01-01"]]}, {t: "Most shops are shut today. The Conad by the airport in Saint-Christophe is open until 20:00", eatOut: "dinner", dates: [["2026-12-26", "2026-12-26"]]}],
+   tags: {homebody: 3, cozy: 2, calm: 2, value: 1}},
+
   // After dinner
-  {id: "ao-101bar", slots: ["late"], at: {late: "21:30"}, stay: 60, about: true, kind: "bar", drive: 0,
+  {id: "ao-101bar", age: 16, ll: [45.7364, 7.3168], slots: ["late"], at: {late: "21:30"}, stay: 60, about: true, kind: "bar", drive: 0,
    name: "Cocktails at 101bar", where: "Via Édouard Aubert, in the old town", maps: "101bar, Via Edouard Aubert, Aosta",
    pitch: "A cocktail bar in the middle of the old town with good music, low lights and a certificate of excellence from the Italian Barista Federation. Ask for a gin and tonic with Gin-Up, a gin made for the bar that you only get here.",
    facts: ["Open every evening until 2:00", "Cocktails about €9 to €22"],
    open: {hours: {other: ["16:00", "02:00"]}},
    tags: {cocktails: 4, gin: 2, lively: 2, music: 1, town: 1}},
-  {id: "ao-baretto", slots: ["late"], at: {late: "21:30"}, stay: 60, about: true, kind: "bar", drive: 0,
+  {id: "ao-baretto", age: 16, small: true, ll: [45.7390, 7.3245], slots: ["late"], at: {late: "21:30"}, stay: 60, about: true, kind: "bar", drive: 0,
    name: "Gin at Il Baretto di Sant'Orso", where: "Via Sant'Orso 1A, by the church of Sant'Orso", maps: "Il Baretto di Sant'Orso, Via Sant'Orso 1, Aosta",
    pitch: "A little gin bar in the old Sant'Orso quarter, with friendly hosts and careful drinks. Try the wasabi gin with ginger beer.",
    facts: ["Its opening hours weren't published, so check it's open before you go"],
@@ -1080,14 +1131,14 @@ window.AOSTA = [
    tags: {bed: 4, homebody: 1, calm: 1}},
 
   // Midnight, on New Year's Eve
-  {id: "ao-nye-town", again: true, slots: ["midnight"], at: {midnight: "22:30"}, stay: 150, about: true, kind: "nye", drive: 0,
+  {id: "ao-nye-town", short: "the party in Aosta", ll: [45.7362, 7.3200], again: true, slots: ["midnight"], at: {midnight: "22:30"}, stay: 150, about: true, kind: "nye", drive: 0,
    name: "New Year's Eve party in Aosta", where: "In town, the place is announced in December", maps: "Jardin de l'Autonomie, Aosta",
    pitch: "Aosta sees the new year in outside, with a free party: live music, a crowd and the countdown at midnight. In 2024 it was in the Jardin de l'Autonomie, in front of the new university, because the market fills Piazza Chanoux.",
    facts: ["Free, no booking", "In 2024 it ran from 22:00 to 2:00. This year's programme is on the town's website and on lovevda.it"],
    weather: {at: "aosta", rain: 8},
    open: {dates: [["12-31", "12-31"]]},
    tags: {party: 4, lively: 3, festive: 2, value: 2, town: 2}},
-  {id: "ao-nye-courmayeur", again: true, slots: ["midnight"], at: {midnight: "22:30"}, stay: 120, about: true, kind: "nye", drive: 40, side: "west",
+  {id: "ao-nye-courmayeur", ll: [45.7925, 6.9695], again: true, slots: ["midnight"], at: {midnight: "22:30"}, stay: 120, about: true, kind: "nye", drive: 40, side: "west",
    name: "New Year's Eve in Courmayeur", where: "Jardin de l'Ange, Courmayeur", maps: "Jardin de l'Ange, Courmayeur",
    pitch: "Courmayeur sees 2027 in on the square at the Jardin de l'Ange, with a DJ from 22:00 and the countdown to midnight under Mont Blanc.",
    facts: ["Free", "It's 40 minutes back to Aosta, so whoever drives skips the bubbles"],
@@ -1095,7 +1146,7 @@ window.AOSTA = [
    open: {dates: [["12-31", "12-31"]]},
    tags: {party: 3, lively: 2, adventurous: 2, festive: 1, views: 1, drive: 2}},
   {id: "ao-nye-flat", home: true, again: true, slots: ["midnight"], at: {midnight: "23:00"}, stay: 90, about: true, kind: "nye", drive: 0,
-   name: "Midnight at the flat, just the two of you", where: "Where you're staying",
+   name: "Midnight at the flat", where: "Where you're staying",
    pitch: "A bottle of Blanc de Morgex, the valley's own sparkling white from vineyards at the foot of Mont Blanc, and whatever fireworks the town sets off.",
    facts: ["Nothing to book", "Buy the bottle in the days before"],
    open: {dates: [["12-31", "12-31"]]},
@@ -1140,13 +1191,13 @@ window.AOSTA_PAIRS = [
       {t: "A long, late breakfast that turns into lunch", eatOut: "breakfast", tags: {brunch: 4}},
       {t: "Breakfast in pyjamas", tags: {pyjamas: 4, value: 1}},
       {t: "It shouldn't. Let us sleep.", tags: {sleepin: 4, active: -1}}]},
-    drive: {q: "How far do you want to drive today?", a: [
+    drive: {q: "How far do you want to drive today?", trip: {car: false}, a: [
       {t: "Not at all. Aosta is enough.", tags: {town: 3, drive: -3}},
       {t: "Half an hour, tops", tags: {near: 2, drive: -1}},
       {t: "An hour is fine for something great", tags: {drive: 2, adventurous: 1}}]},
     view: {q: "Pick a picture for today.", a: [
       {t: "Standing above a glacier", needs: "ao-skyway", tags: {views: 3, adventurous: 2}},
-      {t: "Steam rising off a hot pool in the snow", tags: {spa: 4, calm: 1, treat: 1}},
+      {t: "Steam rising off a hot pool in the snow", needs: "ao-qcterme", tags: {spa: 4, calm: 1, treat: 1}},
       {t: "An old castle full of secrets", tags: {castle: 3, story: 2, curious: 1}},
       {t: "A frozen waterfall in a quiet valley", needs: "ao-lillaz", tags: {nature: 3, outdoors: 2, calm: 1}},
       {t: "Cobbled streets and shop windows", tags: {wander: 3, town: 2}},
@@ -1166,9 +1217,9 @@ window.AOSTA_PAIRS = [
       {t: "The valley's own food, without the meat", tags: {veggie: 2, classic: 2, hearty: 1}},
       {t: "Wine first, then food to go with it", tags: {wine: 3, sharing: 1}},
       {t: "Takeaway on the sofa with a film", tags: {film: 3, homebody: 2}}]},
-    after: {q: "And after dinner?", not: [["12-31", "12-31"]], a: [
+    after: {q: "And after dinner?", eatOut: "dinner", trip: {kids: ["big", "small"]}, not: [["12-31", "12-31"]], a: [
       {t: "A cocktail in a proper bar", tags: {cocktails: 4, lively: 1}},
-      {t: "A gin and tonic somewhere small", tags: {gin: 4, cozy: 1}},
+      {t: "A gin and tonic somewhere small", needs: "ao-baretto", tags: {gin: 4, cozy: 1}},
       {t: "Bed.", tags: {bed: 4}}]},
     energy: {q: "How much energy have you got today?", not: [["01-01", "01-01"]], a: [
       {t: "Loads. Let's do a lot.", tags: {active: 2, adventurous: 1, homebody: -2}},
@@ -1203,7 +1254,7 @@ window.AOSTA_PAIRS = [
   };
   var book = "Book ahead.";
   window.CITIES.aosta = {
-    name: "Aosta", tongue: "it",
+    name: "Aosta", tongue: "it", ll: [45.7375, 7.3205],
     // you're there from Christmas Eve to New Year's Day
     dates: [["2026-12-24", "2027-01-01"]],
     places: window.AOSTA, pairs: window.AOSTA_PAIRS, travel: 15, modes: ["car", "walk"], where: "at the flat",
@@ -1215,7 +1266,7 @@ window.AOSTA_PAIRS = [
             // only on days when they have food for lunch: at the flat, before or after the day out
             {id: "lunch", label: "Lunch", until: "14:15", meal: "lunch", kitchen: true},
             {id: "afternoon", label: "Afternoon", until: "18:30"}, {id: "evening", label: "Evening", meal: "dinner"},
-            {id: "late", label: "After dinner", not: [["12-31", "12-31"]]}, {id: "midnight", label: "Midnight", dates: [["12-31", "12-31"]]}],
+            {id: "late", label: "After dinner", after: "dinner", not: [["12-31", "12-31"]]}, {id: "midnight", label: "Midnight", again: true, dates: [["12-31", "12-31"]]}],
     taste: {clever: 1},
     // where the forecast is needed, and what's shown above the day
     spots: {

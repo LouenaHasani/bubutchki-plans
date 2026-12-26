@@ -8,21 +8,30 @@
 @font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/fredoka-latin-600-normal.woff2) format("woff2")}
 
-:root{color-scheme:light dark;--bg:#ffffff;--ink:#13201a;--dim:#3b4a42;--card:#f0f6f2;--line:#c6d6cc;--pine:#0f4a36;--red:#b3122b;--redbg:#b3122b;--gold:#f2c14e;--goldink:#2a1d05}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1712;--ink:#f4f0e8;--dim:#c2ccc6;--card:#14261e;--line:#2d463b;--pine:#0a2c21;--red:#ff8a97;--redbg:#c42a40}}
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#13201a;--dim:#3b4a42;--card:#f0f6f2;--line:#c6d6cc;--pine:#0f4a36;--red:#b3122b;--redbg:#b3122b;--gold:#f2c14e;--goldink:#2a1d05;--focus:#0f4a36}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1712;--ink:#f4f0e8;--dim:#c2ccc6;--card:#14261e;--line:#2d463b;--pine:#0a2c21;--red:#ff8a97;--redbg:#c42a40;--focus:#f2c14e}}
 :root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0c1712;--ink:#f4f0e8;--dim:#c2ccc6;--card:#14261e;--line:#2d463b;--pine:#0a2c21;--red:#ff8a97;--redbg:#c42a40}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c1712;--ink:#f4f0e8;--dim:#c2ccc6;--card:#14261e;--line:#2d463b;--pine:#0a2c21;--red:#ff8a97;--redbg:#c42a40;--focus:#f2c14e}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
+/* on an iPhone or iPad the texts follow the text size set in the system */
+@supports (font:-apple-system-body){@media (hover:none) and (pointer:coarse){html{font:-apple-system-body}body{font-size:1.0588rem}}}
 body{margin:0;background:var(--bg);color:var(--ink);font:1.125rem/1.6 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fredoka,"Atkinson Hyperlegible",system-ui,sans-serif;font-weight:600;line-height:1.08;letter-spacing:-.01em;margin:0}
 a{color:var(--red)}
 button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-h1:focus,h2:focus{outline:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.hero :focus-visible{outline-color:var(--gold)}
+h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
+/* only for screen readers, and the link that skips the header with a keyboard */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.skip{position:absolute;left:12px;top:-80px;z-index:5;padding:12px 18px;border-radius:0 0 12px 12px;background:var(--gold);color:var(--goldink);font-weight:700}
+.skip:focus{top:0}
 .band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 22px;border-radius:14px;border:2.5px solid currentColor;background:transparent;cursor:pointer;font-weight:700;text-decoration:none;color:inherit}
 .btn.gold{background:var(--gold);color:var(--goldink);border-color:var(--gold)}
+.btn.big{min-height:60px;padding:12px 28px;font-size:1.2rem;border-radius:18px}
+.btn .ico{flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* header band and scene */
@@ -71,11 +80,11 @@ h1:focus,h2:focus{outline:none}
 
 /* quiz */
 .wrap{max-width:760px;margin:0 auto}
-.qn{margin:0 0 6px;color:var(--dim);font-weight:700}
+.qn{display:block;margin:0 0 6px;color:var(--dim);font:700 1.0625rem/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;letter-spacing:0}
 .quiz h2{font-size:clamp(1.8rem,4.6vw,2.4rem);text-wrap:balance;margin-bottom:22px}
 .ans{display:grid;gap:12px}
 .ans button{display:block;width:100%;text-align:left;min-height:60px;padding:14px 20px;border-radius:18px;border:3px solid transparent;background:var(--card);cursor:pointer;font-weight:700;font-size:1.15rem;transition:transform .15s,border-color .15s}
-.ans button:hover{border-color:var(--red)}
+@media (hover:hover){.ans button:hover{border-color:var(--red)}}
 .ans button:active{transform:scale(.98)}
 .ans button.sel{border-color:var(--red)}
 .link{background:none;border:0;padding:10px 0;color:var(--red);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;font-weight:700}
@@ -93,7 +102,7 @@ h1:focus,h2:focus{outline:none}
 .rail::after{content:"";position:absolute;left:1px;top:8px;width:25px;height:25px;border-radius:50%;background:var(--gold);border:4px solid var(--redbg)}
 .card{background:var(--card);border-radius:22px;padding:18px 20px;margin-bottom:22px}
 .slot{margin:0;font-weight:700;color:var(--dim)}
-.card h3{font-size:clamp(1.4rem,3.6vw,1.7rem);color:var(--red);margin:2px 0 2px}
+.card h2{font-size:clamp(1.4rem,3.6vw,1.7rem);color:var(--red);margin:2px 0 2px}
 .where{margin:0 0 10px;font-weight:700}
 .card p{margin:0 0 10px}
 .facts{margin:0 0 12px;padding-left:1.2em}
@@ -115,23 +124,25 @@ h1:focus,h2:focus{outline:none}
 /* saved answers */
 .saved{list-style:none;padding:0;margin:0;display:grid;gap:14px}
 .saved li{background:var(--card);border-radius:18px;padding:14px 18px}
-.saved h3{font-size:1.25rem;margin-bottom:6px}
+.saved h2{font-size:1.25rem;margin-bottom:6px}
 .saved summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .foot{max-width:760px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--dim);font-size:1rem}
 
-/* sound and vibration switch, and petting the cat */
+/* the round buttons in the header: the menu, the translator below it, the signpost beside it. And petting the cat */
 .hero{position:relative}
-.feel{position:absolute;z-index:2;top:max(10px,calc(env(safe-area-inset-top,0px) + 6px));right:max(10px,env(safe-area-inset-right,0px));width:48px;height:48px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.2);color:#fff;display:grid;place-items:center;cursor:pointer}
+.feel{position:absolute;z-index:2;top:max(10px,calc(env(safe-area-inset-top,0px) + 6px));right:max(10px,env(safe-area-inset-right,0px));width:48px;height:48px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(0,0,0,.25);color:#fff;display:grid;place-items:center;cursor:pointer}
 .feel svg{width:24px;height:24px}
-.feel .slash{display:none}.feel[aria-pressed=false] .slash{display:inline}.feel[aria-pressed=false]{opacity:.75}
 .feel:focus-visible,.cat:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .cat{cursor:pointer;-webkit-tap-highlight-color:transparent}.cat:focus{outline:none}
 @media(max-width:719px){.htext{padding-right:52px}}
 
-/* the translator: its button below the bell, and its page (translate.js) without the scene, so there's room for the camera */
+/* the translator: its button below the menu, and its page (translate.js). A small header has no picture, on the pages where
+   the space is for something else */
 .totrans{top:max(66px,calc(env(safe-area-inset-top,0px) + 62px));text-decoration:none}
-.hero.small .totrans,.hero.small .scene-box,.hero.small .getapp{display:none}
-.hero.small{padding-bottom:26px}
+.hero.small .scene-box{display:none}
+.hero.small{padding-bottom:22px}
+.hero.small .hero-in{min-height:max(0px,calc(112px - max(clamp(24px,4vw,48px),env(safe-area-inset-top,0px) + 12px) + max(0px,env(safe-area-inset-top,0px) - 4px)));align-content:center}
+.hero.small h1{font-size:clamp(1.8rem,4.6vw,2.6rem)}
 @media(min-width:720px){.hero.small .hero-in{grid-template-columns:minmax(0,1fr)}.hero.small .htext{padding-bottom:0}}
 .say [hidden]{display:none}
 .row.first{margin:0 0 18px}.row.tight{margin:12px 0 0}
@@ -169,7 +180,7 @@ h1:focus,h2:focus{outline:none}
 .tongues p{margin:0 0 12px}
 .hint.full{flex-basis:100%;margin:0}
 
-/* change of plans: the signpost next to the bell, the mood chips and the list of stops */
+/* change of plans: the signpost next to the menu, the mood chips and the list of stops */
 .replan{right:max(66px,calc(env(safe-area-inset-right,0px) + 56px))}
 .replan[hidden]{display:none}
 @media(max-width:719px){.hero.can-replan .htext{padding-right:112px}}
@@ -178,7 +189,7 @@ h1:focus,h2:focus{outline:none}
 .hint{margin:0 0 14px;color:var(--dim)}
 .moods{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 30px}
 .chip{min-height:52px;padding:10px 18px;border-radius:999px;border:3px solid transparent;background:var(--card);font-weight:700;cursor:pointer;text-align:left;transition:transform .15s,border-color .15s}
-.chip:hover{border-color:var(--red)}
+@media (hover:hover){.chip:hover{border-color:var(--red)}}
 .chip:active{transform:scale(.97)}
 .chip[aria-pressed=true]{border-color:var(--redbg);background:var(--redbg);color:#fff}
 .pick{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:10px}
@@ -194,7 +205,7 @@ h1:focus,h2:focus{outline:none}
 .note p{margin:0 0 8px}
 .badge{display:inline-block;margin-left:10px;padding:1px 10px;border-radius:999px;background:var(--gold);color:var(--goldink);font:700 .85rem/1.7 "Atkinson Hyperlegible",sans-serif;vertical-align:1px}
 .badge.soft{background:transparent;color:var(--dim);border:2px solid var(--line)}
-.saved h3 .badge{margin-left:6px}
+.saved h2 .badge{margin-left:6px}
 .stop.fresh .card{box-shadow:inset 0 0 0 3px var(--gold)}
 .more{margin:0 0 12px}.more a{font-weight:700}
 .said{margin:0 0 6px;font-style:italic}
@@ -204,7 +215,7 @@ h1:focus,h2:focus{outline:none}
 .find{margin:0 0 14px}
 .findrow{display:flex;gap:10px;align-items:stretch}
 .findrow input{flex:1;min-width:0;min-height:52px;padding:10px 16px;border-radius:14px;border:2.5px solid var(--line);background:var(--bg);color:var(--ink);font:400 1.1rem/1.3 "Atkinson Hyperlegible",sans-serif}
-.findrow input:focus{outline:3px solid var(--gold);outline-offset:2px;border-color:var(--pine)}
+.findrow input:focus{outline:3px solid var(--focus);outline-offset:2px}
 .findrow .btn{flex:none}
 #found{margin:0 0 26px}
 #found .status{margin:0 0 12px}
@@ -215,12 +226,10 @@ h1:focus,h2:focus{outline:none}
 .hit .fit{font-weight:700}
 .hit .btn{margin-top:4px}
 /* getting the app */
-.getapp{margin:18px 0 4px}
-.getapp[hidden]{display:none}
 .how{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .how section{background:var(--card);border-radius:22px;padding:20px;border:3px solid transparent}
 .how section.mine{border-color:var(--red)}
-.how h3{margin:0;font-size:1.35rem}
+.how h2{margin:0;font-size:1.35rem}
 .how ol{margin:12px 0 0;padding-left:1.3em;display:grid;gap:8px}
 .how p{margin:12px 0 0}
 .how .btn{margin-top:14px}
@@ -229,14 +238,16 @@ h1:focus,h2:focus{outline:none}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 26px;max-width:480px}
 .modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;padding:8px 6px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 .95rem/1.2 "Atkinson Hyperlegible",sans-serif;text-align:center;cursor:pointer}
 .modes button[aria-pressed=true]{border-color:var(--redbg);background:var(--redbg);color:#fff}
-/* food where they're staying: above the first question and on the day */
-.foodbox{margin:0 0 30px}
-.foodbox .modehead{margin:0 0 4px}
-.foodbox .hint{margin:0 0 12px}
-.foodbox .moods{margin:0}
-/* the tick is only for the eye: a screen reader already says that the meal is picked */
-.foodbox .chip[aria-pressed=true]::before{content:"\2713\00a0";content:"\2713\00a0" / ""}
-.foodbox .status:not(:empty){margin-top:12px}
+/* the parts of a page, each under its own heading: before the first question, and under "Adjust" */
+.part{margin:0 0 28px}
+.part .moods{margin:0}
+.part .status:not(:empty){margin:12px 0 0}
+.part .status:empty,#cstat:empty,#status:empty{margin:0}
+/* the tick is only for the eye: a screen reader already says that it's picked */
+.chip.tick[aria-pressed=true]::before{content:"\2713\00a0";content:"\2713\00a0" / ""}
+.start .row.first{margin:0 0 22px}
+.tripline{margin:0 0 22px;color:var(--dim)}
+.tripline a{font-weight:700;color:inherit;text-underline-offset:3px}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:330px}
 /* which day and where, on top of the quiz and the day, and the list of days at #where */
 .dayline{margin:0 0 14px;color:var(--dim);font-weight:700}
@@ -251,8 +262,46 @@ h1:focus,h2:focus{outline:none}
 .wx summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding:10px 0}
 .wx ul{margin:0 0 10px;padding-left:1.2em}
 .wx li{margin:0 0 6px}
-.cityhead{margin:0 0 10px;font-size:1.4rem}
+.cityhead{margin:0 0 12px;font-size:1.4rem}
+/* the tabs of a planned day */
+.tabs{margin:0 0 22px}
+.tabs ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.tabs li{flex:1 1 auto}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 10px;border-radius:999px;border:3px solid transparent;background:var(--card);color:var(--ink);font-size:1.0625rem;font-weight:700;line-height:1.25;text-align:center;text-decoration:none;transition:border-color .15s,box-shadow .25s}
+.tabs a[aria-current]{background:var(--redbg);border-color:var(--redbg);color:#fff}
+@media (hover:hover){.tabs a:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
+.tabs a:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
+/* "How it works": one heading after the other, folded in */
+.how1{margin:0 0 10px;background:var(--card);border-radius:18px;padding:0 18px}
+.how1 summary{cursor:pointer;min-height:56px;padding:12px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}
+.how1 summary::-webkit-details-marker{display:none}
+.how1 summary::after{content:"";flex:none;width:11px;height:11px;margin:-6px 5px 0 0;border:solid var(--red);border-width:0 3px 3px 0;transform:rotate(45deg);transition:transform .2s}
+.how1[open] summary::after{transform:rotate(-135deg);margin-top:6px}
+.how1 h2{font-size:1.25rem}
+.how1 p{margin:0 0 14px}
+/* the menu: a side bar from the right */
+.side{position:fixed;inset:0 0 0 auto;width:min(88vw,360px);max-width:none;height:100%;max-height:none;margin:0;border:0;padding:max(14px,calc(env(safe-area-inset-top,0px) + 8px)) max(18px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) 20px;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain;border-radius:22px 0 0 22px;box-shadow:-10px 0 40px rgba(0,0,0,.35)}
+.side::backdrop{background:rgba(4,20,14,.6)}
+.side[open]{animation:sidein .22s ease-out}
+@keyframes sidein{from{transform:translateX(40px);opacity:0}}
+.inmenu{overflow:hidden}
+.sidehead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
+.sidehead h2{font-size:1.6rem}
+.side ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:4px}
+.side nav a{display:flex;align-items:center;gap:14px;min-height:54px;padding:10px 14px;border-radius:14px;border:3px solid transparent;color:var(--ink);font-weight:700;text-decoration:none}
+.side nav a .ico{flex:none;width:26px;height:26px;color:var(--red)}
+.side nav a[aria-current]{background:var(--card);border-color:var(--redbg)}
+@media (hover:hover){.side nav a:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
+.sideset{border-top:2px solid var(--line);padding-top:14px;display:grid;gap:8px}
+.sideset label{font-weight:700;margin-top:6px}
+.sideset select{width:100%;min-height:52px;padding:10px 14px;border-radius:14px;border:2.5px solid var(--dim);background:var(--bg);color:var(--ink);font:400 1.1rem/1.3 "Atkinson Hyperlegible",sans-serif}
+.swit{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:52px;padding:6px 2px;border:0;background:none;font-weight:700;text-align:left;cursor:pointer}
+.swit i{flex:none;position:relative;width:54px;height:32px;border-radius:999px;border:3px solid var(--dim);background:var(--bg);transition:background .15s,border-color .15s}
+.swit i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--dim);transition:transform .15s,background .15s}
+.swit[aria-checked=true] i{background:var(--redbg);border-color:var(--redbg)}
+.swit[aria-checked=true] i::after{transform:translateX(22px);background:#fff}
 .days{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:10px}
+button.dayrow{width:100%;text-align:left;cursor:pointer}
 .dayrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:60px;padding:10px 18px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);text-decoration:none;font-weight:700;transition:transform .15s,border-color .15s,box-shadow .25s}
 .dayrow.on{border-color:var(--redbg)}
 .dname{grid-column:1}
@@ -269,7 +318,7 @@ h1:focus,h2:focus{outline:none}
 .cities{margin-bottom:22px}
 .quick{margin:0 0 18px}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:480px;margin:0 0 8px}
-.monthbar h2{margin:0;font-size:1.35rem;text-align:center;flex:1}
+.monthbar h3{margin:0;font-size:1.35rem;text-align:center;flex:1}
 .mbtn{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:3px solid transparent;background:var(--card);color:var(--ink);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .25s}
 .mbtn:disabled{opacity:.35;cursor:default}
 .cal{width:100%;max-width:480px;border-collapse:separate;border-spacing:4px;table-layout:fixed;margin:0 0 6px}
@@ -303,7 +352,7 @@ h1:focus,h2:focus{outline:none}
 
 /* buttons glow like red neon under the pointer, and while pressed on a phone */
 :root{--neon:#ff2d55;--neon-glow:0 0 0 1px #ff2d55,0 0 4px 1px rgba(255,45,85,.9),0 0 14px 3px rgba(255,45,85,.55),0 0 36px 8px rgba(255,45,85,.28),inset 0 0 10px 1px rgba(255,45,85,.4)}
-.ans button,.chip,.modes button,.btn,.feel,.pick label{transition:transform .15s,border-color .15s,box-shadow .25s,color .15s}
+.ans button,.chip,.modes button,.btn,.feel,.pick label,.side nav a{transition:transform .15s,border-color .15s,box-shadow .25s,color .15s}
 @media (hover:hover){
   .ans button:hover,.chip:hover,.modes button:hover,.btn:hover,.pick label:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}
   .btn:not(.gold):hover{color:var(--neon)}

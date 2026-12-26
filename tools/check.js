@@ -5,7 +5,9 @@
    forecast, cold with snow, heavy rain, and no forecast at all. Every day is also planned with food where they're
    staying, for every combination of meals, and each meal is switched on or off on the planned day. No walk may be
    longer than an hour and a half in one go, with the ways before and after it, and something longer needs a café that's
-   open for a break in the middle. The translator gets checked too: its dictionary, its big files against their list, a few
+   open for a break in the middle. Whoever is back where they're staying in the afternoon or evening stays there. Every kind
+   of trip (TRIP) gets full days that suit it, and the things to do on the way (needs.js) are open and fit between the
+   stops. The translator gets checked too: its dictionary, its big files against their list, a few
    signs and dishes, and that everything it needs offline is in sw.js. Exits with an error if anything is wrong. */
 const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
@@ -13,9 +15,11 @@ require(path.join(dir, "plans.js"));
 require(path.join(dir, "live.js"));
 require(path.join(dir, "forecast.js"));
 require(path.join(dir, "weather.js"));
+require(path.join(dir, "help.js"));
+require(path.join(dir, "needs.js"));
 // the free times for escape rooms; the check plans with them as if they were fresh
 global.SLOTS = JSON.parse(require("fs").readFileSync(path.join(dir, "slots.json"), "utf8"));
-const P = require(path.join(dir, "planner.js"));
+const P = require(path.join(dir, "planner.js")), E = require(path.join(dir, "errands.js"));
 
 const CITIES = window.CITIES || {};
 const TAGS = ["art", "oldmasters", "conceptual", "design", "clever", "mystery", "story", "playful"];
@@ -109,7 +113,14 @@ for (const p of ALL) {
   }
   if ([].concat(p.kind || []).some(x => ["walk", "wander", "nature"].includes(x)) && !p.onFoot) problems.push(`${w}: a walk needs onFoot, how many minutes it takes on foot`);
   for (const [from, rt] of Object.entries(p.routes || {})) if (!(rt.mins > 0) || rt.mins > W.usual) problems.push(`${w} route from ${from}: needs mins, ${W.usual} at most`);
+  // for the trip, the quiz at the very beginning
+  if (p.cost !== undefined && p.cost !== 3) problems.push(`${w}: cost is 3 for a place that costs a lot, or left out`);
+  if (p.age !== undefined && !(p.age > 0 && p.age <= 18)) problems.push(`${w}: age is the youngest who may come`);
+  ["two", "small", "cat"].forEach(k => { if (p[k] !== undefined && p[k] !== true) problems.push(`${w}: ${k} is true or left out`); });
+  if (p.bus !== undefined && !(typeof p.bus === "string" && p.drive >= 10)) problems.push(`${w}: bus is the line on how to get there without a car, for a place out of town`);
+  style(w, p.bus); style(w, p.short);
   if (!C.home && p.maps && !(Array.isArray(p.ll) && p.ll.length === 2 && Math.abs(p.ll[0] - 48.14) < 0.15 && Math.abs(p.ll[1] - 11.57) < 0.25)) problems.push(`${w}: needs ll, [latitude, longitude] in Munich, to know how long the way there takes on foot`);
+  if (C.home && p.maps && !(Array.isArray(p.ll) && p.ll[0] > 45.5 && p.ll[0] < 45.95 && p.ll[1] > 6.8 && p.ll[1] < 7.95)) problems.push(`${w}: needs ll, [latitude, longitude] in the Aosta valley, to find the closest pharmacy`);
   for (const [sl, t] of Object.entries(p.notFor || {})) { if (!C.slots.some(x => x.id === sl) || p.slots.includes(sl)) problems.push(`${w} notFor: ${sl} has to be a part of the day it doesn't come up in`); style(w, t); }
   (p.facts || []).forEach((f, i) => {
     if (typeof f === "string") return style(w, f);
@@ -172,6 +183,7 @@ for (const [k, c] of Object.entries(CITIES)) {
   if (meals.length && !c.where) problems.push(`${w}: needs where, like "at the flat", to talk about the food there`);
   style(w, c.where);
   c.slots.forEach(sl => {
+    if (sl.after !== undefined && !meals.includes(sl.after)) problems.push(`${w} slot ${sl.id}: after has to be a meal`);
     if (sl.kitchen && (!sl.meal || !sl.until)) problems.push(`${w} slot ${sl.id}: kitchen needs a meal and until`);
     if (sl.meal && (c.places || []).some(o => o.eats && o.slots.includes(sl.id)) && !(c.places || []).some(o => o.home && c.slots.some(x => x.meal === sl.meal && o.slots.includes(x.id)))) problems.push(`${w} slot ${sl.id}: nothing at home for ${sl.meal}`);
   });
@@ -181,6 +193,7 @@ for (const [k, c] of Object.entries(CITIES)) {
     [q.q, ...q.a.map(x => x.t)].forEach(t => style(qw, t)); when(q, qw); q.a.forEach((x, j) => when(x, `${qw} answer ${j + 1}`));
     if (q.a.filter(x => !x.dates && !x.not && !x.needs && !x.food).length < 2 || q.a.filter(x => !x.dates && !x.not && !x.needs && !x.eatOut).length < 2) problems.push(`${qw}: needs at least two answers that show every day, with and without food`);
     foodRule(qw, q, meals); q.a.forEach((x, j) => { foodRule(`${qw} answer ${j + 1}`, x, meals); altRule(`${qw} answer ${j + 1}`, x, meals, "t"); });
+    if (q.trip !== undefined && !Object.entries(q.trip).every(([k, v]) => { const t = TRIP.find(x => x.id === k); return t && [].concat(v).every(y => t.a.some(z => z.v === y)); })) problems.push(`${qw}: trip needs answers from TRIP`);
     if (q.pos !== undefined && !Number.isFinite(q.pos)) problems.push(`${qw}: pos must be a number, like 5.5 for between the sixth and the seventh`);
     if (q.slot !== undefined && !(c.slots.find(x => x.id === q.slot) || {}).until) problems.push(`${qw}: slot has to be one of the city's slots with an until`);
     q.a.forEach((x, j) => [].concat(x.needs || []).forEach(id => { if (!lib.has(id)) problems.push(`${qw} answer ${j + 1}: needs ${id}, which isn't one of its places`); }));
@@ -202,6 +215,35 @@ for (const [k, c] of Object.entries(CITIES)) {
       if (bk.at && !/^\d{2}:\d{2}$/.test(bk.at)) problems.push(`${w} bookings ${d} ${id}: at must be a time like 20:15`);
       style(`${w} bookings ${d}`, bk.note);
     }
+  }
+}
+// the trip, "How it works", and the things to do on the way
+TRIP.forEach(q => {
+  const w = `plans.js TRIP ${q.id}`;
+  style(w, q.q); q.a.forEach(a => { style(w, a.t); style(w, a.s); if (a.v === undefined || !a.t) problems.push(`${w}: an answer needs v and t`); });
+  Object.entries(q.when || {}).forEach(([k, v]) => { if (!TRIP.some(x => x.id === k && v.every(y => x.a.some(z => z.v === y)))) problems.push(`${w}: when needs answers to another question`); });
+});
+HELP.forEach(x => { style("help.js", x.h); x.t.forEach(t => { style(`help.js ${x.h}`, t); (t.match(/\{\w+\}/g) || []).forEach(m => { if (!["{sign}", "{bag}", "{eye}", "{menu}"].includes(m)) problems.push(`help.js ${x.h}: ${m} isn't one of the little pictures`); }); }); });
+{
+  const N = window.NEEDS, kinds = new Set(N.kinds.map(k => k.id)), seen = new Set(), RULE = /^(always|((mon|tue|wed|thu|fri|sat|sun)(-(mon|tue|wed|thu|fri|sat|sun))?|holiday|\d{2}-\d{2}|\d{4}-\d{2}-\d{2}) (closed|\d{2}:\d{2}-\d{2}:\d{2}( \d{2}:\d{2}-\d{2}:\d{2})*))$/;
+  if (!isDate(N.checked)) problems.push("needs.js: checked must be a date");
+  N.kinds.forEach(k => { const w = `needs.js ${k.id}`; [k.t, k.a].forEach(t => style(w, t)); if (!(k.stay > 0) || !k.search || !Array.isArray(k.words)) problems.push(`${w}: needs stay, search and words`); });
+  const open = (w, r) => { if (r !== undefined) r.split(";").forEach(x => { if (!RULE.test(x.trim())) problems.push(`${w}: "${x.trim()}" isn't a rule for opening hours`); }); };
+  for (const [k, c] of Object.entries(N.cities)) {
+    if (!CITIES[k]) problems.push(`needs.js: ${k} isn't a city`);
+    c.places.forEach(p => {
+      const w = `needs.js ${p.id}`;
+      if (seen.has(p.id)) problems.push(`${w}: the same id is used twice`); seen.add(p.id);
+      if (!kinds.has(p.kind) || !p.name || !p.where || !p.maps || !Array.isArray(p.ll)) problems.push(`${w}: needs kind, name, where, ll and maps`);
+      if (Array.isArray(p.ll) && E.dist(p.ll, CITIES[k].ll) > 45000) problems.push(`${w}: is too far from ${CITIES[k].name}`);
+      open(w, p.open); if (p.ask) p.ask.split(";").forEach(d => { if (!isDay(d.trim())) problems.push(`${w}: ask is a list of dates`); });
+      [p.name, p.where, p.t].forEach(t => style(w, t));
+    });
+    Object.entries(c.usual || {}).forEach(([x, r]) => open(`needs.js ${k} usual ${x}`, r));
+    (c.home || []).forEach(id => { if (!c.places.some(p => p.id === id)) problems.push(`needs.js ${k} home: ${id} isn't one of its places`); });
+    Object.values(c.links || {}).forEach(l => { style(`needs.js ${k}`, l.t); if (!/^https:/.test(l.href)) problems.push(`needs.js ${k}: a link needs https`); });
+    Object.values(c.none || {}).forEach(t => style(`needs.js ${k}`, t));
+    (c.holidays || []).forEach(d => { if (!isDay(d)) problems.push(`needs.js ${k} holidays: ${d} isn't a date`); });
   }
 }
 // forecast.js: a time, and for every spot whole numbers for each day
@@ -307,11 +349,11 @@ for (const [k, date, n, wname, W] of runs) {
     });
   }
 }
+const subsets = a => a.reduce((r, x) => r.concat(r.map(y => y.concat(x))), [[]]);
 // food where they're staying: every combination of meals on every sampled day, in the usual weather. No meal out where
 // there's food, no meal at home without it, a word about every lunch, and a meal can be switched on and off afterwards
 {
   window.WEATHER = WEATHERS[0][1];
-  const subsets = a => a.reduce((r, x) => r.concat(r.map(y => y.concat(x))), [[]]);
   let count = 0, stretch = 0;
   // the longest stretch on foot of a day in "Walking": the ways, and the walks they lead to, until they sit down again
   const longest = (p, d) => {
@@ -340,6 +382,7 @@ for (const [k, date, n, wname, W] of runs) {
         if (prev && t < P.mins(prev.option.at[prev.slot]) + (prev.option.stay || 120)) bad.add(`${how}: stops overlap`);
         if (defs[x.slot].until && t > P.mins(defs[x.slot].until)) bad.add(`${how}: ${o.name} at ${o.at[x.slot]} is too late for ${x.slot}`);
         if (meal === "dinner" && P.has(p, "dinner") && !o.home && !lines[x.slot]) bad.add(`${how}: no word about dinner on ${o.name}`);
+        if (!o.home && !defs[x.slot].again && P.settled(p, d, i)) bad.add(`${how}: back home, and then out again to ${o.name}`);
       });
       if (lunchSlot && P.has(p, lunchSlot.meal) && !d.some(x => x.slot === lunchSlot.id) && !Object.values(lines).some(x => x.meal === lunchSlot.meal)) bad.add(`${how}: no word about lunch`);
     };
@@ -359,6 +402,31 @@ for (const [k, date, n, wname, W] of runs) {
     bad.forEach(x => problems.push(`${w}: ${x}`));
   }
   console.log(`${count} days planned with food where they're staying, never more than ${stretch} minutes on foot in one go`);
+}
+// every kind of trip: full days that suit it. And what they need to do on the way: open then, and between two stops
+{
+  window.WEATHER = WEATHERS[0][1];
+  const trips = []; for (const n of [1, 2, 4, 6]) for (const kids of n > 1 ? ["", "big", "small"] : [""]) for (const money of [1, 2, 3]) for (const car of [true, false]) for (const walk of [1, 2, 3]) trips.push({n, kids, money, car, walk, cat: rnd() < 0.5});
+  let count = 0, placed = 0, asked = 0; const bad = new Set();
+  for (const [k, date] of samples) for (let i = 0; i < 12; i++) {
+    const trip = trips[Math.floor(rnd() * trips.length)], food = subsets(P.meals(P.day(CITIES, k, date)))[Math.floor(rnd() * 4)] || [], plan = {...P.day(CITIES, k, date), trip, food};
+    plan.auto = P.auto(plan);
+    const w = `${k} ${date} for ${JSON.stringify(trip)}`, ask = P.asks(plan), picks = plan.questions.map((q, qi) => { if (plan.auto[qi] != null) return plan.auto[qi]; if (!ask.includes(qi)) return null; const ok = P.answers(plan, q); if (ok.length < 2) bad.add(`${w}: "${q.q}" has only ${ok.length} answers`); return ok.length ? ok[Math.floor(rnd() * ok.length)] : null; });
+    const d = P.best(plan, picks), full = P.prepare(plan).slots.filter(x => !x.kitchen).length; count++;
+    if (d.filter(x => !plan.slots.find(s => s.id === x.slot).kitchen).length !== full || full < CITIES[k].slots.filter(s => !s.kitchen && P.onDate(s, date)).length - 1) { bad.add(`${w}: not a full day`); continue; }
+    d.forEach(x => { if (!x.option.booked && !P.suits(x.option, plan)) bad.add(`${w}: ${x.option.name} doesn't suit it`); if ((x.option.onFoot || 0) > P.walks(plan).most) bad.add(`${w}: ${x.option.name} is too long a walk`); });
+    const stops = d.map(x => { const a = P.mins(x.option.at[x.slot]); return {id: x.option.id, a, b: a + (x.option.stay || 120), ll: x.option.home ? null : x.option.ll, home: !!x.option.home, drive: x.option.drive, settled: P.settles(plan.slots.find(s => s.id === x.slot), x.option)}; });
+    window.NEEDS.kinds.forEach(kind => {
+      asked++;
+      const hit = E.find(plan, kind.id, stops, {by: trip.car ? "car" : "transit", way: 25})[0]; if (!hit) return;
+      placed++;
+      if (stops.some(s => hit.at < s.b && hit.at + hit.stay > s.a)) bad.add(`${w}: ${hit.place.id} at ${P.hhmm(hit.at)} is in the middle of a stop`);
+      if (!hit.ask && !hit.unknown && !E.fits(plan, hit.place, hit.at, hit.stay)) bad.add(`${w}: ${hit.place.id} is closed at ${P.hhmm(hit.at)}`);
+      const i = stops.findIndex(s => s.settled); if (i >= 0 && hit.at > stops[i].a) bad.add(`${w}: ${hit.place.id} after they're back home`);
+    });
+  }
+  [...bad].slice(0, 40).forEach(x => problems.push(x));
+  console.log(`${count} days for ${trips.length} kinds of trips, and ${placed} of ${asked} things to do fit in`);
 }
 // the translator: translate.js and the folder translate
 {
@@ -401,6 +469,8 @@ for (const [k, date, n, wname, W] of runs) {
   const sw = fs.readFileSync(path.join(dir, "sw.js"), "utf8"), files = [...sw.split("const FILES")[1].split("];")[0].matchAll(/"\.\/([^"]+)"/g)].map(m => m[1]);
   files.forEach(f => { if (!fs.existsSync(path.join(dir, f))) problems.push(`sw.js: ${f} doesn't exist`); });
   fs.readdirSync(T).filter(f => /\.(js|mjs|txt)$/.test(f)).concat("../translate.js").forEach(f => { const x = f === "../translate.js" ? "translate.js" : "translate/" + f; if (!files.includes(x)) problems.push(`sw.js: ${x} is missing in FILES`); });
+  const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+  [...html.matchAll(/<script src="([^"]+)"/g)].forEach(m => { if (!files.includes(m[1])) problems.push(`sw.js: ${m[1]} is missing in FILES`); });
   if (files.some(f => f.includes("translate/pack/"))) problems.push("sw.js: the big files in translate/pack stay out of FILES");
   console.log(`the translator knows ${n} signs and dishes by heart, and its files are ${Math.round(listed.reduce((s, f) => s + f.size, 0) / 1e6)} MB`);
 }

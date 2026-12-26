@@ -1,7 +1,7 @@
 /* Sound and vibration for Bubutchki's Day Planner. Every sound is made in the browser, except his purr: that
    is a real cat's, the same recording as in Bubutchki's Kitchen (purr.mp3). Vibration works on Android phones. iPhones don't let websites vibrate, but Safari plays a
-   light tap when a switch is flipped, so the planner uses a hidden switch for that. The bell button in
-   the header turns both off and on, and the phone remembers the choice. */
+   light tap when a switch is flipped, so the planner uses a hidden switch for that. The switch in
+   the menu turns both off and on, and the phone remembers the choice. */
 (() => {
 const KEY = "bubutchki-day-planner-feel";
 let on = true;

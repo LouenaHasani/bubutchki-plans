@@ -57,9 +57,7 @@ async function getReady(langs, on) {
 /* ---------- the page ---------- */
 function show(app) {
   A = app; open = true; clearTimeout(rest);
-  A.hero("What does it say?", A.claude ? "Take a photo of a menu, a sign or a notice, and Claude puts it into English." : "Point the camera at a menu, a sign or a notice, and Bubutchki puts it into English.");
-  document.querySelector(".hero").classList.add("small");
-  A.view.setAttribute("aria-live", "off");
+  A.hero("What does it say?", A.claude ? "Take a photo of a menu, a sign or a notice, and Claude puts it into English." : "Point the camera at a menu, a sign or a notice, and Bubutchki puts it into English.", true);
   if (A.claude) return claudePage();
   A.view.innerHTML = `<section class="wrap say" id="say">
     <div id="sayready"></div>
@@ -76,7 +74,7 @@ function show(app) {
       <div id="saymore"></div>
     </div>
     <input type="file" id="sayfile1" accept="image/*" capture="environment" hidden tabindex="-1"><input type="file" id="sayfile2" accept="image/*" hidden tabindex="-1">
-    <div class="row"><a class="btn" href="#">${A.back}</a></div></section>`;
+    <div class="row"><a class="btn" href="${A.home}">${A.esc(A.back)}</a></div></section>`;
   $("saycam").addEventListener("click", () => { A.F.tap(); camera(); });
   $("sayshot").addEventListener("click", () => { A.F.tap(); $("sayfile1").click(); });
   $("saypick").addEventListener("click", () => { A.F.tap(); $("sayfile2").click(); });
@@ -86,8 +84,6 @@ function show(app) {
 function hide() {
   if (!open) return;
   open = false; cameraOff(); hush();
-  document.querySelector(".hero").classList.remove("small");
-  if (A) A.view.setAttribute("aria-live", "polite");
   clearTimeout(rest); rest = setTimeout(() => { if (!open) stopWorker(); }, 45000);
 }
 
@@ -446,7 +442,7 @@ async function claudePage() {
     <div id="saychat" hidden><h2>Ask about it</h2><ol class="talk" id="saytalk" role="list" aria-live="polite"></ol>
       <form class="find" id="sayform"><label class="modehead" for="sayq">What would you like to know?</label><div class="findrow"><input id="sayq" type="text" placeholder="Like what's in it" autocomplete="off" enterkeyhint="send"><button type="submit" class="btn gold" id="saysend">Ask</button></div></form></div>
     <input type="file" id="sayfile1" accept="image/*" capture="environment" hidden tabindex="-1"><input type="file" id="sayfile2" accept="image/*" hidden tabindex="-1">
-    <div class="row"><a class="btn" href="#">${A.back}</a></div></section>`;
+    <div class="row"><a class="btn" href="${A.home}">${A.esc(A.back)}</a></div></section>`;
   $("sayshot").addEventListener("click", () => { A.F.tap(); $("sayfile1").click(); });
   $("saypick").addEventListener("click", () => { A.F.tap(); $("sayfile2").click(); });
   ["sayfile1", "sayfile2"].forEach(id => $(id).addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) toClaude(f); }));

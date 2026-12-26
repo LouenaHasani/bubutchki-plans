@@ -20,6 +20,8 @@
   function hhmm(m) { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
   function many(x) { return x == null ? [] : [].concat(x); }
   function copy(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
+  // a text in the language of the app (lang.js), or in English without it
+  function T(s, v) { return root.T ? root.T(s, v) : v ? s.replace(/\{(\w+)\}/g, function (m, k) { return v[k] == null ? m : v[k]; }) : s; }
   var weekdays = {};
   function weekday(date) { return weekdays[date] || (weekdays[date] = DAYS[new Date(date + "T12:00:00").getDay()]); }
 
@@ -46,12 +48,43 @@
   // Does a question, an answer or a line on a card fit the food they have? eatOut: "dinner" only comes up without food
   // for dinner, food: "dinner" only with it.
   function foodOk(x, plan) { return !(x.eatOut && has(plan, x.eatOut)) && !(x.food && !has(plan, x.food)); }
+  // Does a question make sense for this trip? One with trip: {money: 1} isn't asked when the trip already answers it.
+  function tripOk(q, plan) { var g = plan.trip, x = q.trip; return !g || !x || !Object.keys(x).every(function (k) { return many(x[k]).indexOf(g[k]) >= 0; }); }
   // A text in its version for someone with food: alt: {food: "lunch", t: "..."} on an answer, or a pitch on a place.
   function say(x, plan, key) { var k = key || "t"; return x.alt && x.alt[k] && has(plan, x.alt.food) ? x.alt[k] : x[k]; }
 
+  /* the trip, from the quiz at the very beginning (trip.js): plan.trip = {n: how many people, kids: "" or "small" (under 6)
+     or "big" (6 to 13), money: 1 (watching it) to 3, car: true or false, walk: 1 (as little as possible) to 3, cat: true or
+     false}. suits says if a place fits it: cost 3 is out when they watch the money, age is the youngest who may come, two is
+     for places that take at least two, small is too small for five or more, cat only makes sense with a cat along, and
+     without a car a place out of town needs a bus. Without a trip, everything fits. */
+  function suits(o, plan) {
+    var g = plan.trip;
+    if (!g) return true;
+    if (o.cost >= 3 && g.money === 1) return false;
+    if (o.age && g.kids && o.age > (g.kids === "small" ? 3 : 8)) return false;
+    if (o.two && g.n < 2) return false;
+    if (o.small && g.n > 4) return false;
+    if (o.cat && !g.cat) return false;
+    return g.car !== false || !((o.drive || 0) >= 10) || !!o.bus;
+  }
+  // what the trip adds to the points of his answers
+  function tripTags(g) {
+    var t = {};
+    function add(o) { for (var k in o) t[k] = (t[k] || 0) + o[k]; }
+    if (!g) return t;
+    if (g.money === 1) add({value: 2, treat: -2}); else if (g.money === 3) add({treat: 1});
+    if (g.kids) add({playful: 2, sled: 1, carriage: 1, castle: 1, games: 1});
+    if (g.n > 4) add({sharing: 1, lively: 1});
+    return t;
+  }
+
   /* walking: walks stay short (WALKS in plans.js). most: the most minutes on foot in one go, usual: a walk with the way
-     to or from it, way: the longest way between two stops. */
-  function walks() { return root.WALKS || {most: 90, usual: 60, way: 45}; }
+     to or from it, way: the longest way between two stops. Whoever wants to walk less (the trip) gets shorter ones. */
+  function walks(plan) {
+    var w = root.WALKS || {most: 90, usual: 60, way: 45}, less = plan && plan.trip && plan.trip.walk;
+    return less === 1 ? {most: 30, usual: 25, way: 15} : less === 2 ? {most: 45, usual: 45, way: 25} : w;
+  }
   // How long the way between two places takes on foot, in minutes, at an easy pace. null if nobody knows where they are (ll).
   function wayOnFoot(a, b) {
     if (!a || !b || !a.ll || !b.ll) return null;
@@ -60,8 +93,8 @@
     return Math.round(Math.sqrt(x * x + y * y) * 6371000 * 1.3 / 70 / 5) * 5;
   }
   // Is a way of so many minutes fine on foot, with the walk right before or after it (beside)?
-  function footOk(way, beside) {
-    var w = walks(), all = way + (beside || 0);
+  function footOk(way, beside, plan) {
+    var w = walks(plan), all = way + (beside || 0);
     return way <= w.way && all <= w.most && (all <= w.usual || way <= 15);
   }
   /* "Walking" as the way of getting around: how each stop of a day is really reached. A stop out of town is by car, and
@@ -80,7 +113,7 @@
       for (var j = 1; j < n; j++) {
         // a loop starts and ends at the stop before it
         var from = loop(j - 1) ? o(j - 2) : o(j - 1), w = loop(j) ? 0 : wayOnFoot(from, o(j));
-        if (w != null && !footOk(w, foot(j - 1) + foot(j))) out[j] = {by: !raw.modes || raw.modes.indexOf("transit") >= 0 ? "transit" : "car", why: "long", mins: w};
+        if (w != null && !footOk(w, foot(j - 1) + foot(j), raw)) out[j] = {by: !raw.modes || raw.modes.indexOf("transit") >= 0 ? "transit" : "car", why: "long", mins: w};
       }
       return {stops: out, back: back};
     }
@@ -88,11 +121,11 @@
       if (o(a).home) continue;
       var b = a, trip = null, long = false;
       while (b + 1 < n && !o(b + 1).home) b++;
-      long = !footOk(h.walk + (o(a).afoot || 0), foot(a)) || !footOk(h.up + (o(b).afoot || 0), foot(b));
+      long = !footOk(h.walk + (o(a).afoot || 0), foot(a), raw) || !footOk(h.up + (o(b).afoot || 0), foot(b), raw);
       for (var i = a; i <= b; i++) {
         if (far(i)) { trip = trip || o(i); out[i] = {by: "car", why: "far"}; }
         else if (i > a && far(i - 1)) out[i] = {by: "car"};
-        else if (i > a && !footOk(Math.max(o(i).afoot || 0, o(i - 1).afoot || 0, 10), foot(i) + foot(i - 1))) { long = true; out[i] = {by: "car", why: "long"}; }
+        else if (i > a && !footOk(Math.max(o(i).afoot || 0, o(i - 1).afoot || 0, 10), foot(i) + foot(i - 1), raw)) { long = true; out[i] = {by: "car", why: "long"}; }
       }
       if (trip || long) {
         // with the car along, nobody walks to or from a place outside the old town
@@ -113,7 +146,7 @@
     if (w.snow >= 1 && w.snow >= w.rain) return "snow";
     return w.rain >= 1 ? "rain" : w.sun >= 0.5 ? "clear" : "cloud";
   }
-  function spotName(plan, id) { return ((plan.spots || {})[id] || {}).name || "the mountains"; }
+  function spotName(plan, id) { return T(((plan.spots || {})[id] || {}).name || "the mountains"); }
   function deg(n) { return (n < 0 ? "\u2212" + -n : String(n)) + "\u00b0"; }
   /* Does the weather fit what a place needs that day (weather: {...} in plans.js)? null if it does, or the reason
      why not. plan.sky is what he sees outside, if he answered that today, and counts more than the forecast.
@@ -121,16 +154,17 @@
      sure: only say no when the forecast says no, for a day that is already planned. */
   function weatherNo(n, plan, sure) {
     if (!n || !plan.date || plan.past) return null;
-    var w = wx(n.at, plan.date), at = spotName(plan, n.at), s = plan.sky || sky(w), what = n.what || "this";
-    if (n.clear && s && s !== "clear") return (s === "cloud" ? "It's cloudy in " + at : (s === "snow" ? "Snow" : "Rain") + " is forecast in " + at) + ", so there's no view.";
-    if (!w) return sure || !(n.cold != null || n.snow || (n.clear && !s)) ? null : "There's no forecast for that day yet.";
-    if (n.cold != null && w.hi > n.cold) return "It gets up to " + deg(w.hi) + " in " + at + ", too mild for " + what + ".";
-    if (n.warm != null && w.hi < n.warm) return "It only gets up to " + deg(w.hi) + " in " + at + ", too cold for " + what + ".";
-    if (n.snow && w.ground != null && w.ground + w.snow < n.snow) return "There isn't enough snow in " + at + " for " + what + ".";
-    if (n.rain != null && w.rain > n.rain) return "Rain is forecast in " + at + ".";
-    if (n.dry && (w.rain >= 1 || w.snow >= 1 || plan.sky === "snow")) return (w.snow >= 1 || plan.sky === "snow" ? "Snow" : "Rain") + " is forecast in " + at + ".";
-    if (n.wind != null && w.gust > n.wind) return "Strong wind is forecast in " + at + (/^the /.test(what) ? ", so " + what + " may not run." : ", too windy for " + what + ".");
-    if (n.frost && w.lo > 0 && w.snow < 1) return "It isn't freezing in " + at + ".";
+    var w = wx(n.at, plan.date), s = plan.sky || sky(w), lift = /^the /.test(n.what || ""), v = {place: spotName(plan, n.at), what: T(n.what || "this"), t: w ? deg(w.hi) : ""};
+    var white = !!w && (w.snow >= 1 || plan.sky === "snow");
+    if (n.clear && s && s !== "clear") return T(s === "cloud" ? "It's cloudy in {place}, so there's no view." : s === "snow" ? "Snow is forecast in {place}, so there's no view." : "Rain is forecast in {place}, so there's no view.", v);
+    if (!w) return sure || !(n.cold != null || n.snow || (n.clear && !s)) ? null : T("There's no forecast for that day yet.");
+    if (n.cold != null && w.hi > n.cold) return T("It gets up to {t} in {place}, too mild for {what}.", v);
+    if (n.warm != null && w.hi < n.warm) return T("It only gets up to {t} in {place}, too cold for {what}.", v);
+    if (n.snow && w.ground != null && w.ground + w.snow < n.snow) return T("There isn't enough snow in {place} for {what}.", v);
+    if (n.rain != null && w.rain > n.rain) return T("Rain is forecast in {place}.", v);
+    if (n.dry && (w.rain >= 1 || white)) return T(white ? "Snow is forecast in {place}." : "Rain is forecast in {place}.", v);
+    if (n.wind != null && w.gust > n.wind) return T(lift ? "Strong wind is forecast in {place}, so {what} may not run." : "Strong wind is forecast in {place}, too windy for {what}.", v);
+    if (n.frost && w.lo > 0 && w.snow < 1) return T("It isn't freezing in {place}.", v);
     return null;
   }
 
@@ -198,22 +232,26 @@
   // a meal they have food for, unless it's booked or he looks for one himself (plan.wide, for the search).
   function prepare(plan) {
     if (plan._ready) return plan;
-    var meal = {};
-    plan.slots.forEach(function (s) { meal[s.id] = s.meal; });
+    var meal = {}, after = {};
+    plan.slots.forEach(function (s) { meal[s.id] = s.meal; after[s.id] = s.after; });
     var places = plan.options || root.PLACES || [], book = plan.bookings || {}, skip = plan.skip || [], free = plan.times || {}, opts = [], weathered = [];
     places.forEach(function (o) {
       if (skip.indexOf(o.id) >= 0) return;
-      if ((o.onFoot || 0) > walks().most) return;   // too long a walk
+      var b = book[o.id];
+      if ((o.onFoot || 0) > walks(plan).most) return;   // too long a walk
+      if (!b && !suits(o, plan)) return;   // not for this trip
       if (plan.date && closure(o.id, plan.date)) return;
       var shows = plan.date ? showsOn(o.id, plan.date) : [];
       if (o.needsShow && !shows.length) return;
-      var b = book[o.id], at = {}, times = {}, slots = [];
+      var at = {}, times = {}, slots = [];
       // a place that has to have a free slot only comes up at the times that were still free at the last check
       var open = o.needsFree && !b ? freeOn(o.id, plan.date) || [] : null;
       o.slots.forEach(function (s) {
         if (b && b.slot && b.slot !== s) return;
         if (o.eats && !b && !plan.wide && has(plan, meal[s])) return;
         if (o.kitchen && !has(plan, meal[s])) return;
+        // after a dinner at home nobody goes out again (after on a slot)
+        if (after[s] && has(plan, after[s]) && !o.home && !b && !plan.wide) return;
         // a booking fixes the time; otherwise the day's free start times, if they were checked, or the usual ones
         var ok = many(b && b.at ? b.at : (free[o.id] && free[o.id][s]) || o.at[s]).filter(function (t) { return goes(o, plan.date, t) && (!open || open.indexOf(t) >= 0); });
         if (ok.length) { slots.push(s); at[s] = ok[0]; times[s] = ok; }
@@ -232,14 +270,14 @@
     return out;
   }
 
-  // The points per tag: what you already know you like (taste), plus every answer. An answer about a meal out doesn't
+  // The points per tag: what you already know you like (taste), what the trip adds, plus every answer. An answer about a meal out doesn't
   // count any more once they have food for that meal.
   function tally(plan, picks) {
-    var t = {}, base = plan.taste || {};
-    for (var k in base) t[k] = base[k];
+    var t = tripTags(plan.trip), base = plan.taste || {};
+    for (var k in base) t[k] = (t[k] || 0) + base[k];
     picks.forEach(function (ai, qi) {
       var q = plan.questions[qi], a = q && q.a[ai];
-      if (!a || !foodOk(q, plan) || !foodOk(a, plan)) return;
+      if (!a || !foodOk(q, plan) || !foodOk(a, plan) || !tripOk(q, plan)) return;
       for (var k in a.tags) t[k] = (t[k] || 0) + a.tags[k];
     });
     return t;
@@ -341,7 +379,7 @@
   function asks(plan) {
     var qs = plan.questions, pos = function (i) { return qs[i].pos == null ? i : qs[i].pos; }, from = floorOf(plan, plan.at);
     return qs.map(function (q, i) { return i; }).filter(function (i) {
-      return !(plan.auto && plan.auto[i] != null) && foodOk(qs[i], plan) && !(plan.at != null && qs[i].slot && tooLate(plan, qs[i].slot, from));
+      return !(plan.auto && plan.auto[i] != null) && foodOk(qs[i], plan) && tripOk(qs[i], plan) && !(plan.at != null && qs[i].slot && tooLate(plan, qs[i].slot, from));
     }).sort(function (a, b) { return pos(a) - pos(b); });
   }
   // Questions the forecast can answer: the one about the sky (sky: a spot), as {question: answer}. The app only
@@ -394,6 +432,15 @@
     return top;
   }
 
+  /* Whoever goes back to where they're staying in the afternoon or the evening stays there: nothing out comes after it.
+     A morning, a brunch or a lunch at home doesn't count, the day has only just begun. On New Year's Eve you can go out
+     again for midnight (again: true on that slot). settles: is this stop one of those? */
+  function settles(slot, o) { return !!(o && o.home && slot && !slot.kitchen && ["breakfast", "brunch", "lunch"].indexOf(slot.meal) < 0); }
+  // Is somebody back home for good before the stop with this number? day: [{slot, option}], done: ids of stops already over.
+  function settled(plan, day, i, done) {
+    return day.slice(0, i).some(function (x) { return settles(slotOf(plan, x.slot), x.option) && !(done && done.indexOf(x.option.id) >= 0); });
+  }
+
   // Tries every combination and keeps the best one.
   //   fixed:  {slot: {o, at, done}} stops that stay. at = their time (or their usual time if left out),
   //           done = already over, so its time can't move.
@@ -437,6 +484,10 @@
           start = f.done ? mins(f.at) : startAfter(plan, prev, times[i - 1], o, f.at ? [f.at] : (o.times && o.times[s]) || [o.at[s]], f.free ? opt.from : null);
         } else {
           if (o.swapOnly && !opt.swap && (o.swapOnly === true || o.swapOnly.indexOf(s) >= 0)) return;
+          // back home already, so only what's at home comes now; and nobody goes home who still has to go out again,
+          // unless it's a change of plans where they keep that stop themselves
+          if (!o.home && !plan.slots[i].again && chosen.some(function (c, k) { return settles(plan.slots[k], c) && !(fixed[slots[k]] && fixed[slots[k]].done); })) return;
+          if (!opt.swap && settles(plan.slots[i], o) && plan.slots.some(function (x, k) { return k > i && fixed[x.id] && !fixed[x.id].o.home && !x.again; })) return;
           if (opt.avoid && opt.avoid[s] === o.id) return;
           if (clash(o, chosen) || clash(o, later)) return;
           if (o.needs && !chosen.some(function (c) { return c.id === o.needs; })) return;
@@ -470,7 +521,7 @@
     picks.forEach(function (ai, qi) {
       var q = plan.questions[qi], a = q && q.a[ai], c = 0;
       // unsaid: answered by the forecast, so it isn't something he said
-      if (!a || (plan.unsaid && plan.unsaid[qi] != null) || !foodOk(q, plan) || !foodOk(a, plan)) return;
+      if (!a || (plan.unsaid && plan.unsaid[qi] != null) || !foodOk(q, plan) || !foodOk(a, plan) || !tripOk(q, plan)) return;
       if (meal && q.food !== meal && a.food !== meal) return;
       for (var k in a.tags) c += a.tags[k] * (g[k] || 0);
       if (c > 0) reasons.push({t: say(a, plan), c: c});
@@ -679,19 +730,20 @@
   /* A meal they have food for on a day when it isn't at home: a line for the stop it falls into.
        day: the stops in order, [{slot, option}].   Returns {slot: {meal, pack, t}}, pack: take it along. */
   function foodLines(raw, day) {
-    var out = {}, where = raw.where || "at home";
+    var out = {}, where = T(raw.where || "at home");
     function from(x) { return mins(x.option.at[x.slot]); }
     function to(x) { return from(x) + (x.option.stay || 120); }
     if (has(raw, "lunch") && !day.some(function (x) { return slotOf(raw, x.slot).kitchen; })) {
       var away = day.filter(function (x) { return !x.option.home; });
       // away over lunchtime; or the day only starts around then; or lunch falls between two stops
       var over = away.filter(function (x) { return from(x) <= 750 && to(x) >= 780; })[0], first = away[0], gap = away.filter(function (x) { return to(x) >= 660 && to(x) < 870; }).pop();
-      if (over) out[over.slot] = {meal: "lunch", pack: true, t: "You have food for lunch, so pack it and take it along."};
-      else if (first && from(first) > 750 && from(first) <= 900) out[first.slot] = {meal: "lunch", t: "You have food for lunch, so eat " + where + " before you go."};
-      else if (gap) out[gap.slot] = {meal: "lunch", pack: true, t: "You have food for lunch, so take it along and have it after this."};
+      if (over) out[over.slot] = {meal: "lunch", pack: true, t: T("You have food for lunch, so pack it and take it along.")};
+      else if (first && from(first) > 750 && from(first) <= 900) out[first.slot] = {meal: "lunch", t: T("You have food for lunch, so eat {where} before you go.", {where: where})};
+      else if (gap) out[gap.slot] = {meal: "lunch", pack: true, t: T("You have food for lunch, so take it along and have it after this.")};
     }
+    // an evening out with food for dinner: they eat once they're back, and stay
     if (has(raw, "dinner")) day.forEach(function (x) {
-      if (slotOf(raw, x.slot).meal === "dinner" && !x.option.home && !x.option.eats) out[x.slot] = {meal: "dinner", t: "You have food for dinner, so eat " + where + " before you go, or when you're back."};
+      if (slotOf(raw, x.slot).meal === "dinner" && !x.option.home && !x.option.eats) out[x.slot] = {meal: "dinner", t: T("You have food for dinner, so have it {where} when you're back.", {where: where})};
     });
     return out;
   }
@@ -703,11 +755,11 @@
     var o = (raw.options || root.PLACES || []).filter(function (x) { return x.id === id; })[0];
     if (!o || !raw.date) return null;
     var c = closure(id, raw.date);
-    if (c) return c.why || "It's closed that day.";
-    if (o.needsShow && !showsOn(id, raw.date).length) return "There's no exhibition on that day.";
-    if (!(raw.bookings || {})[id] && !openAt(o, raw.date, time)) return "It isn't open at " + time + " that day.";
-    if (!raw.past && (o.onFoot || 0) > walks().most) return "It's about " + Math.round(o.onFoot / 30) / 2 + " hours on foot, longer than a walk should be.";
-    if (!raw.past && slot && o.notFor && o.notFor[slot]) return o.notFor[slot];
+    if (c) return T(c.why || "It's closed that day.");
+    if (o.needsShow && !showsOn(id, raw.date).length) return T("There's no exhibition on that day.");
+    if (!(raw.bookings || {})[id] && !openAt(o, raw.date, time)) return T("It isn't open at {time} that day.", {time: time});
+    if (!raw.past && (o.onFoot || 0) > walks().most) return T("It's a longer walk than it should be.");
+    if (!raw.past && slot && o.notFor && o.notFor[slot]) return T(o.notFor[slot]);
     return weatherNo(o.weather, raw, true);
   }
 
@@ -734,8 +786,8 @@
 
   var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, goes: goes, pauseAt: pauseAt, check: check, answers: answers, asks: asks, auto: auto,
     has: has, meals: meals, foodOk: foodOk, say: say, refood: refood, foodLines: foodLines, walks: walks, wayOnFoot: wayOnFoot, footOk: footOk, onFoot: onFoot,
-    wx: wx, sky: sky, deg: deg, weatherNo: weatherNo,
-    tally: tally, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during, travel: function (raw, a, b) { return travel(prepare(raw), a, b); }};
+    wx: wx, sky: sky, deg: deg, weatherNo: weatherNo, suits: suits, tripOk: tripOk, settles: settles, settled: settled, slotOf: slotOf,
+    tally: tally, points: fit, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during, travel: function (raw, a, b) { return travel(prepare(raw), a, b); }};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
