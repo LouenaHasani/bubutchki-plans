@@ -1,5 +1,7 @@
-/* From the text to its meaning: which language it is, and what it says in English. The words come from words.js, whole
-   sentences from the translation engine (say.wasm with a language's files), which this file gets as a function. */
+/* From the text to its meaning: which language it is, and what it says in the language of the app. The words come from
+   words.js, whole sentences from the translation engine (say.wasm with a language's files), which this file gets as a function.
+   Everything goes into English first. For an app in another language it goes on from there: signs and dishes through
+   words-de.js (words-it.js, words-fr.js), the rest through the engine again, with the model from English. */
 (function (root) {
   var W = root.Words || (typeof require === "function" ? require("./words.js") : null), LANGS = ["it", "fr", "de", "en"], pieces = null;
 
@@ -70,6 +72,7 @@
   var TO = "(\\s*(?:bis|-|–|alle|a|à|et|e|und)\\s*)", HM = "([01]?\\d|2[0-4])(?:[.:]([0-5]\\d))?";
   function two(m) { return m || "00"; }
   function times(t, lang) {
+    if (lang === "en") return t;
     if (lang === "de") return t.replace(new RegExp("\\b" + HM + "(?:\\s*Uhr)?" + TO + HM + "\\s*Uhr\\b", "gi"), function (x, a, b, to, c, d) { return a + ":" + two(b) + to + c + ":" + two(d); }).replace(new RegExp("\\b" + HM + "\\s*Uhr\\b", "gi"), function (x, a, b) { return a + ":" + two(b); });
     if (lang === "fr") return t.replace(/\b([01]?\d|2[0-4])\s?[hH](?:\s?([0-5]\d))?(?![A-Za-z0-9/])/g, function (x, a, b) { return a + ":" + two(b); });
     return t.replace(new RegExp("\\b(dalle|dalle ore)\\s+" + HM + "(\\s+alle)(?: ore)?\\s+" + HM + "(?![\\d.,:]\\d|\\d)", "gi"), function (x, p, a, b, to, c, d) { return "dalle " + a + ":" + two(b) + to + " " + c + ":" + two(d); })
@@ -79,12 +82,13 @@
   function numbers(t) {
     return (t.replace(/(\d{1,2})(?:[.:](\d\d))?\s?([ap])\.?m\b\.?/gi, function (x, h, m, p) { return " " + ((+h % 12) + (/p/i.test(p) ? 12 : 0)) + ":" + two(m) + " "; }).match(/\d+/g) || []).map(Number).filter(Boolean).sort().join(" ");
   }
-  function safe(s, say) {
+  var UPTO = {en: " to ", de: " bis ", it: " alle ", fr: " à "};
+  function safe(s, say, to) {
     var o = bytes(say(s)).trim();
     if (numbers(s) === numbers(o)) return o;
     // the words between the numbers on their own
-    return s.split(/(\d[\d.,:]*(?:\s*(?:bis|-|–|alle|à|a)\s*\d[\d.,:]*)?)/).map(function (p, i) {
-      if (i % 2) return p.replace(/\s*(?:bis|alle|à|a)\s*/, " to ");
+    return s.split(/(\d[\d.,:]*(?:\s*(?:bis|-|–|alle|to|à|a)\s*\d[\d.,:]*)?)/).map(function (p, i) {
+      if (i % 2) return p.replace(/\s*(?:bis|alle|to|à|a)\s*/, UPTO[to || "en"]);
       return /[A-Za-zÀ-ÿ]{2}/.test(p) ? (/^\s/.test(p) ? " " : "") + (i ? small(bytes(say(p.trim())).trim()) : bytes(say(p.trim())).trim()).replace(/\.$/, "") + (/\s$/.test(p) ? " " : "") : p;
     }).join("");
   }
@@ -98,46 +102,69 @@
     return o;
   }
 
-  /* What does it say? say(sentence) is the engine for that language. Returns {out, about, price, same}: about is a word
-     about a dish, same means there is nothing to translate, like a name. */
+  /* from English into the language of the app. gloss: a text from words.js. onward: a sentence or a piece of one, which go
+     (the engine from English) translates. The start of a piece stays small, unless it's a German noun. */
+  var LITTLE = /^(?:mit|und|oder|auf|aus|in|im|vom|von|für|nach|ohne|an|am|zu|zum|zur|bei|bis|ab|um|über|unter|dazu|gemischt|gegrillt|gebraten|gebacken|gefüllt|hausgemacht|frisch|täglich|nur)\b/i;
+  function gloss(s, to, go) { var g = to && to !== "en" && root.Glosses && root.Glosses[to]; return !s || !g ? s : g[s] || onward(s, to, go); }
+  function onward(s, to, go, piece) {
+    if (!to || to === "en" || !go || !/[A-Za-zÀ-ÿ]{2}/.test(s)) return s;
+    var m = /^([\s,]*)([\s\S]*)$/.exec(s), o = sentences(m[2], "en").map(function (x) { return safe(calm(x.trim()), go, to); }).join(" ").replace(/\s+([,.])/g, "$1");
+    if (piece) { o = o.replace(/\.$/, ""); o = to === "de" ? (LITTLE.test(o) ? o.charAt(0).toLowerCase() + o.slice(1) : o) : small(o); }
+    return m[1] + o;
+  }
+  // English signs: the ones words.js knows
+  var ENGLISH = {};
+  function english(to) {
+    if (!ENGLISH[to]) { var all = {}; Object.keys((root.Glosses || {})[to] || {}).forEach(function (t) { if (/^[A-Z0-9]/.test(t) && !all[W.key(t)]) all[W.key(t)] = {t: t, about: ""}; }); ENGLISH[to] = {all: all, dishes: {}, styles: {}, ends: {}, words: 1}; }
+    return ENGLISH[to];
+  }
+
+  /* What does it say? say(sentence) is the engine from that language into English, to the language of the app and go the
+     engine from English into that. Returns {out, about, price, same}: about is a word about a dish, same means there is
+     nothing to translate, like a name. */
   // words that go on with what was before, and need no comma
   var GOES = /^(?:con|e|ed|al|allo|alla|ai|agli|alle|in|su|sul|di|del|della|per|dal|dalle|fino|o|od|avec|et|au|aux|à|sur|de|du|pour|jusqu|ou|mit|und|im|auf|vom|von|an|oder|bis|ab|für)(?=[\s']|$)|^all'/i;
-  function meaning(text, lang, say) {
+  var AT = {en: " at ", de: " um ", it: " alle ", fr: " à "};
+  function meaning(text, lang, say, to, go) {
+    to = to || "en";
+    if (lang === "en" && to !== "en") say = function (s) { return s; };
+    function G(s) { return gloss(s, to, go); }
+    function E(s, piece) { return onward(s, to, go, piece); }
     var t = text.trim(), price = "", tail = "", m;
     // a price or the numbers of the allergens at the end of a dish. Without a euro sign it could also be a time.
     if ((m = /^(.*[^\s\d.,€-])[\s.…]+((?:€|EUR\b)?\s?\d{1,3}(?:[.,]\d{1,2})?\s?(?:€|EUR)?)$/i.exec(t)) && (/€|eur/i.test(m[2]) || (/[.,]\d\d$/.test(m[2]) && !/\d[.:]\d\d/.test(m[1]) && !/(?:^|\s)(?:alle|dalle|delle|ore|h|fino|entro|bis|um|von|ab|vor|gegen|à|de|dès)$/i.test(m[1]))) && !/\d\s?(?:€|EUR)|(?:€|EUR)\s?\d/i.test(m[1])) { t = m[1]; price = m[2].trim(); }
     if ((m = /^(.*\S)\s*(\((?:\s*[A-Z0-9]{1,2}\s*[,.;]?)+\))$/.exec(t))) { t = m[1]; tail = " " + m[2]; }
     // a protected name of origin says nothing here, and confuses the engine
     t = t.replace(/\s+(?:D\.?O\.?P|I\.?G\.?P|A\.?O\.?P|DOCG?|STG)\b\.?(?=\s|$|,)/g, "");
-    if (!/[A-Za-zÀ-ÿ]{2}/.test(t) || lang === "en" || !W[lang]) return {out: text, about: "", price: "", same: true};
-    var D = W[lang], c = calm(t), k = W.key(c), hit = D.all[k];
-    if (hit) return {out: hit.t + tail, about: hit.about, price: price, same: false};
+    if (!/[A-Za-zÀ-ÿ]{2}/.test(t) || lang === to || !(W[lang] || lang === "en")) return {out: text, about: "", price: "", same: true};
+    var D = W[lang] || english(to), c = calm(t), k = W.key(c), hit = D.all[k];
+    if (hit) return {out: G(hit.t) + tail, about: G(hit.about), price: price, same: false};
     // a dish at the start of a longer line
     var w = c.split(/\s+/), kw = w.map(W.key), n, i;
     function rest(from) {
       var r = w.slice(from).join(" ").replace(/^[,:\s-]+/, ""), at, goes = GOES.test(r), end = D.ends[W.key(r)] || D.styles[W.key(r)];
       if (!r) return "";
-      if (end) return " " + end;
-      if ((at = /^(?:(?:alle )?ore|alle|um|à|h)?\s*(\d{1,2}[.:h]\d\d)(?:\s*(?:uhr|h))?$/i.exec(r))) return " at " + at[1];
-      return (goes ? " " : ", ") + small(say ? engine(WITH[lang] ? r.replace(WITH[lang][0], WITH[lang][1]) : r, lang, say) : r);
+      if (end) return " " + G(end);
+      if ((at = /^(?:(?:alle )?ore|alle|um|à|h)?\s*(\d{1,2}[.:h]\d\d)(?:\s*(?:uhr|h))?$/i.exec(r))) return AT[to] + at[1];
+      return (goes ? " " : ", ") + E(small(say ? engine(WITH[lang] ? r.replace(WITH[lang][0], WITH[lang][1]) : r, lang, say) : r), true);
     }
     for (n = Math.min(D.words + 1, w.length - 1); n > 0; n--) {
       var d = D.dishes[W.key(w.slice(0, n).join(" "))];
       if (!d || (n === 1 && w.length > 7)) continue;
-      var go = rest(n);
-      return {out: (/ on$/.test(d.t) ? d.t + go.replace(/^,/, "") : (go.charAt(0) === "," ? d.t : d.t.replace(/, .+/, "")) + go) + tail, about: d.about || (go.charAt(0) !== "," && /, /.test(d.t) ? d.t.replace(/^.+?, /, "").replace(/^./, function (x) { return x.toUpperCase(); }) : ""), price: price, same: false};
+      var on = rest(n), dish = G(d.t);
+      return {out: (/ on$/.test(d.t) ? dish + on.replace(/^,/, "") : (on.charAt(0) === "," ? dish : dish.replace(/, .+/, "")) + on) + tail, about: G(d.about) || (on.charAt(0) !== "," && /, /.test(dish) ? dish.replace(/^.+?, /, "").replace(/^./, function (x) { return x.toUpperCase(); }) : ""), price: price, same: false};
     }
     // the way it's made, in a short line: alla valdostana, alla mugnaia
     if (say && w.length < 10) for (i = 1; i < w.length; i++) for (n = Math.min(4, w.length - i); n > 1; n--) {
       var way = D.styles[kw.slice(i, i + n).join(" ")];
-      if (way) return {out: first(engine(w.slice(0, i).join(" "), lang, say), t) + " " + way + rest(i + n) + tail, about: "", price: price, same: false};
+      if (way) return {out: first(E(engine(w.slice(0, i).join(" "), lang, say), true), t) + " " + G(way) + rest(i + n) + tail, about: "", price: price, same: false};
     }
     if (!say) return {out: "", about: "", price: price, same: false};
-    var o = first(engine(c, lang, say), t);
+    var o = first(E(engine(c, lang, say)), t);
     return {out: o + tail, about: "", price: price, same: W.key(o) === W.key(t)};
   }
 
-  var api = {times: times, numbers: numbers, load: load, tongue: tongue, tongues: tongues, sentences: sentences, meaning: meaning, LANGS: LANGS};
+  var api = {times: times, numbers: numbers, load: load, tongue: tongue, tongues: tongues, sentences: sentences, meaning: meaning, LANGS: LANGS, has: function (to) { return !!(root.Glosses && root.Glosses[to]); }};
   root.Meaning = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof self !== "undefined" ? self : globalThis);

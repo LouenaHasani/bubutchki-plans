@@ -9,14 +9,14 @@
    tx gives a text from the content files as HTML. */
 (function (root) {
   var ALL = {en: ["English", "en-GB"], de: ["Deutsch", "de-DE"], it: ["Italiano", "it-IT"], fr: ["Fran\u00e7ais", "fr-FR"]};
-  var KEY = "bubutchki-language", code = "en", words = null, waiting = [], ready = false;
+  var KEY = "bubutchki-language", code = "en", words = null, missed = {}, waiting = [], ready = false;
   var WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
   function fill(s, v) { return v ? s.replace(/\{(\w+)\}/g, function (m, k) { return v[k] == null ? m : v[k]; }) : s; }
   function has(text) { return code === "en" || !!(words && words[text] != null); }
-  function T(text, v) { return fill(words && words[text] != null ? words[text] : String(text == null ? "" : text), v); }
+  function T(text, v) { if (text && !has(text)) missed[text] = 1; return fill(words && words[text] != null ? words[text] : String(text == null ? "" : text), v); }
   function H(text, v) { return fill(esc(T(text)), v); }
   function tx(text) { return !text ? "" : has(text) ? esc(T(text)) : '<span lang="en">' + esc(text) + "</span>"; }
   // the first letter as a capital, for a weekday at the start of a line in Italian or French
@@ -33,12 +33,17 @@
   // "a", "a and b", "a, b and c"
   function list(a) { return a.length < 2 ? a.join("") : T("{list} and {last}", {list: a.slice(0, -1).join(", "), last: a[a.length - 1]}); }
 
-  /* the language: the one picked in the menu, or else the first one of the phone's languages that the app has */
+  /* the language: the one picked in the menu, or else the first one of the phone's languages that the app has. Whoever used
+     the app before it had languages keeps English until they pick another one. */
   function first() {
-    try { var k = root.localStorage.getItem(KEY); if (ALL[k]) return k; } catch (e) {}
-    var own = (root.navigator && (navigator.languages || [navigator.language])) || [];
-    for (var i = 0; i < own.length; i++) { var c = String(own[i] || "").slice(0, 2).toLowerCase(); if (ALL[c]) return c; }
-    return "en";
+    var c = "en", own = (root.navigator && (navigator.languages || [navigator.language])) || [];
+    try {
+      var k = root.localStorage.getItem(KEY); if (ALL[k]) return k;
+      if (root.localStorage.getItem("bubutchki-day-planner-v1")) own = [];
+    } catch (e) {}
+    for (var i = 0; i < own.length; i++) { var x = String(own[i] || "").slice(0, 2).toLowerCase(); if (ALL[x]) { c = x; break; } }
+    try { root.localStorage.setItem(KEY, c); } catch (e) {}
+    return c;
   }
   function done() { ready = true; waiting.splice(0).forEach(function (f) { f(); }); }
   // calls f once the texts are there
@@ -46,6 +51,8 @@
   function pick(c) { if (!ALL[c] || c === code) return; try { root.localStorage.setItem(KEY, c); } catch (e) {} root.location.reload(); }
 
   var api = {ALL: ALL, T: T, H: H, tx: tx, esc: esc, has: has, cap: cap, weekday: weekday, month: month, date: date, day: day, stamp: stamp, list: list, start: start, pick: pick,
+    // the texts that had to stay in English, for finding what's missing: LANG.missed in the browser's console
+    missed: missed,
     get code() { return code; }, get locale() { return ALL[code][1]; },
     // for tools/check.js: another language, with its words
     use: function (c, w) { code = c; words = w; }};

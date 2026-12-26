@@ -8,7 +8,9 @@
    open for a break in the middle. Whoever is back where they're staying in the afternoon or evening stays there. Every kind
    of trip (TRIP) gets full days that suit it, and the things to do on the way (needs.js) are open and fit between the
    stops. The translator gets checked too: its dictionary, its big files against their list, a few
-   signs and dishes, and that everything it needs offline is in sw.js. Exits with an error if anything is wrong. */
+   signs and dishes, and that everything it needs offline is in sw.js. And the languages (lang/): every text has to be in
+   German, Italian and French too, with the same {names} in it. Only texts from live.js, which change every week, may still
+   be in English. Exits with an error if anything is wrong. */
 const path = require("path"), dir = path.join(__dirname, "..");
 global.window = globalThis;
 require(path.join(dir, "plans.js"));
@@ -472,6 +474,24 @@ const subsets = a => a.reduce((r, x) => r.concat(r.map(y => y.concat(x))), [[]])
   const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
   [...html.matchAll(/<script src="([^"]+)"/g)].forEach(m => { if (!files.includes(m[1])) problems.push(`sw.js: ${m[1]} is missing in FILES`); });
   if (files.some(f => f.includes("translate/pack/"))) problems.push("sw.js: the big files in translate/pack stay out of FILES");
+
+  // the languages: every text of the app (tools/texts.js), and every sign and dish the translator knows
+  const LANG = require(path.join(dir, "lang.js")), texts = require("./texts.js")(), known = new Set(texts.map(t => t.text)), names = t => (t.match(/\{\w+\}/g) || []).sort().join();
+  const glosses = new Set(["it", "fr", "de"].flatMap(l => Object.values(Words[l].all).flatMap(v => [v.t, v.about]).concat(Object.values(Words[l].ends), Object.values(Words[l].styles)).filter(Boolean)));
+  Object.keys(LANG.ALL).filter(l => l !== "en").forEach(l => {
+    if (!files.includes(`lang/${l}.js`)) problems.push(`sw.js: lang/${l}.js is missing in FILES`);
+    require(path.join(dir, "lang", l + ".js")); require(path.join(T, `words-${l}.js`));
+    const W = window.WORDS[l], G = globalThis.Glosses[l], no = texts.filter(t => W[t.text] == null), hard = no.filter(t => !t.often), old = Object.keys(W).filter(t => !known.has(t));
+    hard.forEach(t => problems.push(`lang/${l}.js: "${t.text}" is missing (${t.where})`));
+    if (no.length > hard.length) notes.push(`lang/${l}.js: ${no.length - hard.length} texts from live.js are still in English: ${no.filter(t => t.often).map(t => `"${t.text}"`).join(", ")}`);
+    if (old.length) notes.push(`lang/${l}.js: no longer in the app: ${old.map(t => `"${t}"`).join(", ")}`);
+    Object.entries(W).forEach(([en, t]) => { style(`lang/${l}.js`, t); if (names(en) !== names(t)) problems.push(`lang/${l}.js: "${t}" needs ${names(en) || "no curly brackets"}`); });
+    glosses.forEach(g => { if (!G[g]) problems.push(`translate/words-${l}.js: "${g}" is missing`); });
+    Object.values(G).forEach(t => style(`translate/words-${l}.js`, t));
+    // and a sign or a dish in that language, without the engine
+    const m = Meaning.meaning("Polenta concia 12 €", "it", x => x, l, x => x); if (l !== "it" && m.out !== G["Polenta with melted cheese"]) problems.push(`translate/meaning.js: in ${l} it gives "${m.out}"`);
+  });
+  console.log(`${texts.length} texts, in ${Object.values(LANG.ALL).map(x => x[0]).join(", ")}`);
   console.log(`the translator knows ${n} signs and dishes by heart, and its files are ${Math.round(listed.reduce((s, f) => s + f.size, 0) / 1e6)} MB`);
 }
 console.log(`${samples.length} days sampled, ${runs.length} with the different weathers`);

@@ -389,7 +389,7 @@ function planText(r) {
   const head = T("Our {day} in {city}, getting around {by}", {day: plan.day, city: cityName(plan), by: T(modeNow().by)}) + (ch ? ` (${T("changed at {time}", {time: ch.time})})` : rt ? ` (${T("new answers at {time}", {time: rt.time})})` : "");
   return head + "\n" + r.map((x, i) => { const o = x.option, rt = o.routes && i ? o.routes[r[i - 1].option.id] : null, b = pauseOf(o, o.at[x.slot]);
       const where = rt ? T("loop from {place}", {place: T(rt.from).split(",")[0]}) : T(o.where);
-      return `${o.at[x.slot]} ${T(o.name)}${rt ? `: ${T(rt.title)}` : ""}${o.film && filmNow() ? `: ${filmNow().title}` : ""}${where ? ` (${where})` : ""}${b ? ", " + T("with a break at {cafe} at about {time}", {cafe: T(b.cafe.name), time: b.at}) : ""}${(foodNotes[x.slot] || {}).pack ? ", " + T("with our own lunch") : ""}${!x.extra && !x.need && skippedNow().has(o.id) ? ", " + T("didn't happen") : ""}`; }).join("\n")
+      return `${o.at[x.slot]} ${T(o.name)}${rt ? `: ${T(rt.title)}` : ""}${o.film && filmNow() ? `: ${T(filmNow().title)}` : ""}${where ? ` (${where})` : ""}${b ? ", " + T("with a break at {cafe} at about {time}", {cafe: T(b.cafe.name), time: b.at}) : ""}${(foodNotes[x.slot] || {}).pack ? ", " + T("with our own lunch") : ""}${!x.extra && !x.need && skippedNow().has(o.id) ? ", " + T("didn't happen") : ""}`; }).join("\n")
     + off.map(o => "\n" + T("Off the plan: {name}", {name: offLine(o)})).join("");
 }
 
@@ -524,7 +524,7 @@ function card(x, i, day) {
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
   const onNow = s ? `<div class="onnow"><p class="lab">${H("On now, until {date}", {date: esc(dateText(s.to))})}</p><p class="ttl">${esc(s.title)}</p><p>${tx(s.what)}${s.tip ? " " + tx(s.tip) : ""}</p></div>` : "";
   const fl = o.film ? filmNow() : null;
-  const filmBox = !o.film ? "" : fl ? `<div class="onnow"><p class="lab">${H("The film")}</p><p class="ttl">${esc(fl.title)}${fl.year ? ` (${esc(String(fl.year))})` : ""}</p>${fl.what ? `<p>${tx(fl.what)}</p>` : ""}${fl.mins ? `<p>${runs(fl.mins)}</p>` : ""}</div>${plan.film || !FILM_QUIZ ? "" : `<p class="more"><a href="#film">${H("Pick a different film")}</a></p>`}`
+  const filmBox = !o.film ? "" : fl ? `<div class="onnow"><p class="lab">${H("The film")}</p><p class="ttl">${tx(fl.title)}${fl.year ? ` (${esc(String(fl.year))})` : ""}</p>${fl.what ? `<p>${tx(fl.what)}</p>` : ""}${fl.mins ? `<p>${runs(fl.mins)}</p>` : ""}</div>${plan.film || !FILM_QUIZ ? "" : `<p class="more"><a href="#film">${H("Pick a different film")}</a></p>`}`
     : FILM_QUIZ && FILMS.length ? `<p class="more"><a href="#film">${H("Help me pick the film")}</a></p>` : "";
   // a fact can be for part of the year (dates), for one way of getting around (mode), for some weather, or for when
   // they have food for a meal or don't (food, eatOut)
@@ -933,7 +933,7 @@ function filmPick() {
   if (cat) cat.dataset.face = "happy";
   const why = r.reasons.length ? H("Because you said {said}.", {said: saidList(r.reasons)}) : H("It's the next best fit.");
   view.innerHTML = `<section class="wrap">
-    <div class="onnow"><p class="lab">${H(fshown ? "Another idea" : "Bubutchki's pick")}</p><h2 class="ttl" id="fh" tabindex="-1">${esc(f.title)} (${esc(String(f.year))})</h2><p>${tx(f.what)}</p><p>${runs(f.mins)}</p></div>
+    <div class="onnow"><p class="lab">${H(fshown ? "Another idea" : "Bubutchki's pick")}</p><h2 class="ttl" id="fh" tabindex="-1">${tx(f.title)} (${esc(String(f.year))})</h2><p>${tx(f.what)}</p><p>${runs(f.mins)}</p></div>
     <p class="why">${why}</p>
     <div class="row"><button type="button" class="btn gold" id="take">${H("That's the one")}</button><button type="button" class="btn" id="another">${H("Show me another")}</button></div>
     <div class="row"><button type="button" class="link" id="redo">${H("Answer again")}</button><a class="link" href="#${esc(plan.id)}">${H("Back to your day")}</a></div></section>`;
@@ -1015,7 +1015,7 @@ function listHTML(items) {
   return items.map(v => { const pl = planFor(v.plan), lab = s => ((pl && pl.slots.find(x => x.id === s)) || {}).label || s;
     return `<li><h2>${esc(v.when)}${v.change ? ` <span class="badge">${H("Change of plans")}</span>` : ""}${v.film ? ` <span class="badge">${H("Film")}</span>` : ""}</h2>
     ${pl ? `<p class="said">${H("For {day} in {city}", {day: esc(pl.day), city: esc(cityName(pl))})}</p>` : ""}
-    ${v.film ? `<p class="said">${esc(v.film)}</p>` : ""}
+    ${v.film ? `<p class="said">${tx(v.film.replace(/ \(\d{4}\)$/, ""))}${esc((/ \(\d{4}\)$/.exec(v.film) || [""])[0])}</p>` : ""}
     ${v.change ? `<p class="said">${esc(v.change)}</p>` : ""}
     ${(v.picks || []).map(p => `<div><b>${tx(lab(p.slot))}:</b> ${tx(p.name)}</div>`).join("")}
     ${(v.off || []).map(n => `<div><b>${H("Off the plan:")}</b> ${tx(n)}</div>`).join("")}
@@ -1395,7 +1395,7 @@ function goDate(d) {
 function translateView() {
   showReplan(false); shownIn = "translate"; if (cat) cat.dataset.face = "open";
   const today = dayOf(now()), at = Object.keys(CITIES).find(c => (CITIES[c].dates || []).length && Planner.during(today, CITIES[c].dates)) || "munich";
-  Translate.show({view, esc, hero, F, reduce: reduce.matches, tongue: CITIES[at].tongue || "", where: at === "munich" ? "Munich" : `${CITIES[at].name}, Italy`, claude: claudeApi(), site: SITE,
+  Translate.show({view, esc, hero, F, reduce: reduce.matches, tongue: CITIES[at].tongue || "", where: at === "munich" ? cityNamed(at) : T("{city}, Italy", {city: cityNamed(at)}), place: at === "munich" ? "Munich" : `${CITIES[at].name}, Italy`, claude: claudeApi(), site: SITE,
     back: backText(), home: "#" + home()});
 }
 

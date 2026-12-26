@@ -3,7 +3,9 @@
      finding the text (find.onnx) > reading it line by line (read.onnx) > sorting it into sentences (read.js)
      > which language (meaning.js) > what it says (words.js, and say.wasm with the language's model)
    The page sends {n, do, ...} and gets {n, ok} or {n, err} back, and {n, step} in between.
-     open {langs}             gets everything ready, and downloads what isn't on the phone yet
+     open {langs, to}         gets everything ready, and downloads what isn't on the phone yet. to: the language of the app.
+                              Every language goes into English first. If the app isn't in English, it goes on from there with
+                              another model (to-de, to-it, to-fr).
      look {img, lang, live}   reads and translates a picture {w, h, data}. lang: "" to work it out. live: a frame of the
                               camera, which has to be quick: it knows lines again that it has read before, and reads new ones
                               only for half a second at a time, starting in the middle of the picture. */
@@ -47,12 +49,14 @@ async function eyes(tell) {
 }
 const run = async (net, data, h, w) => { const out = await net.run({[net.inputNames[0]]: new ort.Tensor("float32", data, [1, 3, h, w])}); return out[net.outputNames[0]]; };
 
-/* the translation engine: say.wasm, once for each language. Two languages at most stay in memory. */
-let sayWasm = null;
+/* the translation engine: say.wasm, once for each language. Two languages at most stay in memory, and the one from English
+   into the app's language (to-de). */
+let sayWasm = null, to = "en";
 const says = new Map(), told = new Map();
+const onward = () => "to-" + to, knows = l => (l === "en" ? to !== "en" : says.has(l)) && (to === "en" || says.has(onward()));
 async function tongue(lang, tell) {
   if (says.has(lang)) { const e = says.get(lang); says.delete(lang); says.set(lang, e); return; }
-  if (says.size >= 2) says.delete(says.keys().next().value);
+  if (lang.slice(0, 3) !== "to-") { const old = [...says.keys()].filter(k => k.slice(0, 3) !== "to-"); if (old.length >= 2) says.delete(old[0]); }
   const [model, vocab] = PACK.parts[lang], m = await bring(model, tell), v = await bring(vocab, tell);
   const x = (await WebAssembly.instantiate(sayWasm, {})).instance.exports, enc = new TextEncoder(), dec = new TextDecoder();
   const put = b => { const p = x.take(b.length) >>> 0; new Uint8Array(x.memory.buffer, p, b.length).set(b); return p; };
@@ -66,7 +70,7 @@ async function tongue(lang, tell) {
 }
 function meaning(text, lang) {
   const k = lang + "|" + text;
-  if (!told.has(k)) { if (told.size > 600) told.clear(); told.set(k, Meaning.meaning(text, lang, says.get(lang))); }
+  if (!told.has(k)) { if (told.size > 600) told.clear(); told.set(k, Meaning.meaning(text, lang, says.get(lang), to, says.get(onward()))); }
   return told.get(k);
 }
 
@@ -131,7 +135,7 @@ async function look({img, lang, live}, step) {
   const out = texts.map((b, i) => {
     const l = lang || said.each[i] || said.main, at = b.lines.map(x => ({x: x.x, y: x.y, w: x.w, h: x.h, a: x.a, back: x.back}));
     let m = {out: "", about: "", price: "", same: true};
-    if (l && l !== "en") { if (says.has(l)) m = meaning(b.text, l); else missing[l] = (missing[l] || 0) + b.text.length; }
+    if (l && l !== to) { if (knows(l)) m = meaning(b.text, l); else missing[l] = (missing[l] || 0) + b.text.length; }
     return {text: b.text, lang: l, out: m.out, about: m.about, price: m.price || (b.price ? b.price.text : ""), within: !!m.price, same: m.same, lines: at};
   });
   // all: every line in the picture, so the page sees how much room there is beside a text
@@ -139,17 +143,20 @@ async function look({img, lang, live}, step) {
 }
 
 const JOBS = {
-  async open({langs}, step) {
+  async open({langs, to: target}, step) {
     if (typeof DecompressionStream === "undefined" || !WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]))) throw new Error(TOO_OLD);
-    const files = PACK.parts.eyes.concat(...langs.map(l => PACK.parts[l])), of = files.reduce((n, f) => n + f.size, 0);
+    to = target || "en";
+    const need = langs.filter(l => l !== "en").concat(to === "en" ? [] : onward());
+    const files = PACK.parts.eyes.concat(...need.map(l => PACK.parts[l])), of = files.reduce((n, f) => n + f.size, 0);
     let got = read ? PACK.parts.eyes.reduce((n, f) => n + f.size, 0) : 0, last = 0;
-    langs.forEach(l => { if (says.has(l)) got += PACK.parts[l].reduce((n, f) => n + f.size, 0); });
+    need.forEach(l => { if (says.has(l)) got += PACK.parts[l].reduce((n, f) => n + f.size, 0); });
     const tell = n => { got += n; if (Date.now() - last > 150 || got >= of) { last = Date.now(); step({got, of}); } };
     if (!Meaning.ready) { Meaning.load(await (await fetch(here("pieces.txt"))).text()); Meaning.ready = true; }
+    if (to !== "en" && !Meaning.has(to)) importScripts("words-" + to + ".js");
     await eyes(tell);
-    for (const l of langs) await tongue(l, tell);
+    for (const l of need) await tongue(l, tell);
     tidy().catch(() => {});
-    return [...says.keys()];
+    return ["it", "fr", "de", "en"].filter(l => l !== to && knows(l));
   },
   look: ({img, lang, live}, step) => look({img: {w: img.w, h: img.h, data: new Uint8ClampedArray(img.data)}, lang, live}, step)
 };

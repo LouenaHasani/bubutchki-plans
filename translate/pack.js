@@ -61,6 +61,42 @@
           "size": 417499,
           "sha": "dbd04c6597d884e320430490783e3e8fe6adb5a339cc8d19188aa42170ca55c4"
         }
+      ],
+      "to-de": [
+        {
+          "name": "to-de.model.gz",
+          "size": 23600542,
+          "sha": "0a195432e7c74b0937f1a420dae560015ff40ae2bbbe48faa4c7522d36c8e8a1"
+        },
+        {
+          "name": "to-de.vocab.gz",
+          "size": 417499,
+          "sha": "dbd04c6597d884e320430490783e3e8fe6adb5a339cc8d19188aa42170ca55c4"
+        }
+      ],
+      "to-it": [
+        {
+          "name": "to-it.model.gz",
+          "size": 24407450,
+          "sha": "a7053db4e4d88f52d380e432ef58d6d47272b9270eba594d8d547277ec98709d"
+        },
+        {
+          "name": "to-it.vocab.gz",
+          "size": 411207,
+          "sha": "c56be599bdeaa8f1794b5511973d7382a7835ba9ae3c726a3dacbfede0645323"
+        }
+      ],
+      "to-fr": [
+        {
+          "name": "to-fr.model.gz",
+          "size": 23681088,
+          "sha": "3bdabebbfa13d63fb741367d5de346dfb625ed06a479bc8e8da498cfbfe6f58b"
+        },
+        {
+          "name": "to-fr.vocab.gz",
+          "size": 413438,
+          "sha": "7696b7e59ecaccfa9d08ef846200f0a60e3093866da9fd911bac858cb8baa9a4"
+        }
       ]
     }
   };

@@ -10,6 +10,8 @@ The sources, all free to use (see translate/README.md):
   say.wasm                                           the translation engine, built from translate/engine
   it/, fr/, de/ with model.bin and vocab.spm         Mozilla's Firefox Translations models to English (base-memory), from the
                                                      npm packages @langle/mt-it-en, mt-fr-en and mt-de-en (model parts joined)
+  to-it/, to-fr/, to-de/ with the same               the models from English, for an app in another language: @langle/mt-en-it,
+                                                     mt-en-fr and mt-en-de
 Needs: pip install onnx numpy"""
 import gzip, hashlib, json, os, sys
 import numpy as np, onnx
@@ -68,7 +70,7 @@ read, letters = reader()
 parts = {
     "eyes": [pack("runtime.wasm", raw("ort-wasm-simd-threaded.wasm")), pack("find.onnx", half(onnx.load(os.path.join(SRC, "PP-OCRv6_det_small.onnx")))), pack("read.onnx", read), pack("say.wasm", raw("say.wasm"))],
 }
-for l in ("it", "fr", "de"):
+for l in ("it", "fr", "de", "to-de", "to-it", "to-fr"):
     parts[l] = [pack(l + ".model", raw(l + "/model.bin")), pack(l + ".vocab", raw(l + "/vocab.spm"))]
 with open(os.path.join(OUT, "pack.js"), "w", encoding="utf-8") as f:
     f.write("/* What the translator downloads once and then keeps on the phone, written by tools/pack.py. eyes: for finding and reading\n"

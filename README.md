@@ -13,6 +13,20 @@ It works in any browser and can be added to the home screen like an app. Plans a
 
 The round button at the top right opens a side bar with every page, the switch for sound and vibration, and the language. The button below it goes straight to the translator. A planned day has three tabs: **Your day**, with only the day itself, **Adjust**, with everything that changes it (how you get around, food, things to do, the search, a change of plans, the quiz again), and **How it works**, with all explanations. The explanations are in `help.js`, so the other pages don't have to explain anything.
 
+## Languages
+
+The app speaks English, German, Italian and French. It starts in the language of the phone, and in the menu you can pick another one. Whoever used it before it had languages keeps English until they pick.
+
+- **How it works:** every text is written in English, in `plans.js`, `live.js`, `app.js` and the other files. `lang/de.js`, `lang/it.js` and `lang/fr.js` hold the same texts in the other languages, as `"the English text": "the same in German"`. `lang.js` puts them in when they show.
+- **After changing or adding a text:** give it its line in all three files. `node tools/check.js` lists what's missing, what's left over, and where something in curly brackets like `{name}` got lost.
+- **What's on in the museums** (`live.js`) changes every week. A new line there shows in English until it's translated, and the check only mentions it. Whoever updates `live.js` should add the three translations too. The titles of exhibitions stay the way the museum writes them.
+- **Another language:** add it to `ALL` in `lang.js`, write `lang/xx.js`, and put the file into `FILES` in `sw.js`. The translator needs `translate/words-xx.js` and a model from English for it (see `translate/README.md`).
+- German says du, Italian tu and French vous. The challenges are for everybody together, so they say ihr and voi.
+
+## With a screen reader
+
+Every page starts at its title, and the title says which page it is. A planned day is a list with a heading for each stop, and the heading says when it is and what changed. Buttons that look the same on every card say which stop they belong to, and whatever changes without a new page is announced (`tell` in `app.js`). Everything works with the keyboard, everything you can tap is at least 44 pixels high, text can be made much larger, and nothing moves for people who turned off motion. To check it after a change, turn on VoiceOver on an iPhone (triple click on the side button, if it's set up) and go through a day.
+
 ## Your trip
 
 Before anything else the app asks a few questions, once: how many people, the youngest, the money, a car, how much walking, and a cat. They are in `TRIP` in `plans.js`, and later under "About your trip" in the menu. The planner leaves out what doesn't suit the answers (`suits` in `planner.js`):
@@ -130,7 +144,7 @@ The museums are in `plans.js` like every other place, with `kind: "museum"` so a
 
 `taste` in each city holds what you already know you like (in Munich: not old masters or very conceptual art, clever things yes). It counts like a small quiz answer, so the answers on the day always win.
 
-To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after a day was planned, the day keeps the stop and the card says to use the signpost.
+To keep it current, ask Claude to check what's on for the day planner, or have a weekly scheduled Claude task do it. Either way it checks the museums' own websites, rewrites `live.js`, puts the new lines into `lang/`, runs `node tools/check.js`, and publishes to both branches and the Claude version. If a museum closes after a day was planned, the day keeps the stop and the card says to use the signpost.
 
 ## The cinnamon roll
 
@@ -138,15 +152,15 @@ Through the day the cinnamon roll next to Bubutchki gets eaten: from 8:00 bites 
 
 ## Looking for something
 
-Under Adjust there's a search: "Looking for something?". Type a word, like sweet, cake, museum or walk, in English or German, and get up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places); with `near`, one that's close to the stop before it comes first. `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
+Under Adjust there's a search: "Looking for something?". Type a word, like sweet, cake, museum or walk, in any language of the app, and get up to five ideas that fit what's left of the day. A place goes into a gap between two stops if it can, so nothing else changes, and comes back off with "Take it off my day". A place from the quiz can also take the place of a stop that hasn't started yet; the rest of the day moves as little as it can, and "Undo this change" puts it back. `EXTRAS` in `plans.js` are short stops only the search offers (the cake places); with `near`, one that's close to the stop before it comes first. `SEARCH_WORDS` lists the words that find each tag. Escape rooms only come up at times that are still free.
 
 ## What does it say?
 
-The button with the little text in a frame, below the menu, opens the translator (`#translate`), and so does the menu. Point the camera at a menu, a sign or a notice in Italian, French or German, and the English stands in the picture, right where the original was, and follows it when the phone moves. "Hold the picture" stops it to read in peace, and a photo works as well. Below the picture is everything as text, dishes with their price and a word about what's in them. "Read it to me" says it aloud, and "Ask Claude about it" hands the photo to the Claude app.
+The button with the little text in a frame, below the menu, opens the translator (`#translate`), and so does the menu. Point the camera at a menu, a sign or a notice in Italian, French or German, and what it says in the language of the app stands in the picture, right where the original was, and follows it when the phone moves. "Hold the picture" stops it to read in peace, and a photo works as well. Below the picture is everything as text, dishes with their price and a word about what's in them. "Read it to me" says it aloud, and "Ask Claude about it" hands the photo to the Claude app.
 
-It all happens on the phone (`translate.js` and the folder `translate`, which has its own README). The first time it downloads what it needs, about 37 MB for the first language and 24 MB for another one. After that it works without internet, and pictures never leave the phone unless you send one on. An iPhone needs iOS 16.4 or newer.
+It all happens on the phone (`translate.js` and the folder `translate`, which has its own README). The first time it downloads what it needs, about 37 MB for the first language and 24 MB for another one. In an app that isn't in English it's 24 MB more, because everything goes through English first, and English signs can be translated too. After that it works without internet, and pictures never leave the phone unless you send one on. An iPhone needs iOS 16.4 or newer.
 
-Inside Claude there's no live camera, so there a photo goes to Claude, who puts it into English, and you can go on asking about it.
+Inside Claude there's no live camera, so there a photo goes to Claude, who puts it into the language of the app, and you can go on asking about it.
 
 A restaurant in Aosta has a "Translate the menu" link on its card. For that, a city in `plans.js` says which language it speaks (`tongue`), which is also the one the translator offers first there.
 
