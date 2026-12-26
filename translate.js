@@ -311,7 +311,8 @@ async function reading() {
   const n = r.blocks.filter(b => !b.same && b.out).length;
   const need = unknown(r); if (need) missing(r); else $("saymiss").innerHTML = "";
   say(!r.blocks.length ? "There's no text Bubutchki can read. Try it a little closer, or with more light." : n ? `Translated from ${NAMES[r.main] || "it"}.` : need ? "" : r.main === "en" ? "That's in English already." : "Nothing to translate, only names or numbers.");
-  if (n) { $("sayh").hidden = $("saycare").hidden = false; A.F.done(); }
+  // a screen reader goes on at the translation. Nothing moves on the screen
+  if (n) { $("sayh").hidden = $("saycare").hidden = false; A.F.done(); $("sayh").focus({preventScroll: true}); }
 }
 function heldButtons(done) {
   const cam = "mediaDevices" in navigator;

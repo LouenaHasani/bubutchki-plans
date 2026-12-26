@@ -247,7 +247,7 @@ function arrive(el) {
 function showReplan(on) { if (replanBtn) replanBtn.hidden = !on; if (heroBand) heroBand.classList.toggle("can-replan", !!on); }
 const SIGN = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v2.5M12 10.5v3M12 18.5v3"/><path d="M5 5h11.5l3 2.75-3 2.75H5z"/><path d="M19 13.5H7.5l-3 2.5 3 2.5H19z"/></svg>`;
 // words only a screen reader gets, for buttons and links that look the same on every card
-const only = html => `<span class="sr"> ${html}</span>`;
+const only = html => `<span class="sr"> ${html}</span>`, about = html => `<span class="sr">: ${html}</span>`;
 
 /* food where they're staying: for which meals they have food. They say it for each day on its own, so it starts empty
    and nothing is assumed. The choice comes before the first question, and on a planned day it's under "Adjust".
@@ -301,7 +301,7 @@ function quiz() {
   hero(plan.title);
   drawBulbs(step); if (cat) cat.dataset.face = "open";
   view.innerHTML = `<section class="wrap quiz"><h2 id="qh" tabindex="-1"><span class="qn">${H("Question {n} of {all}", {n: step + 1, all: list.length})}<span class="sr">.</span></span> ${tx(q.q)}</h2>
-    <div class="ans" role="group" aria-labelledby="qh">${show.map(i => [q.a[i], i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}"${picks[qi] === i ? ` class="sel" aria-pressed="true"` : ""}>${tx(Planner.say(a, plan))}</button>`).join("")}</div>
+    <div class="ans" role="group" aria-label="${esc(T("Answers"))}">${show.map(i => [q.a[i], i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}"${picks[qi] === i ? ` class="sel" aria-pressed="true"` : ""}>${tx(Planner.say(a, plan))}</button>`).join("")}</div>
     <div class="row"><button type="button" class="link" id="back">${H(step ? "Back to the last question" : "Back")}</button></div></section>`;
   view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
     picks[qi] = +b.dataset.i; cheer(); F.answer(step);
@@ -417,7 +417,7 @@ function mapsUrl(travel, from, to, via) {
   if (via && via.length) q.set("waypoints", via.join("|"));
   return "https://www.google.com/maps/dir/?" + q.toString();
 }
-const mapsLink = (url, text, to) => `<a href="${esc(url)}" target="_blank" rel="noopener">${H(text)}${to ? only(H("to {name}, opens Google Maps", {name: tx(to)})) : ""}</a>`;
+const mapsLink = (url, text, to) => `<a href="${esc(url)}" target="_blank" rel="noopener">${H(text)}${to ? only(H("to {name}", {name: tx(to)})) : ""}</a>`;
 // where you're staying (home in plans.js, Aosta): the day starts there, so the first stop in town says how far
 // the old town is, a stop at home after town says how far back it is, and so does the last stop in town
 function homeLine(o, prev, m) {
@@ -506,7 +506,9 @@ function noteFood(day) {
   day.forEach(x => { if (nm != null && Planner.mins(x.option.at[x.slot]) <= nm) delete all[x.slot]; });
   return (foodNotes = all);
 }
-const timeBox = (at, about) => `<div class="time">${about ? `<small>${H("about")}</small> ` : ""}${esc(at)}</div><div class="rail"></div>`;
+// the time beside the card is for the eye. A screen reader gets it in the heading, for whoever jumps from stop to stop
+const timeBox = (at, about) => `<div class="time" aria-hidden="true">${about ? `<small>${H("about")}</small> ` : ""}${esc(at)}</div><div class="rail"></div>`;
+const heading = (name, at, about, badge) => `<h2 tabindex="-1">${name}<span class="sr">, ${about ? H("about {time}", {time: esc(at)}) : esc(at)}${badge ? ", " + badge : ""}</span></h2>`;
 function card(x, i, day) {
   if (x.need) return needCard(x, i, day);
   const o = x.option, gone = !x.extra && skippedNow().has(o.id), lab = x.extra ? "Extra stop" : (plan.slots.find(s => s.id === x.slot) || {}).label || x.slot, at = o.at[x.slot];
@@ -516,7 +518,8 @@ function card(x, i, day) {
   const meal = o.kitchen ? (plan.slots.find(s => s.id === x.slot) || {}).meal : "", fd = foodNotes[x.slot], said = x.reasons.length ? saidList(x.reasons) : "";
   const why = x.extra ? H("You looked for {q}.", {q: `<b>${esc(x.extra.q)}</b>`}) : meal ? (said ? H("You have food for {meal}, and you said {said}.", {meal: tx(meal), said}) : H("You have food for {meal}.", {meal: tx(meal)}))
     : said ? H("Because you said {said}.", {said}) : H("It fits best with the rest of your day.");
-  const badge = gone ? `<span class="badge soft">${H("Didn't happen")}</span>` : x.extra ? `<span class="badge">${H("Added")}</span>` : x.changed === "new" ? `<span class="badge">${H("New")}</span>` : x.changed === "moved" ? `<span class="badge soft">${H("New time")}</span>` : "";
+  const mark = gone ? "Didn't happen" : x.extra ? "Added" : x.changed === "new" ? "New" : x.changed === "moved" ? "New time" : "";
+  const badge = mark ? `<span class="badge${gone || mark === "New time" ? " soft" : ""}" aria-hidden="true">${H(mark)}</span>` : "";
   const warn = Planner.check(plan, o.id, at, x.slot);
   const s = o.show, tracked = LIVE.places && LIVE.places[o.id] && LIVE.checked;
   const onNow = s ? `<div class="onnow"><p class="lab">${H("On now, until {date}", {date: esc(dateText(s.to))})}</p><p class="ttl">${esc(s.title)}</p><p>${tx(s.what)}${s.tip ? " " + tx(s.tip) : ""}</p></div>` : "";
@@ -532,7 +535,7 @@ function card(x, i, day) {
     .concat(tracked ? [H("Exhibitions and closures checked on {date}", {date: esc(dateText(LIVE.checked))})] : []);
   const name = tx(o.name);
   return `<li class="stop${x.changed === "new" || x.extra ? " fresh" : ""}${gone ? " skipped" : ""}" data-stop="${esc(o.id)}">${timeBox(at, o.about)}
-    <article class="card"><p class="slot">${tx(lab)}${badge}</p><h2 tabindex="-1">${name}</h2><p class="where">${rt ? H(m.id === "car" ? "Starts and ends where you parked, at {place}" : "Starts and ends at {place}", {place: tx(rt.from)}) : tx(o.where)}</p>
+    <article class="card"><p class="slot">${tx(lab)}${badge}</p>${heading(name, at, o.about, mark ? H(mark) : "")}<p class="where">${rt ? H(m.id === "car" ? "Starts and ends where you parked, at {place}" : "Starts and ends at {place}", {place: tx(rt.from)}) : tx(o.where)}</p>
     ${goBox(o, i, day)}
     ${warn ? `<p class="warn"><b>${H("Heads up:")}</b> ${esc(warn)} <a href="#change">${H("Change this stop")}</a></p>` : ""}
     ${fd ? `<div class="onnow"><p class="lab">${tx(MEALS[fd.meal])}</p><p>${esc(fd.t)}</p></div>` : ""}
@@ -541,8 +544,8 @@ function card(x, i, day) {
     ${o.link ? `<p class="more"><a href="${esc(o.link.href)}" target="_blank" rel="noopener">${tx(o.link.text)}${only(H("for {name}", {name}))}</a></p>` : ""}
     ${o.eats && !plan.past && canTranslate() ? `<p class="more"><a href="#translate">${H("Translate the menu")}</a></p>` : ""}
     ${bagBox(o, x.slot)}
-    <p class="why">${why}</p>${x.extra ? `<p class="more"><button type="button" class="link" data-unextra="${esc(o.id)}">${H("Take it off my day")}${only(name)}</button></p>` : ""}
-    ${!x.extra && markable() ? `<p class="more"><button type="button" class="link" data-skip="${esc(o.id)}">${H(gone ? "We did do it after all" : "We didn't do this")}${only(name)}</button></p>` : ""}</article></li>`;
+    <p class="why">${why}</p>${x.extra ? `<p class="more"><button type="button" class="link" data-unextra="${esc(o.id)}">${H("Take it off my day")}${about(name)}</button></p>` : ""}
+    ${!x.extra && markable() ? `<p class="more"><button type="button" class="link" data-skip="${esc(o.id)}">${H(gone ? "We did do it after all" : "We didn't do this")}${about(name)}</button></p>` : ""}</article></li>`;
 }
 // is the menu in this city in another language than the app's?
 const canTranslate = () => !!window.Translate && (CITIES[plan.city] || {}).tongue !== LANG.code;
@@ -661,7 +664,7 @@ function hitHTML(h, i) {
   const fit = extra ? `${between(`<b>${esc(h.gap.at)}</b>`, h.gap.prev, h.gap.next)} ${H("Nothing else in your day changes.")}${h.close ? ` ${tx(h.close)}` : ""}` : swapText(h);
   return `<li class="hit"><p class="slot">${extra ? H("Extra stop, about {time}", {time: len >= 90 ? runs(len) : H("{n} minutes", {n: len})}) : H("Changes your day")}</p><h3>${tx(o.name)}</h3>
     <p class="where">${tx(o.where)}</p><p>${tx(o.pitch)}${o.pause ? " " + H("It comes in two halves, with a café break.") : ""}</p><p class="fit">${fit}</p>
-    <button type="button" class="btn gold" data-hit="${i}">${H(extra ? "Add it to my day" : "Put it in my day")}${only(tx(o.name))}</button></li>`;
+    <button type="button" class="btn gold" data-hit="${i}">${H(extra ? "Add it to my day" : "Put it in my day")}${about(tx(o.name))}</button></li>`;
 }
 function showHits(q) {
   const box = $("found"); if (!box) return;
@@ -916,7 +919,7 @@ function filmView() {
   drawBulbs(nq()); if (cat) cat.dataset.face = "open";
   const qs = FILM_QUIZ.questions, q = qs[fstep];
   view.innerHTML = `<section class="wrap quiz"><h2 id="qh" tabindex="-1"><span class="qn">${H("Film question {n} of {all}", {n: fstep + 1, all: qs.length})}<span class="sr">.</span></span> ${tx(q.q)}</h2>
-    <div class="ans" role="group" aria-labelledby="qh">${q.a.map((a, i) => `<button type="button" data-i="${i}"${fpicks[fstep] === i ? ` class="sel" aria-pressed="true"` : ""}>${tx(a.t)}</button>`).join("")}</div>
+    <div class="ans" role="group" aria-label="${esc(T("Answers"))}">${q.a.map((a, i) => `<button type="button" data-i="${i}"${fpicks[fstep] === i ? ` class="sel" aria-pressed="true"` : ""}>${tx(a.t)}</button>`).join("")}</div>
     <div class="row">${fstep ? `<button type="button" class="link" id="back">${H("Back to the last question")}</button>` : `<a class="link" href="#${esc(plan.id)}">${H("Back to your day")}</a>`}</div></section>`;
   view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
     fpicks[fstep] = +b.dataset.i; cheer(); F.answer(fstep);
@@ -1017,7 +1020,7 @@ function listHTML(items) {
     ${(v.picks || []).map(p => `<div><b>${tx(lab(p.slot))}:</b> ${tx(p.name)}</div>`).join("")}
     ${(v.off || []).map(n => `<div><b>${H("Off the plan:")}</b> ${tx(n)}</div>`).join("")}
     ${(v.answers || []).length ? `<details><summary>${H("The answers")}</summary>${v.answers.map(a => `<div>${tx(a.q)} <b>${tx(a.a)}</b></div>`).join("")}</details>` : ""}
-    <button type="button" class="link" data-del="${esc(v.id)}">${H("Remove")}${only(esc(v.when))}</button></li>`; }).join("");
+    <button type="button" class="link" data-del="${esc(v.id)}">${H("Remove")}${about(esc(v.when))}</button></li>`; }).join("");
 }
 function bindRemove(list, remove) {
   list.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
@@ -1198,18 +1201,18 @@ function needCard(x) {
   const n = x.need, K = Errands.kind(n.kind), o = x.option, p = o.place, m = MODES.find(y => y.id === n.by) || modeNow(), name = tx(o.name), link = p.usual ? nearLink(K, n.near) : "", prev = n.before ? "" : (lib().find(y => y.id === n.near) || {}).maps || "";
   const L = (Errands.city(plan.city).links || {})[n.kind], hours = needHours(n);
   return `<li class="stop errand" data-stop="${esc(o.id)}">${timeBox(n.at, true)}
-    <article class="card"><p class="slot">${H("To get done")}<span class="badge soft">${tx(K.t)}</span></p><h2 tabindex="-1">${name}</h2>${p.where ? `<p class="where">${tx(p.where)}</p>` : ""}
+    <article class="card"><p class="slot">${H("To get done")}<span class="badge soft">${tx(K.t)}</span></p>${heading(name, n.at, true, "")}${p.where ? `<p class="where">${tx(p.where)}</p>` : ""}
     <div class="go">${m.icon}<div>${n.near ? `<p>${esc(needWay(n))}</p>` : ""}<p>${p.usual ? `<a href="${esc(link)}" target="_blank" rel="noopener">${H("The closest one in Google Maps")}</a>` : mapsLink(mapsUrl(m.maps, prev, p.maps), "Directions in Google Maps", o.name)}</p></div></div>
     ${hours || p.t ? `<p>${esc(hours)}${p.t ? ` ${tx(p.t)}` : ""}</p>` : ""}${p.usual && !n.always ? `<p>${H("Most of them are open then.")}</p>` : ""}
     ${L ? `<p class="more"><a href="${esc(L.href)}" target="_blank" rel="noopener">${tx(L.t)}</a></p>` : ""}
-    <div class="row tight"><button type="button" class="btn slim" data-other="${esc(n.kind)}">${H("Another one")}${only(name)}</button><button type="button" class="link" data-unneed="${esc(n.kind)}">${H("Take it off my day")}${only(name)}</button></div></article></li>`;
+    <div class="row tight"><button type="button" class="btn slim" data-other="${esc(n.kind)}">${H("Another one")}${about(name)}</button><button type="button" class="link" data-unneed="${esc(n.kind)}">${H("Take it off my day")}${about(name)}</button></div></article></li>`;
 }
 // what doesn't fit anywhere, and why, with a page that knows more
 function unplacedText(n) {
   const K = Errands.kind(n.kind), C = Errands.city(plan.city), why = (C.none || {})[n.kind];
   return {t: (n.off || []).length ? T("No other place for {what} fits into this day.", {what: T(K.a)}) : T("{what} doesn't fit into this day.", {what: cap(T(K.a))}) + (why ? " " + T(why) : ""), link: (C.links || {})[n.kind] || null};
 }
-const needNotes = () => unplaced.map(n => { const u = unplacedText(n); return `<div class="note"><p>${esc(u.t)}</p>${u.link ? `<p><a href="${esc(u.link.href)}" target="_blank" rel="noopener">${tx(u.link.t)}</a></p>` : ""}<button type="button" class="link" data-unneed="${esc(n.kind)}">${H("Take it off my list")}${only(tx(Errands.kind(n.kind).t))}</button></div>`; }).join("");
+const needNotes = () => unplaced.map(n => { const u = unplacedText(n); return `<div class="note"><p>${esc(u.t)}</p>${u.link ? `<p><a href="${esc(u.link.href)}" target="_blank" rel="noopener">${tx(u.link.t)}</a></p>` : ""}<button type="button" class="link" data-unneed="${esc(n.kind)}">${H("Take it off my list")}${about(tx(Errands.kind(n.kind).t))}</button></div>`; }).join("");
 // where it is now, in one sentence
 function needSaid(kind) {
   const n = needsNow().find(y => y.kind === kind), day = withAll(done), i = day.findIndex(x => x.need && x.need.kind === kind);
@@ -1414,7 +1417,7 @@ function tripView() {
   hero(T(store.trip ? "About your trip" : "First, a little about your trip"), store.trip ? "" : T("Bubutchki asks this once, so he only suggests what suits you."));
   drawBulbs(tone ? 0 : tstep);
   view.innerHTML = `<section class="wrap quiz"><h2 id="qh" tabindex="-1">${tone ? "" : `<span class="qn">${H("Question {n} of {all}", {n: tstep + 1, all: qs.length})}<span class="sr">.</span></span> `}${tx(q.q)}</h2>
-    <div class="ans" role="group" aria-labelledby="qh">${q.a.map((a, i) => `<button type="button" data-i="${i}"${tans[q.id] === a.v ? ` class="sel" aria-pressed="true"` : ""}>${tx(a.t)}</button>`).join("")}</div>
+    <div class="ans" role="group" aria-label="${esc(T("Answers"))}">${q.a.map((a, i) => `<button type="button" data-i="${i}"${tans[q.id] === a.v ? ` class="sel" aria-pressed="true"` : ""}>${tx(a.t)}</button>`).join("")}</div>
     <div class="row">${tone || tstep ? `<button type="button" class="link" id="back">${H(tone ? "Back" : "Back to the last question")}</button>` : ""}</div></section>`;
   view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
     tans[q.id] = q.a[+b.dataset.i].v; cheer(); F.answer(tstep);
@@ -1453,8 +1456,11 @@ function helpView() {
   drawBulbs(plan && done ? nq() : 0); if (cat) cat.dataset.face = "open";
   const pics = {sign: SIGN, bag: BAG, menu: MENU, eye: EYE};
   view.innerHTML = `<div class="wrap">${done ? tabs("help") : ""}
-    ${(window.HELP || []).map(x => `<details class="part how1"><summary><h2>${tx(x.h)}</h2></summary>${x.t.map(p => `<p>${H(p, pics)}</p>`).join("")}</details>`).join("")}
+    ${(window.HELP || []).map((x, i) => `<section class="how1"><h2><button type="button" aria-expanded="false" aria-controls="how${i}">${tx(x.h)}</button></h2><div id="how${i}" hidden>${x.t.map(p => `<p>${H(p, pics)}</p>`).join("")}</div></section>`).join("")}
     <div class="row">${backLink()}</div></div>`;
+  view.querySelectorAll(".how1 button").forEach(b => b.addEventListener("click", () => {
+    const on = b.getAttribute("aria-expanded") !== "true"; F.tap(); b.setAttribute("aria-expanded", String(on)); $(b.getAttribute("aria-controls")).hidden = !on;
+  }));
 }
 
 /* the menu: a side bar with every page, the language, and sound and vibration */

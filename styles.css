@@ -31,7 +31,9 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 22px;border-radius:14px;border:2.5px solid currentColor;background:transparent;cursor:pointer;font-weight:700;text-decoration:none;color:inherit}
 .btn.gold{background:var(--gold);color:var(--goldink);border-color:var(--gold)}
 .btn.big{min-height:60px;padding:12px 28px;font-size:1.2rem;border-radius:18px}
+.btn.slim{min-height:46px;padding:8px 18px;border-width:2px}
 .btn .ico{flex:none}
+@media (prefers-contrast:more){:root{--line:var(--dim)}.ans button,.chip,.modes button,.dayrow,.pick label,.tabs a,.mbtn,.dbtn:not(:disabled),.card,.how1,.note{border:2px solid var(--dim)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* header band and scene */
@@ -200,7 +202,8 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .pick .t{font:600 1.3rem/1 Fredoka,sans-serif;color:var(--red)}
 .pick .n{font-weight:700}
 .pick small{display:block;font-weight:400;color:var(--dim)}
-.pick .past{grid-template-columns:64px minmax(0,1fr);padding-left:54px;opacity:.65}
+.pick .past{grid-template-columns:64px minmax(0,1fr);padding-left:54px;background:transparent;border:2px dashed var(--line);color:var(--dim)}
+.pick .past .t{color:var(--dim)}
 .note{background:var(--card);border-left:6px solid var(--gold);border-radius:16px;padding:14px 18px;margin:0 0 26px}
 .note p{margin:0 0 8px}
 .badge{display:inline-block;margin-left:10px;padding:1px 10px;border-radius:999px;background:var(--gold);color:var(--goldink);font:700 .85rem/1.7 "Atkinson Hyperlegible",sans-serif;vertical-align:1px}
@@ -273,10 +276,9 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .tabs a:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
 /* "How it works": one heading after the other, folded in */
 .how1{margin:0 0 10px;background:var(--card);border-radius:18px;padding:0 18px}
-.how1 summary{cursor:pointer;min-height:56px;padding:12px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}
-.how1 summary::-webkit-details-marker{display:none}
-.how1 summary::after{content:"";flex:none;width:11px;height:11px;margin:-6px 5px 0 0;border:solid var(--red);border-width:0 3px 3px 0;transform:rotate(45deg);transition:transform .2s}
-.how1[open] summary::after{transform:rotate(-135deg);margin-top:6px}
+.how1 h2 button{width:100%;border:0;background:none;text-align:left;cursor:pointer;min-height:56px;padding:12px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.how1 h2 button::after{content:"";flex:none;width:11px;height:11px;margin:-6px 5px 0 0;border:solid var(--red);border-width:0 3px 3px 0;transform:rotate(45deg);transition:transform .2s}
+.how1 h2 button[aria-expanded=true]::after{transform:rotate(-135deg);margin-top:6px}
 .how1 h2{font-size:1.25rem}
 .how1 p{margin:0 0 14px}
 /* the menu: a side bar from the right */
@@ -330,10 +332,15 @@ button.dayrow{width:100%;text-align:left;cursor:pointer}
 .dbtn.mine{background:var(--redbg);color:#fff}
 .dbtn.other{background:var(--pine);color:#fff}
 .dbtn.mine::after,.dbtn.other::after{content:"";position:absolute;left:50%;bottom:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--gold)}
+/* the other city has a line instead of a dot, so it doesn't take the colour to tell them apart */
+.dbtn.other::after{width:16px;height:4px;margin-left:-8px;border-radius:2px}
 .calkey{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 26px;color:var(--dim);font-size:.95rem}
 .key{display:inline-block;width:16px;height:16px;border-radius:5px;vertical-align:-2px}
+.key{position:relative}
 .key.mine{background:var(--redbg)}
 .key.other{background:var(--pine)}
+.key::after{content:"";position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--gold)}
+.key.other::after{width:10px;height:3px;margin-left:-5px;border-radius:2px}
 @media (hover:hover){.dbtn:not(:disabled):hover,.mbtn:not(:disabled):hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
 .dbtn:not(:disabled):active,.mbtn:not(:disabled):active{border-color:var(--neon);box-shadow:var(--neon-glow)}
 .go{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px}
