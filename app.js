@@ -109,9 +109,26 @@ const parseId = id => { const m = /^([a-z]+)-(\d{4}-\d{2}-\d{2})$/.exec(newId(id
 const skySaid = p => { const s = store.sky[p.id]; return s && s.on === p.date && p.date === dayOf(now()) ? s.sky : ""; };
 function setWeather(p) {
   p.past = p.date < dayOf(now()); p.sky = skySaid(p); p.auto = p.date > dayOf(now()) ? Planner.auto(p) : {};
-  p.at = p.date === dayOf(now()) ? Planner.mins(clock(now())) : null;   // when the quiz starts, on the day itself
+  p.at = p.date === dayOf(now()) ? Planner.mins(clock(now())) : null;   // the time, on the day itself: the day starts from then
   return p;
 }
+// the time again, whenever something gets planned: the app may have been open for hours. And the parts of the day that
+// have already started, of the planned day or of the one before the quiz was taken again
+function tick() {
+  if (!plan) return;
+  const nm = plan.at = nowMins(), rt = nm != null && store.retake[plan.id];
+  const on = nm == null ? [] : done ? done.map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot]})).filter(x => Planner.mins(x.at) <= nm) : rt ? rt.keep : [];
+  plan.kept = on.map(x => x.slot); plan.busy = Planner.busy(plan, on);
+}
+// the title before the quiz. On the day itself it depends on what's left of it
+const startsAt = p => p.at == null ? 0 : Planner.floor(p, p.at), evening = p => startsAt(p) >= 17 * 60;
+function titleOf(p) {
+  const today = dayOf(now());
+  return p.date === today ? T(evening(p) ? "How should this evening go?" : startsAt(p) >= 11 * 60 ? "How should the rest of today go?" : "How should today go?")
+    : p.date === addDays(today, 1) ? T("How should tomorrow go?") : T("How should {weekday} go?", {weekday: LANG.weekday(dateOf(p.date))});
+}
+// "It's 13:10, so this plans the day from about 13:30 on." Not in the morning, when all of it is still ahead
+const fromLine = p => p.at == null || p.at < 9 * 60 + 30 ? "" : T(evening(p) ? "It's {time}, so this plans the evening from about {from} on." : "It's {time}, so this plans the day from about {from} on.", {time: clock(now()), from: Planner.hhmm(startsAt(p))});
 // the questions he gets, as numbers in the plan's list
 const asked = p => Planner.asks(p);
 const skyText = w => { const s = Planner.sky(w);
@@ -120,8 +137,9 @@ const skyText = w => { const s = Planner.sky(w);
 // "Aosta: sunny, up to 13°. Courmayeur: sunny, up to 10°."
 const forecastLine = p => p.past ? "" : (p.show || []).map(id => [p.spots[id].name, Planner.wx(id, p.date)]).filter(([, w]) => w)
   .map(([n, w]) => T("{place}: {sky}, up to {t}.", {place: T(n), sky: skyText(w), t: Planner.deg(w.hi)})).join(" ");
-// the line under the title before the quiz: what's special about that day, and the forecast
+// the line under the title before the quiz: what's special about that day, and the forecast. In the evening both are over
 function introOf(p) {
+  if (evening(p)) return "";
   const sky = forecastLine(p);
   return [p.about ? T(p.about) : "", sky ? T("The forecast for {sky}", {sky}) : ""].filter(Boolean).join(" ") || T("A few questions, and your answers pick the day.");
 }
@@ -132,9 +150,8 @@ function planFor(id) {
   p.food = store.food[p.id] || [];
   p.trip = store.trip;
   setWeather(p);
-  const today = dayOf(now());
   p.day = dayName(p.date);
-  p.title = p.date === today ? T("How should today go?") : p.date === addDays(today, 1) ? T("How should tomorrow go?") : T("How should {weekday} go?", {weekday: LANG.weekday(dateOf(p.date))});
+  p.title = titleOf(p);
   p.intro = introOf(p);
   return p;
 }
@@ -171,9 +188,10 @@ const sceneSvg = document.querySelector(".scene"), glowBox = $("glows");
 let spots = [], shownLit = null, loose = null;
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 /* the whole string is always on. A bulb flashes when its question is answered, and they all flash in a row
-   when the day is ready. */
+   when the day is ready. In the evening there are only a few questions, but on every other page the string stays full. */
 function drawBulbs(lit) {
-  const n = plan ? nq() : 8, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32), f = v => (v * k).toFixed(2);
+  const n = !plan ? 8 : done ? Math.max(8, nq()) : nq() || 8, gap = 312 / Math.max(1, n - 1), k = Math.min(1, gap / 32), f = v => (v * k).toFixed(2);
+  if (done && lit) lit = n;
   const from = shownLit == null || lit <= shownLit ? lit : shownLit, flash = i => i >= from && i < lit;
   shownLit = lit;
   spots = [];
@@ -273,15 +291,18 @@ const withMeal = (meal, on) => on ? plan.food.concat(meal) : plan.food.filter(m 
 /* before the first question: what they already know about the day, the food they have and what they need to get done */
 const retaking = () => onDay() && store.retake[plan.id];
 function startView() {
-  showReplan(false); step = -1;
+  showReplan(false); step = -1; tick(); plan.title = titleOf(plan);
   const rt = retaking();
-  hero(plan.title, rt ? T(rt.keep.length ? "What has already started stays. The rest of the day gets planned again from now." : "The day gets planned again from now.") : plan.intro);
+  if (plan.at != null && !Planner.left(plan)) return rt ? stays(rt) : lateView();
+  hero(plan.title, rt ? T(rt.keep.length ? "What has already started stays. The rest of the day gets planned again from now." : "The day gets planned again from now.") : [plan.intro, fromLine(plan)].filter(Boolean).join(" "));
   drawBulbs(0); if (cat) cat.dataset.face = "open";
   Object.assign(picks, plan.auto);
   view.innerHTML = `<div class="wrap start">${dayLine()}${foodBox()}${needBox()}
-    <div class="row first"><button type="button" class="btn gold big" id="begin">${H("Start the {n} questions", {n: asked(plan).length})}</button></div>
-    ${tripLine()}${leftOut()}</div>`;
-  const count = () => { $("begin").textContent = T("Start the {n} questions", {n: asked(plan).length}); };
+    <div class="row first"><button type="button" class="btn gold big" id="begin"></button></div>
+    ${tripLine()}${startsAt(plan) > 15 * 60 + 30 ? "" : leftOut()}</div>`;
+  // late in the evening there may be only one left, or none
+  const count = () => { const n = asked(plan).length; $("begin").textContent = n > 1 ? T("Start the {n} questions", {n}) : T(n ? "Start with one question" : "Plan it"); };
+  count();
   view.querySelectorAll("[data-food]").forEach(b => b.addEventListener("click", () => {
     const on = b.getAttribute("aria-pressed") !== "true";
     F.tap(); b.setAttribute("aria-pressed", String(on)); keepFood(withMeal(b.dataset.food, on));
@@ -292,19 +313,31 @@ function startView() {
     const on = b.getAttribute("aria-pressed") !== "true";
     F.tap(); b.setAttribute("aria-pressed", String(on)); wantNeed(b.dataset.need, on);
   }));
-  $("begin").addEventListener("click", () => { F.tap(); step = 0; quiz(); arrive($("qh")); });
+  $("begin").addEventListener("click", () => { F.tap(); if (!asked(plan).length) return finish(); step = 0; quiz(); arrive($("qh")); });
 }
 
+// late in the evening nothing new starts any more: tomorrow instead
+function lateView() {
+  const d = addDays(plan.date, 1), ok = canPlan(plan.city, d), there = plannedOn(d);
+  hero(T("Today is nearly over"), T("It's {time}, so nothing new starts today.", {time: clock(now())}) + (ok || there ? " " + T("How about tomorrow?") : ""));
+  drawBulbs(0); if (cat) cat.dataset.face = "happy";
+  view.innerHTML = `<div class="wrap start">${dayLine()}<div class="row first">${there ? `<a class="btn gold big" href="#${esc(there)}">${H("{day}, planned", {day: H("Tomorrow")})}</a>` : ok ? `<a class="btn gold big" href="#${esc(plan.city)}-${d}">${H("Plan tomorrow")}</a>` : ""}<a class="btn" href="#where">${H("Pick another day")}</a></div></div>`;
+}
+// he took the quiz again, but nothing new fits: the day stays as it was
+function stays(rt) { dayBefore(rt); done = currentDay(); saveMsg = T("Nothing new fits at this time of day, so your day stays as it was."); go(plan.id); }
+
 function quiz() {
-  const list = asked(plan), qi = list[step], q = plan.questions[qi], show = Planner.answers(plan, q, nowMins());
+  const list = asked(plan), qi = list[step], q = plan.questions[qi], show = Planner.answers(plan, q, plan.at);
   showReplan(false);
   hero(plan.title);
   drawBulbs(step); if (cat) cat.dataset.face = "open";
-  view.innerHTML = `<section class="wrap quiz"><h2 id="qh" tabindex="-1"><span class="qn">${H("Question {n} of {all}", {n: step + 1, all: list.length})}<span class="sr">.</span></span> ${tx(q.q)}</h2>
+  view.innerHTML = `<section class="wrap quiz"><h2 id="qh" tabindex="-1"><span class="qn">${H("Question {n} of {all}", {n: step + 1, all: list.length})}<span class="sr">.</span></span> ${tx(Planner.ask(q, plan))}</h2>
     <div class="ans" role="group" aria-label="${esc(T("Answers"))}">${show.map(i => [q.a[i], i]).sort((x, y) => !!x[0].last - !!y[0].last).map(([a, i]) => `<button type="button" id="a${step}-${i}" data-i="${i}"${picks[qi] === i ? ` class="sel" aria-pressed="true"` : ""}>${tx(Planner.say(a, plan))}</button>`).join("")}</div>
     <div class="row"><button type="button" class="link" id="back">${H(step ? "Back to the last question" : "Back")}</button></div></section>`;
   view.querySelectorAll(".ans button").forEach(b => b.addEventListener("click", () => {
     picks[qi] = +b.dataset.i; cheer(); F.answer(step);
+    // a meal they've already had: no more questions about it
+    plan.ate = Planner.ate(plan, picks);
     // what he sees outside today counts from the next question on
     if (q.sky && onDay()) { store.sky[plan.id] = {sky: q.a[picks[qi]].sky || "", on: plan.date}; plan.sky = skySaid(plan); persist(); }
     if (step < asked(plan).length - 1) { step++; quiz(); $("qh").focus({preventScroll: true}); }
@@ -618,11 +651,12 @@ function gapFor(o, day) {
   return null;
 }
 // a stop's name inside a sentence: short in plans.js, or its name without the "Dinner at"
-const LEAD = /^(Breakfast|A late breakfast|Brunch|Turkish brunch|Dim sum brunch|Georgian dinner|Coffee and cake|Cake|Kaiserschmarrn|Pastries|Ramen|Dinner|Drinks|Cocktails|A long lunch|Cheese tasting|Wine tasting|Wine|Valley food without meat|Fondue|Pizza|Gin|Hot pools|Sledding|Sleds and lunch in the snow|Ice skating|Royal sleighs|Christmas market) (at|on|in) (the )?(?=[A-Z\u00c0-\u00de0-9])/;
+const LEAD = /^(Breakfast|A late breakfast|Brunch|Lunch|A Georgian lunch|Turkish brunch|Dim sum brunch|Georgian dinner|Coffee and cake|Cake|Kaiserschmarrn|Pastries|Ramen|Dinner|Drinks|Cocktails|A long lunch|Cheese tasting|Wine tasting|Wine|Valley food without meat|Fondue|Pizza|Gin|Hot pools|Sledding|Sleds and lunch in the snow|Ice skating|Royal sleighs|Christmas market) (at|on|in) (the )?(?=[A-Z\u00c0-\u00de0-9])/;
 const short = o => { if (o.short) return T(o.short); const s = o.name.replace(LEAD, ""); return s !== o.name ? s : LANG.code !== "en" ? T(o.name) : o.home ? s.charAt(0).toLowerCase() + s.slice(1) : s.replace(/^An? (?=[a-z])/, "the "); };
 function findHits(q, day) {
   const X = searchTerms(q);
   if (!X.raw.length) return {X, hits: []};
+  tick();
   // whoever looks for a restaurant gets one, even with food for that meal (wide)
   const free = {...plan, wide: true}, P = Planner.prepare(free), ids = day.map(x => x.option.id), nowM = onDay() ? Planner.mins(clock(now())) : null;
   const soon = nowM == null ? -1 : Math.ceil((nowM + 20) / 15) * 15;
@@ -630,7 +664,7 @@ function findHits(q, day) {
   const hits = [], EXTRAS = extrasNow();
   EXTRAS.concat(lib()).forEach(raw => {
     const score = matchScore(raw, X);
-    if (score < 3 || ids.includes(raw.id) || (raw.same && ids.includes(raw.same)) || !Planner.suits(raw, plan)) return;
+    if (score < 3 || ids.includes(raw.id) || (raw.same && ids.includes(raw.same)) || day.some(x => x.option.same === raw.id) || !Planner.suits(raw, plan)) return;
     const o = placeFor(raw.id, P);
     if (!o) return;   // closed that day, sold out, or not on the list for this day
     // first into a gap, so nothing else changes; a place from the quiz can also take the place of a stop
@@ -643,7 +677,9 @@ function findHits(q, day) {
     if (next) hits.push({kind: "swap", o: (next.find(x => x.option.id === o.id) || {}).option || o, score, next});
   });
   hits.sort((a, b) => b.score - a.score);
-  return {X, hits: hits.slice(0, 5)};
+  // a restaurant is there for lunch and for dinner, but once in the list is enough
+  const one = o => o.same || o.id;
+  return {X, hits: hits.filter((h, i) => EXTRAS.includes(h.o) || !hits.slice(0, i).some(g => one(g.o) === one(h.o))).slice(0, 5)};
 }
 // what the day would look like: which stop it takes the place of, and what else moves
 function swapText(h) {
@@ -815,12 +851,13 @@ function startOver() {
 // back to the day he had before he took the quiz again
 function dayBefore(rt) {
   store.days[plan.id] = rt.before; store.last[plan.id] = rt.picks; store.auto[plan.id] = plan.unsaid = rt.auto || {};
-  picks = rt.picks.slice(); delete store.retake[plan.id]; keepFood(rt.food || []);
+  picks = rt.picks.slice(); plan.ate = Planner.ate(plan, picks); delete store.retake[plan.id]; keepFood(rt.food || []);
 }
 
 /* food for a meal, said or taken back on a day that's already planned. Only that meal changes (refood in planner.js),
    with an undo on the day like any other change. What changed is said right under the choice. */
 function foodOnDay(meal, on) {
+  tick();
   const was = done, nm = nowMins(), soon = nm == null ? -1 : Math.ceil((nm + 20) / 15) * 15;
   const start = x => Planner.mins(x.option.at[x.slot]), key = d => d.map(x => [x.slot, x.option.id, x.option.at[x.slot]].join()).join(";");
   const cur = was.map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: x.reasons, pairWhy: x.pairWhy, done: start(x) < soon}));
@@ -890,6 +927,7 @@ function changeView() {
 }
 
 function rework(rows, today, nm, fresh) {
+  tick();
   const say = m => say2("cstat", T(m));
   const moods = [...view.querySelectorAll(".chip[aria-pressed=true]")].map(b => MOODS.find(m => m.id === b.dataset.m)).filter(Boolean);
   const change = [...view.querySelectorAll(".pick input:checked")].map(i => i.dataset.slot);
@@ -988,6 +1026,7 @@ async function finish() {
   view.innerHTML = `<div class="wrap"><p class="lead">${H("Bubutchki is planning your day...")}</p></div>`;
   tell(T("Bubutchki is planning your day..."));
   await Promise.all([loadSlots(), loadWeather()]);
+  tick();
   // the questions the forecast answers get its newest answer, and don't count as something he said
   const sky = Planner.auto(plan);
   Object.keys(plan.auto).forEach(i => { if (sky[i] != null) plan.auto[i] = sky[i]; picks[i] = plan.auto[i]; });
@@ -995,18 +1034,19 @@ async function finish() {
   // questions he didn't get, or answers about a meal out that he now has food for, don't count
   const got = asked(plan);
   picks = plan.questions.map((q, i) => plan.auto[i] != null || (got.includes(i) && picks[i] != null && Planner.foodOk(q.a[picks[i]], plan)) ? picks[i] : null);
+  plan.ate = Planner.ate(plan, picks);
   const rt = retaking();
   const day = Planner.best(plan, picks, onDay() ? {now: Planner.mins(clock(now())), keep: rt ? rt.keep : []} : {});
   if (!day.length || (rt && day.every(x => rt.keep.some(k => k.id === x.option.id)))) {
     // nothing new fits at this time of day: keep the day he had
-    if (rt) { dayBefore(rt); done = currentDay(); saveMsg = T("Nothing new fits at this time of day, so your day stays as it was."); go(plan.id); return; }
+    if (rt) return stays(rt);
     view.innerHTML = `<div class="wrap"><p class="lead">${H("Nothing fits at this time of day any more. Bubutchki hopes it was a good one.")}</p><div class="row"><a class="btn" href="#where">${H("Pick another day")}</a></div></div>`;
     return;
   }
   done = day;
   store.last[plan.id] = picks.slice(); store.days[plan.id] = pack(done); delete store.changes[plan.id]; store.auto[plan.id] = plan.unsaid; persist();
   record({answers: (plan.food.length ? [{q: "Food where you're staying:", a: mealsSaid(plan.food)}] : [])
-      .concat(picks.map((ai, qi) => ai == null ? null : {q: plan.unsaid[qi] != null ? "From the forecast:" : plan.questions[qi].q, a: Planner.say(plan.questions[qi].a[ai], plan)}).filter(Boolean))},
+      .concat(picks.map((ai, qi) => ai == null ? null : {q: plan.unsaid[qi] != null ? "From the forecast:" : Planner.ask(plan.questions[qi], plan), a: Planner.say(plan.questions[qi].a[ai], plan)}).filter(Boolean))},
     "Saving your day...", "Saved.", "Your day is saved on this phone.");
   F.done(); go(plan.id);
 }
@@ -1059,7 +1099,7 @@ function restore() {
   // answers saved before a question was added at the end still count; the new question just has no answer, and neither
   // has one he didn't get (null)
   if (Array.isArray(last) && last.some(a => a != null) && last.length <= plan.questions.length && last.every((a, i) => a == null || plan.questions[i].a[a])) {
-    picks = last.slice(); plan.unsaid = store.auto[plan.id] || {};
+    picks = last.slice(); plan.unsaid = store.auto[plan.id] || {}; plan.ate = Planner.ate(plan, picks);
     const sky = Planner.auto(plan); Object.keys(plan.unsaid).forEach(i => { if (sky[i] != null) picks[i] = sky[i]; });
     done = currentDay();
     saveMsg = claudeApi() ? "" : T("Saved on this phone.");
@@ -1254,7 +1294,7 @@ function waysBox(x) {
     : H("You'd need to get it the day before: {shop}, {where}, is open until {time} on {day}.", {shop: `<b>${tx(s.place.name)}</b>`, where: tx(s.place.where), time: Errands.hhmm(s.until), day: esc(LANG.weekday(dateOf(s.day)))})}`;
   const dir = s && s.usual ? `<p><a href="${esc(nearLink(Errands.kind("food"), ""))}" target="_blank" rel="noopener">${H("The closest one in Google Maps")}</a></p>` : s ? `<p>${mapsLink(mapsUrl(modeNow().maps, "", s.place.maps), "Directions in Google Maps", s.place.name)}</p>` : "", now0 = `<span class="badge soft">${H("In your day")}</span>`;
   return `<div class="onnow ways"><p class="lab">${H(meal === "brunch" ? "Brunch, two ways" : "Breakfast, two ways")}</p><ol class="halves" role="list">
-    <li><p class="ttl">${esc(cap(stayAt()))}${o.home ? " " + now0 : ""}</p><p>${shop || H("Nobody said there's food there yet, so get it the day before.")}</p>${dir}${o.home ? "" : `<button type="button" class="btn slim" data-in="${esc(meal)}">${H("We'll eat in")}</button>`}</li>
+    <li><p class="ttl">${esc(cap(stayAt()))}${o.home ? " " + now0 : ""}</p><p>${shop || H(onDay() ? "Nobody said there's food there yet, so look what's in the kitchen first." : "Nobody said there's food there yet, so get it the day before.")}</p>${dir}${o.home ? "" : `<button type="button" class="btn slim" data-in="${esc(meal)}">${H("We'll eat in")}</button>`}</li>
     ${out ? `<li><p class="ttl">${H("Out at a café")}${o.home ? "" : " " + now0}</p><p>${H("{name}, {where}.", {name: `<b>${tx(out.name)}</b>`, where: tx(out.where)})}</p>${o.home ? `<button type="button" class="btn slim" data-out="${esc(out.id)}">${H("We'll go out")}</button>` : ""}</li>` : ""}</ol></div>`;
 }
 function bindWays() {
@@ -1504,7 +1544,7 @@ if (menuBtn && menuBox) {
 const ANYTIME = ["install", "help", "translate", "results"];   // the pages that don't need to know the trip
 function route() {
   const h = location.hash.slice(1), f = then; then = null;
-  closeMenu();
+  closeMenu(); tick();
   if (window.Translate && h !== "translate") Translate.hide();
   if (unsub) { unsub(); unsub = null; }
   show(h);
@@ -1520,6 +1560,7 @@ function show(h) {
   const p = planFor(h);
   if (p && (!plan || p.id !== plan.id)) { plan = withUsed(p); picks = []; step = -1; done = null; saveMsg = ""; shownLit = null; calCity = p.city; calMonth = ""; }
   if (plan && !done) restore();
+  tick();
   if (h === "help") return helpView();
   if (!plan) return calendarView();
   if (h === "adjust" && done) return adjustView();
@@ -1571,7 +1612,12 @@ async function newWeather() {
   if (shownIn !== "start" || step >= 0) return;
   picks = []; plan = withUsed(planFor(plan.id)); startView();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) newWeather(); });
+// back in the app after a while: the page before the questions goes by the time, and so does the day itself
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (shownIn === "start" && step < 0 && plan && !done) { if (plan.date < dayOf(now())) return go("where"); if (plan.at !== (onDay() ? nowMins() : null)) { picks = []; plan = withUsed(planFor(plan.id)); startView(); } }
+  newWeather();
+});
 
 window.addEventListener("hashchange", route);
 route();

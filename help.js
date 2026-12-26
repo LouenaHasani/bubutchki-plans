@@ -3,7 +3,9 @@
 window.HELP = [
   {h: "Planning a day", t: [
     "Pick a city and a day in the calendar, say what you already know about that day, and answer the questions. Bubutchki picks the stops that fit your answers, the opening hours, the weather and your trip.",
-    "Every stop says when and where it is, how to get there and which of your answers led to it. Once you're back where you're staying in the afternoon or the evening, the plan leaves you there."]},
+    "Every stop says when and where it is, how to get there and which of your answers led to it.",
+    "On the day itself the time counts too: Bubutchki plans what's still ahead, and only asks about that. Around noon the day starts with lunch.",
+    "Once you're back where you're staying in the afternoon or the evening, the plan leaves you there."]},
   {h: "Your trip", t: [
     "How many of you there are, the money, a car, how much you like to walk: Bubutchki asks once, at the very beginning, and leaves out what doesn't suit you. You can change it in the menu {menu} under About your trip."]},
   {h: "Food where you're staying", t: [

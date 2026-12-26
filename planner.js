@@ -41,9 +41,12 @@
   // the meals of a city's day, in order: what they can say they have food for. With now (minutes since midnight, on the
   // day itself) without the ones that are over, because nothing can start in that part of the day any more.
   function meals(plan, now) {
-    var over = {}, from = floorOf(plan, now);
-    if (now != null) plan.slots.forEach(function (s) { if (tooLate(plan, s.id, from)) over[s.meal] = true; });
-    return plan.slots.map(function (s) { return s.meal; }).filter(function (m, i, all) { return m && !over[m] && all.indexOf(m) === i; });
+    var over = {}, from = floorOf(plan, now), L = noon(plan), kept = many(plan.kept);
+    if (now != null) plan.slots.forEach(function (s) {
+      // over: too late for it, breakfast at noon, or it has already started
+      if (tooLate(plan, s.id, from) || (L && early(s)) || (kept.indexOf(s.id) >= 0 && (s.kitchen || s.meal !== "lunch"))) over[s.meal] = true;
+    });
+    return plan.slots.filter(function (s) { return !s.late || L; }).map(function (s) { return s.meal; }).filter(function (m, i, all) { return m && !over[m] && all.indexOf(m) === i; });
   }
   // Does a question, an answer or a line on a card fit the food they have? eatOut: "dinner" only comes up without food
   // for dinner, food: "dinner" only with it.
@@ -157,6 +160,8 @@
     var w = wx(n.at, plan.date), s = plan.sky || sky(w), lift = /^the /.test(n.what || ""), v = {place: spotName(plan, n.at), what: T(n.what || "this"), t: w ? deg(w.hi) : ""};
     var white = !!w && (w.snow >= 1 || plan.sky === "snow");
     if (n.clear && s && s !== "clear") return T(s === "cloud" ? "It's cloudy in {place}, so there's no view." : s === "snow" ? "Snow is forecast in {place}, so there's no view." : "Rain is forecast in {place}, so there's no view.", v);
+    // rain down here can be snow up there, so what he sees only counts for where he is
+    if (plan.sky === "rain" && (n.dry || (n.rain != null && n.rain <= 3)) && (plan.questions || []).some(function (q) { return q.sky === n.at; })) return T("It's raining in {place}.", v);
     if (!w) return sure || !(n.cold != null || n.snow || (n.clear && !s)) ? null : T("There's no forecast for that day yet.");
     if (n.cold != null && w.hi > n.cold) return T("It gets up to {t} in {place}, too mild for {what}.", v);
     if (n.warm != null && w.hi < n.warm) return T("It only gets up to {t} in {place}, too cold for {what}.", v);
@@ -168,6 +173,12 @@
     return null;
   }
 
+  // A place that's closed over midday (break in plans.js): from when until when nobody starts there, in minutes, or null.
+  function middayOff(o, date) {
+    var r = o.open || {}, p = date && (r.periods || []).filter(function (x) { return x.break && during(date, x.dates); })[0], g = (p || r).break, d = date ? weekday(date) : "";
+    if (g && !Array.isArray(g)) g = d in g ? g[d] : g.other;
+    return g ? [mins(g[0]), mins(g[1])] : null;
+  }
   // Is place o open on this date ("YYYY-MM-DD") at this time ("HH:MM")? With minutes, it also has to stay
   // open that long, so a visit never runs past closing time.
   function openAt(o, date, time, minutes) {
@@ -181,6 +192,8 @@
       var days = period ? period.days : r.days;
       if (days && days.indexOf(day) < 0 && !listed(date, r.alsoOn)) return false;
     }
+    var off = time ? middayOff(o, date) : null;
+    if (off && mins(time) >= off[0] && mins(time) < off[1]) return false;
     var special = date && r.hours && (r.hours[date] || r.hours[date.slice(5)]);
     var hours = (period && period.hours) || r.hours;
     var h = special || (hours && ((day && hours[day]) || hours.other));
@@ -201,8 +214,9 @@
     var cafe = p ? p.cafes.filter(function (c) { return openAt(c, date, at, p.mins); })[0] : null;
     return cafe ? {at: at, cafe: cafe} : null;
   }
-  // Can he start here at this time? It has to stay open for the whole visit, and a café for the break if there is one.
-  function goes(o, date, time, minutes) { return openAt(o, date, time, minutes || o.stay || 120) && (!o.pause || !!pauseAt(o, date, time)); }
+  // Can he start here at this time? It has to stay open for the whole visit, and a café for the break if there is one. For a
+  // meal it's enough to be there an hour before they close.
+  function goes(o, date, time, minutes) { return openAt(o, date, time, minutes || (o.eats ? Math.min(o.stay || 120, 60) : o.stay || 120)) && (!o.pause || !!pauseAt(o, date, time)); }
 
   /* free start times from slots.json, for places with needsFree (the escape rooms): the list for that day, or
      null if nobody checked that day. The app only hands the planner a recent check; without one it's null. */
@@ -232,8 +246,8 @@
   // a meal they have food for, unless it's booked or he looks for one himself (plan.wide, for the search).
   function prepare(plan) {
     if (plan._ready) return plan;
-    var meal = {}, after = {};
-    plan.slots.forEach(function (s) { meal[s.id] = s.meal; after[s.id] = s.after; });
+    var meal = {}, after = {}, lunch = {}, begun = {}, L = noon(plan), ate = many(plan.ate);
+    plan.slots.forEach(function (s) { meal[s.id] = s.meal; after[s.id] = s.after; lunch[s.id] = !!s.kitchen; begun[s.id] = early(s) && !!(L || ate.indexOf(s.meal) >= 0); });
     var places = plan.options || root.PLACES || [], book = plan.bookings || {}, skip = plan.skip || [], free = plan.times || {}, opts = [], weathered = [];
     places.forEach(function (o) {
       if (skip.indexOf(o.id) >= 0) return;
@@ -250,6 +264,11 @@
         if (b && b.slot && b.slot !== s) return;
         if (o.eats && !b && !plan.wide && has(plan, meal[s])) return;
         if (o.kitchen && !has(plan, meal[s])) return;
+        // lunch out is a stop of its own only when the day starts around noon. Then the day out isn't lunch as well, and
+        // there's no breakfast any more
+        if ((o.eats && !b && meal[s] === "lunch" && lunch[s] !== !!L) || begun[s]) return;
+        // they said they've already had that meal
+        if ((o.eats || o.kitchen) && !b && !plan.wide && meal[s] && ate.indexOf(meal[s]) >= 0) return;
         // after a dinner at home nobody goes out again (after on a slot)
         if (after[s] && has(plan, after[s]) && !o.home && !b && !plan.wide) return;
         // a booking fixes the time; otherwise the day's free start times, if they were checked, or the usual ones
@@ -341,45 +360,97 @@
   function startAfter(plan, prev, prevStart, o, wants, floor) {
     var earliest = floor || 0;
     if (prev) earliest = Math.max(earliest, prevStart + (prev.stay || 120) + travel(plan, prev, o));
+    // on the day itself they still have to get there: a drive counts from now, from the stop before if they've only just
+    // been there, or else from where they're staying
+    if (floor != null && plan.at != null) {
+      var near = prev && prevStart + (prev.stay || 120) > plan.at - 60, way = near && Math.max(prev.drive || 0, o.drive || 0) >= 10 ? travel(plan, prev, o) : o.drive || 0;
+      if (way >= 10) earliest = Math.max(earliest, plan.at + 20 + way);
+    }
     for (var i = 0; i < wants.length; i++) { var w = mins(wants[i]); if (w >= earliest) return w; }
     if (!o.about) return null;
     var m = Math.ceil(earliest / 15) * 15;
     // nothing starts after midnight: that would be the next day
     if (m >= 24 * 60) return null;
+    // in the middle of its midday break: right after that
+    var off = middayOff(o, plan.date);
+    if (off && m >= off[0] && m < off[1]) m = off[1];
     return goes(o, plan.date, hhmm(m)) ? m : null;
   }
 
-  // Is this start too late for its part of the day (until on a slot)? Breakfast at two in the afternoon is lunch.
-  function tooLate(plan, slot, start) { return plan.slots.some(function (s) { return s.id === slot && s.until && start > mins(s.until); }); }
+  // On the day itself (plan.at), from when on something new can start: a little after now, or once the stop they're at is over
+  // (plan.busy). null on any other day.
+  function freeFrom(plan, now) {
+    var at = now == null ? plan.at : now;
+    return at == null ? null : Math.max(floorOf(plan, at), plan.busy ? Math.ceil(plan.busy / 15) * 15 : 0);
+  }
+  // Is this start too late for its part of the day (until on a slot)? Breakfast at two in the afternoon is lunch. A place
+  // can have a latest start of its own there (last): dinner is over by nine, but a bar or a film can still wait.
+  function tooLate(plan, slot, start, o) { return plan.slots.some(function (s) { var u = (o && o.last && o.last[slot]) || s.until; return s.id === slot && u && start > mins(u); }); }
+  // Is a part of the day over, so nothing can start in it any more? from: when the first new stop could start.
+  function over(plan, slot, from) {
+    return from != null && tooLate(plan, slot, from) && !(plan.options || []).some(function (o) { return o.last && o.last[slot] && o.slots.indexOf(slot) >= 0 && from <= mins(o.last[slot]); });
+  }
+  /* The time they take the quiz counts, on the day itself (plan.at, minutes since midnight): the day starts after it, and
+     only what's still ahead gets asked and planned. Around noon (from start to until on the slot for lunch) lunch comes
+     first, at home or out, and breakfast is over. noon is that slot, or null. A slot with late: true (lunch in Munich, where
+     a day usually starts with brunch) is only there then, or when they've already had breakfast, and not on a day that
+     did start with brunch (kept: the parts of the day that have already started). early: is this a meal before lunch? */
+  function noon(plan) {
+    var from = freeFrom(plan), ate = many(plan.ate), kept = many(plan.kept);
+    return from == null ? null : (plan.all || plan.slots).filter(function (s) {
+      if (s.late && kept.some(function (k) { return early(slotOf(plan, k)); })) return false;
+      return s.start && from <= mins(s.until) && (from >= mins(s.start) || (s.late && ate.indexOf("brunch") >= 0));
+    })[0] || null;
+  }
+  function early(s) { return s.meal === "breakfast" || s.meal === "brunch"; }
   // Can this place still come up on that day? With now (minutes since midnight, on the day itself) only if it
   // still fits before it closes.
   function canCome(P, id, now) {
-    var o = P.options.filter(function (x) { return x.id === id; })[0], floor = floorOf(P, now);
+    var o = P.options.filter(function (x) { return x.id === id; })[0], floor = now == null ? floorOf(P, now) : freeFrom(P, now), kept = many(P.kept);
     return !!o && o.slots.some(function (s) {
+      if (kept.indexOf(s) >= 0) return false;   // that part of the day has already started
       var start = P.slots.some(function (x) { return x.id === s; }) ? startAfter(P, null, null, o, o.times[s], floor) : null;
-      return start != null && !tooLate(P, s, start);
+      return start != null && !tooLate(P, s, start, o);
     });
   }
+  // Can anything still happen that day, at the time they take the quiz?
+  function left(plan) { var P = prepare(plan); return P.options.some(function (o) { return canCome(P, o.id, plan.at); }); }
   // The answers a question offers that day, as numbers in its list: the ones inside their dates, and an answer
   // about certain places (needs) only while one of them can come up, so nobody picks sledding in the rain. The same
   // goes for food: nobody gets asked about a café when breakfast is in the kitchen.
-  function answers(plan, q, now) {
-    var P = null, out = [];
+  function answers(plan, q, now, ready) {
+    var P = ready || null, out = [];
     q.a.forEach(function (a, i) {
-      if (!onDate(a, plan.date) || !foodOk(a, plan)) return;
+      if (!onDate(a, plan.date) || !foodOk(a, plan) || !timely(a, plan) || (a.hadnt && many(plan.ate).indexOf(a.hadnt) >= 0)) return;
       if (a.needs) { P = P || prepare(plan); if (!many(a.needs).some(function (id) { return canCome(P, id, now); })) return; }
       out.push(i);
     });
     return out;
   }
+  // Does a question or an answer make sense at the time they take the quiz? until: not once the day starts later than that.
+  // from: only on the day itself, once it does ("We've already eaten.").
+  function timely(x, plan) {
+    var from = freeFrom(plan);
+    return !(x.from && (from == null || from < mins(x.from))) && !(x.until && from != null && from > mins(x.until));
+  }
+  // The words of a question. After dark some need others: late: {from: "16:45", q: "..."}.
+  function ask(q, plan) { return q.late && timely({from: q.late.from}, plan) ? q.late.q : q.q; }
   // The questions he gets, in order, as numbers in the plan's list: without the ones the forecast answered (plan.auto),
-  // a question about a meal only if it fits the food they have, and on the day itself (plan.at: the time the quiz
-  // started) none about a part of the day that's over (slot). pos: where a question comes, if not at its own place in
-  // the list (new ones go at the end of the list, so answers saved before still line up).
+  // and a question about a meal only if it fits the food they have. On the day itself (plan.at: the time the quiz started)
+  // there's none about a part of the day that's over (slot, until) or has already started (plan.kept), or about a meal they've
+  // already had (plan.ate), and none that has only one answer left. noon: only when the day starts with lunch. pos: where a question comes, if not at its own
+  // place in the list (new ones go at the end of the list, so answers saved before still line up).
   function asks(plan) {
-    var qs = plan.questions, pos = function (i) { return qs[i].pos == null ? i : qs[i].pos; }, from = floorOf(plan, plan.at);
+    var qs = plan.questions, pos = function (i) { return qs[i].pos == null ? i : qs[i].pos; }, from = freeFrom(plan), L = noon(plan), ate = many(plan.ate), kept = many(plan.kept), P = null;
     return qs.map(function (q, i) { return i; }).filter(function (i) {
-      return !(plan.auto && plan.auto[i] != null) && foodOk(qs[i], plan) && tripOk(qs[i], plan) && !(plan.at != null && qs[i].slot && tooLate(plan, qs[i].slot, from));
+      var q = qs[i], s = q.slot && slotOf(plan, q.slot);
+      if ((plan.auto && plan.auto[i] != null) || !foodOk(q, plan) || !tripOk(q, plan) || !timely(q, plan) || (q.noon && (!L || kept.indexOf(L.id) >= 0))) return false;
+      if (plan.at == null) return true;
+      if (s && kept.indexOf(s.id) >= 0) return false;
+      // a meal they've already had: only the question where they said so stays, because its answer has to count
+      if (s && s.meal && ate.indexOf(s.meal) >= 0) { if (!q.a.some(function (a) { return a.ate; })) return false; }
+      else if (s && s.id && (over(plan, s.id, from) || (L && early(s)))) return false;
+      return answers(plan, q, plan.at, P = P || prepare(plan)).length > 1;
     }).sort(function (a, b) { return pos(a) - pos(b); });
   }
   // Questions the forecast can answer: the one about the sky (sky: a spot), as {question: answer}. The app only
@@ -387,7 +458,7 @@
   function auto(plan) {
     var out = {};
     plan.questions.forEach(function (q, qi) {
-      var s = q.sky && sky(wx(q.sky, plan.date)); if (s === "rain") s = "cloud";
+      var s = q.sky && sky(wx(q.sky, plan.date)); if (s === "rain" && !q.a.some(function (a) { return a.sky === s; })) s = "cloud";
       if (s) q.a.forEach(function (a, ai) { if (a.sky === s && out[qi] == null) out[qi] = ai; });
     });
     return out;
@@ -397,9 +468,20 @@
      it. It has no fixed place: usually it comes after the day out, before it when the day starts late, and it stays
      out when they're away over lunch, so they take it along (foodLines). versions lists these days to try. fixed: the
      stops that stay, and from: when the first new stop can start, both as in search. Planned around lunchtime, a day
-     without it still leaves 45 minutes to eat before going out (wait). */
+     without it still leaves 45 minutes to eat before going out (wait).
+     A day that starts around noon (noon) has lunch in it, at home or out, unless the trip comes with lunch (fed: true on a
+     place). If there's no time for a trip after it, the trip goes, and a day without any lunch is the last resort (cost). Whoever has had dinner already doesn't need another stop
+     before the bar. */
   function versions(plan, fixed, from) {
-    var L = plan.slots.filter(function (s) { return s.kitchen; })[0], f = fixed || {};
+    var list = lunches(plan, fixed || {}, from);
+    if (many(plan.ate).indexOf("dinner") >= 0) list.slice().forEach(function (p) {
+      var slots = p.slots.filter(function (s) { return s.meal !== "dinner" || (fixed || {})[s.id]; });
+      if (slots.length < p.slots.length && slots.some(function (s) { return s.after === "dinner"; })) { var q = copy(p); q.slots = slots; list.push(q); }
+    });
+    return list;
+  }
+  function lunches(plan, f, from) {
+    var L = plan.slots.filter(function (s) { return s.kitchen; })[0];
     if (!L) return [plan];
     var at = plan.slots.indexOf(L), rest = plan.slots.filter(function (s) { return s !== L; }), trip = at > 0 ? rest[at - 1] : null;
     var first = copy(plan), bare = copy(plan), fl = f[L.id], ft = trip && f[trip.id];
@@ -407,6 +489,11 @@
     var out = rest.some(function (s) { var x = f[s.id]; return x && x.done ? mins(x.at) + (x.o.stay || 120) > from : s.meal === "breakfast"; });
     if (from >= 660 && from <= 855 && !out) bare.wait = 45;
     if (trip) { var l = copy(L); l.first = true; first.slots = rest.slice(0, at - 1).concat([l], rest.slice(at - 1)); }
+    if (!fl && noon(plan) === L) {
+      var fed = copy(bare), less = copy(plan), gone = trip && trip.meal === "lunch" && !ft; fed.wait = 0; fed.fed = true; bare.cost = 100;
+      less.slots = plan.slots.filter(function (s) { return s !== trip; }); less.cost = 30;
+      return (trip && !(ft && ft.done) ? [first] : []).concat([plan], rest.some(function (s) { return s.meal === "lunch"; }) ? [fed] : [], gone ? [less] : [], [bare]);
+    }
     if (!fl) return [plan].concat(trip && !(ft && ft.done) ? [first] : [], [bare]);
     if (!trip) return [plan];
     if (ft && ft.at && fl.at) return [mins(ft.at) < mins(fl.at) ? plan : first];
@@ -416,7 +503,7 @@
   // the morning is over: the stop before ends at 11:00 or later, or the day starts then.
   function lunchtime(plan, i, start, chosen, times, from) {
     var prev = chosen[i - 1];
-    if (plan.slots[i].first && (prev ? times[i - 1] + (prev.stay || 120) : from || 0) < 660) return false;
+    if (plan.slots[i].first && Math.max(prev ? times[i - 1] + (prev.stay || 120) : 0, from || 0) < 660) return false;
     return !plan.slots.slice(0, i).some(function (s, k) { return s.meal === "breakfast" && start < times[k] + 180; });
   }
   // The best of several versions of a day. Lunch at home counts a little extra, so it's there whenever the day leaves
@@ -426,7 +513,7 @@
     plans.forEach(function (p) {
       var x = search(p, t, opt);
       if (!x) return;
-      x.plan = p; x.total = x.score + (p.slots.some(function (s) { return s.kitchen; }) ? 4 : 0);
+      x.plan = p; x.total = x.score + (p.slots.some(function (s) { return s.kitchen; }) ? 4 : 0) - (p.cost || 0);
       if (!top || x.total > top.total) top = x;
     });
     return top;
@@ -458,7 +545,8 @@
     function fitOf(o, s) { var k = o.id + "|" + s; return k in memo ? memo[k] : (memo[k] = fit(o, t, s)); }
     // kind can be one word or a list: a stop that is two things at once clashes with either
     function kinds(o) { return [].concat(o.kind || []); }
-    function clash(o, others) { var k = kinds(o); return others.some(function (c) { return c.id === o.id || kinds(c).some(function (x) { return k.indexOf(x) >= 0; }); }); }
+    // same: the id of the same place under another name, like a restaurant for lunch that's also there for dinner
+    function clash(o, others) { var k = kinds(o); return others.some(function (c) { return (c.same || c.id) === (o.same || o.id) || kinds(c).some(function (x) { return k.indexOf(x) >= 0; }); }); }
     // the places for each slot, and the most each slot could still add: a branch that can't beat the best day
     // found so far stops early. It only skips days that would lose or tie, so the day it finds stays the same.
     var cand = slots.map(function (s) { return fixed[s] ? [fixed[s].o] : plan.options.filter(function (o) {
@@ -481,6 +569,8 @@
         if (f) {
           // free: the place he picked in the search, which can't start in the past and needs its route like the walk
           if (f.free && o.routes && !(prev && o.routes[prev.id])) return;
+          // what has already happened can't have a new stop before it that ends later
+          if (f.done && prev && !(fixed[slots[i - 1]] || {}).done && mins(f.at) < times[i - 1] + (prev.stay || 120)) return;
           start = f.done ? mins(f.at) : startAfter(plan, prev, times[i - 1], o, f.at ? [f.at] : (o.times && o.times[s]) || [o.at[s]], f.free ? opt.from : null);
         } else {
           if (o.swapOnly && !opt.swap && (o.swapOnly === true || o.swapOnly.indexOf(s) >= 0)) return;
@@ -495,10 +585,12 @@
           if (o.routes && !(prev && o.routes[prev.id])) return;
           start = startAfter(plan, prev, times[i - 1], o, (o.times && o.times[s]) || [o.at[s]], first);
         }
-        if (start == null || ((!f || f.free) && tooLate(plan, s, start))) return;
+        if (start == null || ((!f || f.free) && tooLate(plan, s, start, o))) return;
         var moved = opt.still && f && f.at && !f.done ? start - mins(f.at) : 0;
-        if (moved > 0 && tooLate(plan, s, start)) return;
+        if (moved > 0 && tooLate(plan, s, start, o)) return;
         if (!f && plan.slots[i].kitchen && !lunchtime(plan, i, start, chosen, times, opt.from)) return;
+        // this day has no lunch of its own, so it has to come with the trip
+        if (!f && plan.fed && plan.slots[i].meal === "lunch" && !(o.fed && start <= 780)) return;
         if (!f && (opt.busy || []).some(function (x) { return start < x[1] && start + (o.stay || 120) > x[0]; })) return;
         var p = prev ? pair(plan, prev.id, o.id) : null;
         var extra = (p ? p.bonus : 0) + (opt.prefer && opt.prefer[s] === o.id ? 0.5 : 0);
@@ -557,13 +649,33 @@
     return c;
   }
 
+  // The meals he says they've already had (ate on an answer, like "We've already eaten.").
+  function ate(plan, picks) {
+    return (picks || []).map(function (ai, qi) { var q = plan.questions[qi], a = q && q.a[ai]; return a && foodOk(q, plan) ? a.ate : ""; }).filter(Boolean);
+  }
+  // When the last of these stops is over, in minutes: [{id, at}]
+  function busy(raw, stops) {
+    return Math.max.apply(null, [0].concat(stops.map(function (c) {
+      var o = (raw.options || root.PLACES || []).filter(function (x) { return x.id === c.id; })[0];
+      return c.at && o ? mins(c.at) + (o.stay || 120) : 0;
+    })));
+  }
+  // the plan with that, and with the parts of the day that have already started (current: the day so far, with done)
+  function soFar(raw, picks, current, but) {
+    var p = copy(raw); p.ate = ate(raw, picks).filter(function (m) { return m !== but; });
+    var done = (current || []).filter(function (c) { return c.done; });
+    p.kept = done.map(function (c) { return c.slot; });
+    p.busy = busy(raw, done);
+    return p;
+  }
+
   // The best day for his answers.
   //   keep: when he takes the quiz again on the day, the stops already done or under way, [{slot, id, at, reasons}].
   //         They stay as they are and the rest of the day is planned around them.
   //   now:  minutes since midnight on the day itself, so nothing new starts in the past.
   function best(raw, picks, opt) {
     opt = opt || {};
-    var plan = prepare(raw), t = tally(plan, picks), fixed = {}, kept = {};
+    var plan = prepare(soFar(raw, picks, (opt.keep || []).map(function (c) { return {slot: c.slot, id: c.id, at: c.at, done: true}; }))), t = tally(plan, picks), fixed = {}, kept = {};
     (opt.keep || []).forEach(function (c) {
       var o = known(plan, c.id, c.slot, c.at);
       if (o) { fixed[c.slot] = {o: o, at: c.at, done: true}; kept[c.slot] = c; }
@@ -624,16 +736,16 @@
   // Returns the new day, with changed: "new" on new places and "moved" on stops that only moved, or
   // null if nothing fits.
   function replan(raw, picks, current, change, moods, now) {
-    var plan = prepare(raw), t = tally(plan, picks), fresh = !moods || !moods.length, fixed = {}, avoid = {}, prefer = {}, from = floorOf(plan, now);
+    var plan = prepare(soFar(raw, picks, current)), t = tally(plan, picks), fresh = !moods || !moods.length, fixed = {}, avoid = {}, prefer = {}, from = floorOf(plan, now);
     (moods || []).forEach(function (m) {
       for (var k in m.tags) t[k] = (t[k] || 0) + MOOD_WEIGHT * m.tags[k];
       if (m.fresh) fresh = true;
     });
     current.forEach(function (c) {
       // a part of the day where nothing new can start any more stays as it is
-      var over = from != null && tooLate(plan, c.slot, from), keep = c.done || over || change.indexOf(c.slot) < 0;
+      var past = over(plan, c.slot, from), keep = c.done || past || change.indexOf(c.slot) < 0;
       var o = keep ? known(plan, c.id, c.slot, c.at) : plan.options.filter(function (x) { return x.id === c.id && x.slots.indexOf(c.slot) >= 0; })[0];
-      if (o && keep) fixed[c.slot] = {o: o, at: c.at, done: !!c.done || over};
+      if (o && keep) fixed[c.slot] = {o: o, at: c.at, done: !!c.done || past};
       else if (fresh && !slotOf(plan, c.slot).kitchen) avoid[c.slot] = c.id;
       else prefer[c.slot] = c.id;
     });
@@ -657,7 +769,7 @@
   //   id:      the place.   now: minutes since midnight if the day is today, else null.
   // Returns the new day, with changed as in replan, or null if the place doesn't fit.
   function swapIn(raw, picks, current, id, now) {
-    var plan = prepare(raw), t = tally(plan, picks), from = floorOf(plan, now);
+    var plan = prepare(soFar(raw, picks, current)), t = tally(plan, picks), from = floorOf(plan, now);
     var o = plan.options.filter(function (x) { return x.id === id; })[0];
     if (!o) return null;
     var was = {}, top = null;
@@ -696,15 +808,15 @@
        raw.food: the food they have now.   meal: the one that changed.   busy: times of extra stops, as in search.
      Returns the day, with changed as in replan, or null if nothing fits. */
   function refood(raw, picks, current, meal, now, busy) {
-    var plan = prepare(raw), t = tally(plan, picks), on = has(plan, meal), from = floorOf(plan, now), fixed = {}, was = {}, only = {}, open = null;
+    var plan = prepare(soFar(raw, picks, current, meal)), t = tally(plan, picks), on = has(plan, meal), from = floorOf(plan, now), fixed = {}, was = {}, only = {}, open = null;
     var p = asIs(plan, current, on && meal === "lunch");
     current.forEach(function (c) {
-      var s = slotOf(plan, c.slot), o = known(plan, c.id, c.slot, c.at) || {}, over = c.done || (from != null && tooLate(plan, c.slot, from));
+      var s = slotOf(plan, c.slot), o = known(plan, c.id, c.slot, c.at) || {}, past = c.done || over(plan, c.slot, from);
       was[c.slot] = c;
-      var change = !over && s.meal === meal && !(raw.bookings || {})[c.id] && (on ? o.eats : o.home);
-      if (!change) { if (o.id) fixed[c.slot] = {o: o, at: c.at, done: over}; return; }
-      // no more food for lunch: the part for lunch at home goes
-      if (s.kitchen) { p.slots = p.slots.filter(function (x) { return x.id !== s.id; }); return; }
+      var change = !past && s.meal === meal && !(raw.bookings || {})[c.id] && (on ? o.eats : o.home);
+      if (!change) { if (o.id) fixed[c.slot] = {o: o, at: c.at, done: past}; return; }
+      // no more food for lunch: the part for lunch at home goes, or it's lunch out if the day has only just started with it
+      if (s.kitchen && !on && !noon(plan)) { p.slots = p.slots.filter(function (x) { return x.id !== s.id; }); return; }
       var home = plan.options.filter(function (x) { return x.home && x.slots.indexOf(c.slot) >= 0; });
       if (on && home.length) only[c.slot] = home.map(function (x) { return x.id; });
       open = c.slot;
@@ -784,9 +896,9 @@
     }).sort(function (x, y) { return y.score - x.score || x.order - y.order; });
   }
 
-  var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, goes: goes, pauseAt: pauseAt, check: check, answers: answers, asks: asks, auto: auto,
+  var api = {day: day, onDate: onDate, films: films, best: best, rebuild: rebuild, replan: replan, swapIn: swapIn, prepare: prepare, openAt: openAt, goes: goes, pauseAt: pauseAt, check: check, answers: answers, asks: asks, ask: ask, ate: ate, auto: auto, noon: noon, left: left, busy: busy, floor: floorOf,
     has: has, meals: meals, foodOk: foodOk, say: say, refood: refood, foodLines: foodLines, walks: walks, wayOnFoot: wayOnFoot, footOk: footOk, onFoot: onFoot,
-    wx: wx, sky: sky, deg: deg, weatherNo: weatherNo, suits: suits, tripOk: tripOk, settles: settles, settled: settled, slotOf: slotOf,
+    tooLate: tooLate, wx: wx, sky: sky, deg: deg, weatherNo: weatherNo, suits: suits, tripOk: tripOk, settles: settles, settled: settled, slotOf: slotOf,
     tally: tally, points: fit, bestShow: bestShow, mins: mins, hhmm: hhmm, during: during, travel: function (raw, a, b) { return travel(prepare(raw), a, b); }};
   root.Planner = api;
   if (typeof module !== "undefined") module.exports = api;

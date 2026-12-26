@@ -1,8 +1,10 @@
 /* Checks the planner's data before it goes online: node tools/check.js
    It loads plans.js, live.js, forecast.js, weather.js and planner.js like the app does, checks them for mistakes,
    plans a sample of answer sets for each city on many dates (CITIES) to make sure each one gives a full day without
-   overlaps, and lists what's on at the museums that day. Aosta is planned in four kinds of weather: the saved
-   forecast, cold with snow, heavy rain, and no forecast at all. Every day is also planned with food where they're
+   overlaps, and lists what's on at the museums that day. Both cities are planned in four kinds of weather: the saved
+   forecast, cold with snow, heavy rain, and no forecast at all. They're also planned on the day itself, at every time of
+   it: nothing starts in the past or before they can get there, no question is about something that's over, and around noon
+   there's lunch. Every day is also planned with food where they're
    staying, for every combination of meals, and each meal is switched on or off on the planned day. No walk may be
    longer than an hour and a half in one go, with the ways before and after it, and something longer needs a café that's
    open for a break in the middle. Whoever is back where they're staying in the afternoon or evening stays there. Every kind
@@ -72,6 +74,7 @@ for (const [id, v] of Object.entries((L && L.places) || {})) {
 }
 
 // plans.js: the texts, facts that only show part of the year, and pairs
+const isTime = t => typeof t === "string" && /^\d{2}:\d{2}$/.test(t);
 const isDay = d => typeof d === "string" && (/^\d{2}-\d{2}$/.test(d) || isDate(d));
 // weather: {...} on a place or a fact. The spot has to be one of its city's, and every need one the planner knows
 const spotsOf = p => (Object.values(CITIES).find(c => (c.places || []).includes(p)) || {}).spots || {};
@@ -91,6 +94,11 @@ for (const p of ALL) {
   if (p.side !== undefined && !["west", "east", "south", "north"].includes(p.side)) problems.push(`${w}: side must be west, east, south or north`);
   if (p.drive > 0 && !p.side) problems.push(`${w}: a place with a drive needs a side`);
   weather(w, p.weather, spotsOf(p));
+  // the latest start of its own, a break over midday, and the place it also is
+  Object.entries(p.last || {}).forEach(([k, t]) => { if (!p.slots.includes(k) || !isTime(t)) problems.push(`${w}: last needs one of its slots and a time, like {evening: "22:30"}`); });
+  [p.open || {}].concat((p.open || {}).periods || []).filter(x => x.break).forEach(x => (Array.isArray(x.break) ? [x.break] : Object.values(x.break).filter(Boolean)).forEach(b => { if (b.length !== 2 || !b.every(isTime) || b[0] >= b[1]) problems.push(`${w}: break needs from and to, like ["12:30", "14:00"]`); }));
+  if (p.same && !ids.has(p.same)) problems.push(`${w}: same must be an id from PLACES`);
+  if (p.fed !== undefined && p.fed !== true) problems.push(`${w}: fed is true or left out`);
   const C = cityOfPlace(p), meals = mealsOf(C), mealSlots = p.slots.filter(sl => (C.slots.find(x => x.id === sl) || {}).meal);
   if (p.eats && !mealSlots.length) problems.push(`${w}: eats is for a place you go to for a meal, and none of its slots has one`);
   if (p.kitchen && (!p.home || mealSlots.length !== p.slots.length)) problems.push(`${w}: kitchen is for a meal at home, so it needs home: true and only slots with a meal`);
@@ -177,7 +185,8 @@ for (const [k, c] of Object.entries(CITIES)) {
   if (c.dates !== undefined && !isRanges(c.dates)) problems.push(`${w}: dates must be a list like [["2026-12-24", "2027-01-01"]]`);
   if (c.modes !== undefined && (!Array.isArray(c.modes) || !c.modes.length || c.modes.some(m => !["car", "transit", "walk"].includes(m)))) problems.push(`${w}: modes is a list of car, transit and walk`);
   const when = (x, ww) => { if (x.dates !== undefined && !isRanges(x.dates)) problems.push(`${ww}: dates must be a list like [["11-15", "01-06"]]`); if (x.not !== undefined && !isRanges(x.not)) problems.push(`${ww}: not must be a list like [["01-01", "01-01"]]`); };
-  c.slots.forEach(sl => { if (!sl.id || !sl.label) problems.push(`${w}: every slot needs an id and a label`); style(w, sl.label); when(sl, `${w} slot ${sl.id}`); if (sl.until !== undefined && !/^\d{2}:\d{2}$/.test(sl.until)) problems.push(`${w} slot ${sl.id}: until must be a time like 11:45`); });
+  c.slots.forEach(sl => { if (!sl.id || !sl.label) problems.push(`${w}: every slot needs an id and a label`); style(w, sl.label); when(sl, `${w} slot ${sl.id}`); if (sl.until !== undefined && !isTime(sl.until)) problems.push(`${w} slot ${sl.id}: until must be a time like 11:45`);
+    if (sl.start !== undefined && (!isTime(sl.start) || !sl.kitchen)) problems.push(`${w} slot ${sl.id}: start is a time like 12:00, on the slot for lunch`); });
   for (const [id, x] of Object.entries(c.spots || {})) { if (!x.name || ![x.lat, x.lon, x.m].every(Number.isFinite)) problems.push(`${w} spot ${id}: needs name, lat, lon and m`); style(`${w} spot ${id}`, x.name); }
   (c.show || []).forEach(id => { if (!(c.spots || {})[id]) problems.push(`${w} show: ${id} isn't one of its spots`); });
   const slotIds = new Set(c.slots.map(sl => sl.id)), meals = mealsOf(c);
@@ -193,9 +202,14 @@ for (const [k, c] of Object.entries(CITIES)) {
   c.questions.forEach((q, i) => {
     const qw = `${w} question ${i + 1}`;
     [q.q, ...q.a.map(x => x.t)].forEach(t => style(qw, t)); when(q, qw); q.a.forEach((x, j) => when(x, `${qw} answer ${j + 1}`));
-    if (q.a.filter(x => !x.dates && !x.not && !x.needs && !x.food).length < 2 || q.a.filter(x => !x.dates && !x.not && !x.needs && !x.eatOut).length < 2) problems.push(`${qw}: needs at least two answers that show every day, with and without food`);
+    if (q.a.filter(x => !x.dates && !x.not && !x.needs && !x.from && !x.food).length < 2 || q.a.filter(x => !x.dates && !x.not && !x.needs && !x.from && !x.eatOut).length < 2) problems.push(`${qw}: needs at least two answers that show every day, with and without food`);
     foodRule(qw, q, meals); q.a.forEach((x, j) => { foodRule(`${qw} answer ${j + 1}`, x, meals); altRule(`${qw} answer ${j + 1}`, x, meals, "t"); });
     if (q.trip !== undefined && !Object.entries(q.trip).every(([k, v]) => { const t = TRIP.find(x => x.id === k); return t && [].concat(v).every(y => t.a.some(z => z.v === y)); })) problems.push(`${qw}: trip needs answers from TRIP`);
+    // by the time of the day: from, until, other words later on, and a meal they've already had
+    [q].concat(q.a, q.late || []).forEach(x => ["from", "until"].forEach(k => { if (x[k] !== undefined && !isTime(x[k])) problems.push(`${qw}: ${k} must be a time like 17:00`); }));
+    if (q.late !== undefined) { if (!q.late.from || !q.late.q) problems.push(`${qw}: late needs from and q`); style(qw, q.late.q); }
+    q.a.forEach((x, j) => { if (x.hadnt !== undefined && !meals.includes(x.hadnt)) problems.push(`${qw} answer ${j + 1}: hadnt has to be a meal`); if (x.ate !== undefined && (!meals.includes(x.ate) || !x.from)) problems.push(`${qw} answer ${j + 1}: ate has to be a meal, and it needs from`); if (!x.ate && !x.tags) problems.push(`${qw} answer ${j + 1}: needs tags`); });
+    if (q.noon !== undefined && !c.slots.some(x => x.start)) problems.push(`${qw}: noon needs a slot for lunch with a start`);
     if (q.pos !== undefined && !Number.isFinite(q.pos)) problems.push(`${qw}: pos must be a number, like 5.5 for between the sixth and the seventh`);
     if (q.slot !== undefined && !(c.slots.find(x => x.id === q.slot) || {}).until) problems.push(`${qw}: slot has to be one of the city's slots with an until`);
     q.a.forEach((x, j) => [].concat(x.needs || []).forEach(id => { if (!lib.has(id)) problems.push(`${qw} answer ${j + 1}: needs ${id}, which isn't one of its places`); }));
@@ -252,7 +266,7 @@ HELP.forEach(x => { style("help.js", x.h); x.t.forEach(t => { style(`help.js ${x
 {
   const S = window.FORECAST, ids = Weather.spots().map(x => x[0]);
   if (!S || isNaN(Date.parse(S.checked)) || !/[+-]\d{2}:\d{2}$|Z$/.test(S.checked)) problems.push('forecast.js: checked must be a time with its offset, like "2026-12-25T11:20:00+01:00"');
-  ids.forEach(id => { if (!((S || {}).spots || {})[id]) problems.push(`forecast.js: no forecast for ${id}`); });
+  ids.forEach(id => { if (!((S || {}).spots || {})[id]) notes.push(`forecast.js has nothing for ${id} yet, so there the app waits for its own forecast. node tools/forecast.js gets a new one`); });
   for (const [id, days] of Object.entries((S && S.spots) || {})) for (const [d, x] of Object.entries(days))
     if (!isDate(d) || !["hi", "lo", "sun", "rain", "snow", "gust"].every(k => Number.isFinite(x[k])) || x.lo > x.hi + 1) problems.push(`forecast.js ${id} ${d}: needs hi, lo, sun, rain, snow and gust`);
 }
@@ -382,7 +396,7 @@ const subsets = a => a.reduce((r, x) => r.concat(r.map(y => y.concat(x))), [[]])
         if (o.eats && P.has(p, meal)) bad.add(`${how}: ${o.name}, although there's food for ${meal}`);
         if (o.kitchen && !P.has(p, meal)) bad.add(`${how}: ${o.name} without food for ${meal}`);
         if (prev && t < P.mins(prev.option.at[prev.slot]) + (prev.option.stay || 120)) bad.add(`${how}: stops overlap`);
-        if (defs[x.slot].until && t > P.mins(defs[x.slot].until)) bad.add(`${how}: ${o.name} at ${o.at[x.slot]} is too late for ${x.slot}`);
+        if (P.tooLate(p, x.slot, t, o)) bad.add(`${how}: ${o.name} at ${o.at[x.slot]} is too late for ${x.slot}`);
         if (meal === "dinner" && P.has(p, "dinner") && !o.home && !lines[x.slot]) bad.add(`${how}: no word about dinner on ${o.name}`);
         if (!o.home && !defs[x.slot].again && P.settled(p, d, i)) bad.add(`${how}: back home, and then out again to ${o.name}`);
       });
@@ -404,6 +418,56 @@ const subsets = a => a.reduce((r, x) => r.concat(r.map(y => y.concat(x))), [[]])
     bad.forEach(x => problems.push(`${w}: ${x}`));
   }
   console.log(`${count} days planned with food where they're staying, never more than ${stretch} minutes on foot in one go`);
+}
+// on the day itself, at every time of the day: the quiz as it comes up then, and the day it gives
+{
+  window.WEATHER = WEATHERS[0][1];
+  let count = 0, noons = 0, again = 0; const bad = new Set(), last = {};
+  // the quiz as it comes up in the app, one question after the other, with any of the answers
+  const take = (plan, w) => {
+    const picks = [];
+    for (let step = 0; ; step++) {
+      const list = P.asks(plan); if (step >= list.length) break;
+      const qi = list[step], q = plan.questions[qi], ok = P.answers(plan, q, plan.at);
+      if (ok.length < 2) bad.add(`${w}: "${q.q}" has only ${ok.length} answers`);
+      picks[qi] = ok[Math.floor(rnd() * ok.length)]; if (q.sky) plan.sky = q.a[picks[qi]].sky || ""; plan.ate = P.ate(plan, picks);
+    }
+    // the app only counts answers to questions that are still asked at the end
+    const got = P.asks(plan), said = plan.ate.join(), out = plan.questions.map((q, qi) => got.includes(qi) && picks[qi] != null ? picks[qi] : null);
+    if (P.ate(plan, out).join() !== said) bad.add(`${w}: forgets that they've already had ${said}`);
+    return out;
+  };
+  const dates = {aosta: ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-31", "2027-01-01"], munich: ["2026-12-26", "2026-12-28", "2026-12-31", "2027-01-01", "2027-01-05", "2027-01-10", "2027-05-19", "2027-07-03"]};
+  for (const k of Object.keys(CITIES)) for (const date of dates[k] || [plus(START, 6)]) for (let at = 6 * 60; at < 24 * 60; at += 25) for (let i = 0; i < 5; i++) {
+    const some = ["breakfast", "brunch", "lunch", "dinner"].filter(() => rnd() < 0.25), plan = {...P.day(CITIES, k, date), at, auto: {}, ate: [], sky: ""}, w = `${k} ${date} at ${P.hhmm(at)}`;
+    plan.food = P.meals(plan, at).filter(m => some.includes(m));
+    if (!P.left(plan)) { if (at < 22 * 60) bad.add(`${w}: nothing left to plan`); last[k] = Math.min(last[k] || 9999, at); continue; }
+    const picks = take(plan, w), d = P.best(plan, picks, {now: at, keep: []}), from = P.floor(plan, at), defs = Object.fromEntries(plan.slots.map(x => [x.id, x])); count++;
+    if (!d.length) { bad.add(`${w}: no day at all`); continue; }
+    d.forEach((x, j) => {
+      const o = x.option, t = P.mins(o.at[x.slot]), prev = d[j - 1], meal = defs[x.slot].meal, name = `${w}: ${o.name} at ${o.at[x.slot]}`;
+      if (t < from || (!j && (o.drive || 0) >= 10 && t < at + 20 + o.drive)) bad.add(`${name} is too soon`);
+      if (P.tooLate(plan, x.slot, t, o)) bad.add(`${name} is too late for ${x.slot}`);
+      if (prev && t < P.mins(prev.option.at[prev.slot]) + (prev.option.stay || 120)) bad.add(`${w}: stops overlap`);
+      if ((o.eats || o.kitchen) && plan.ate.includes(meal)) bad.add(`${name}, although they've already eaten`);
+      if (!o.home && !defs[x.slot].again && P.settled(plan, d, j)) bad.add(`${name}, although they're back home`);
+    });
+    // the quiz again later that day: what has started by then stays as it is, and the rest fits around it
+    const at2 = at + 30 + Math.floor(rnd() * 480), start = x => P.mins(x.option.at[x.slot]), keep = d.filter(x => start(x) < Math.ceil((at2 + 20) / 15) * 15).map(x => ({slot: x.slot, id: x.option.id, at: x.option.at[x.slot], reasons: []}));
+    const then = {...P.day(CITIES, k, date), at: at2, auto: {}, ate: [], sky: "", food: [], kept: keep.map(x => x.slot)};
+    then.busy = P.busy(then, keep);
+    if (at2 < 23 * 60 && keep.length && P.left(then)) {
+      const d2 = P.best(then, take(then, `${w} and again at ${P.hhmm(at2)}`), {now: at2, keep}), list = d2.map(x => `${x.option.at[x.slot]} ${x.option.name}`).join(", "); again++;
+      if (keep.some(x => !d2.some(y => y.option.id === x.id && y.option.at[y.slot] === x.at))) bad.add(`${w} and again at ${P.hhmm(at2)}: loses a stop that had started (${list})`);
+      if (d2.some((x, j) => j && start(x) < start(d2[j - 1]) + (d2[j - 1].option.stay || 120))) bad.add(`${w} and again at ${P.hhmm(at2)}: stops overlap (${list})`);
+    }
+    if (!P.noon(plan)) continue;
+    noons++;
+    if (d.some(x => ["breakfast", "brunch"].includes(defs[x.slot].meal))) bad.add(`${w}: breakfast, although it's time for lunch`);
+    if (!plan.ate.includes("lunch") && !d.some(x => x.slot === P.noon(plan).id || x.option.fed)) bad.add(`${w}: no lunch`);
+  }
+  [...bad].slice(0, 40).forEach(x => problems.push(x));
+  console.log(`${count} days planned on the day itself, ${noons} of them around noon, and ${again} again later that day. Nothing new starts from ${Object.entries(last).map(([k, t]) => `${P.hhmm(t)} in ${CITIES[k].name}`).join(" and ")}`);
 }
 // every kind of trip: full days that suit it. And what they need to do on the way: open then, and between two stops
 {

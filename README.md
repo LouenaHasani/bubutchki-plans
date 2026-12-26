@@ -44,13 +44,25 @@ Days that are planned already stay as they are.
 
 Pick the city (Munich or Aosta) and the day: Today, Tomorrow, or any day in the month. The quiz for that city comes up, and the day is planned from the answers and from what is open on that date. A day that's already planned opens its plan, and "Start over" under Adjust plans it again. Every date has one plan: a date already planned in the other city asks first, and either opens that plan or plans the date in this city instead. A place already planned for another day in the same city counts less, so the days don't repeat each other. Under the calendar is the list of days coming up, with their stops.
 
+## The time you take the quiz
+
+On the day itself the time counts, in both cities. The page before the questions says it ("It's 13:10, so this plans the day from about 13:30 on.").
+
+- **The questions** are only about what's still ahead. In the evening nobody gets asked about the sky, driving or brunch, and some questions change their words: "It gets dark at five. Then what?" becomes "It's dark outside. Now what?". A question that has only one answer left isn't asked.
+- **The day** starts 20 minutes from now at the earliest, and later if it starts with a drive. Places that are closed over midday only come up before or after.
+- **Around noon** the day starts with lunch: at home if there's food for it, or out, with a question about what sounds good. In Aosta that's from 11:45, in Munich from 12:00. A trip that comes with lunch, like the Skyway, does without. On any other day lunch out isn't a stop of its own.
+- **"We've already had breakfast"** and "We've already eaten" are answers from a certain time on, and then that meal isn't planned any more.
+- **Late in the evening** dinner has to start by nine, but a film or a cocktail can still come up. When nothing new starts any more, the app says so and offers tomorrow.
+
+In `plans.js`: `until` and `start` on a slot, `from` and `until` on a question or an answer, `late` for other words, `ate` for a meal they've had, `last` for a place that may start later than its part of the day, `break` in `open` for closed over midday, and `fed` for a trip with lunch. `forLunch` makes the lunch version of a restaurant. `node tools/check.js` plans both cities at every time of the day.
+
 ## Things that didn't happen
 
 From the day itself on, every stop has a "We didn't do this" button. A stop marked like that gets a dashed outline and "Didn't happen", and it no longer counts as done, so it can come up again when another day is planned. "We did do it after all" takes the mark back. The marks are kept per day (`skipped` in the app's saved data), show in the shared text and in the list under the calendar, and "Start over" clears them. Days that are already planned keep their stops; a new day, Start over or a change of plans can use the freed places.
 
 ## Food where you're staying
 
-"Got food at the flat?" (in Munich "at home") comes before the first question, and on a planned day it's under Adjust. Tap the meals there's food for: breakfast, lunch and dinner in Aosta, brunch and dinner in Munich. It starts empty for every day, so the app never assumes anything, and it's kept per day (`food` in the app's saved data). On the day itself only the meals still ahead are there.
+"Got food at the flat?" (in Munich "at home") comes before the first question, and on a planned day it's under Adjust. Tap the meals there's food for: breakfast, lunch and dinner in Aosta, brunch and dinner in Munich, where lunch comes in when the day starts around noon. It starts empty for every day, so the app never assumes anything, and it's kept per day (`food` in the app's saved data). On the day itself only the meals still ahead are there.
 
 - **What it does:** cafés and restaurants stay out of a meal there's food for, and it's planned at home instead. Cake in the afternoon and drinks after dinner still come up.
 - **The quiz** leaves out the questions and answers about eating out for that meal. With food for dinner it asks how dinner at the flat should be: cooking together, a film on the sofa, or candles.
@@ -86,7 +98,7 @@ Walks stay short, on every day and in every city: never more than an hour and a 
 
 Everything you see is in `plans.js`.
 
-- **A new place or activity:** add it to `PLACES`. Give it an `id`, its `slots` (brunch, afternoon, evening), the usual time for each slot, text and `tags`. Add `open` if it isn't always open: a season (`dates`), weekdays (`days`) and `hours`. The quiz then only offers it on days and at times when it's open, for every plan. Set `stay` (minutes spent there) so stops never overlap, and `kind` so two of the same thing, like two markets or two ice rinks, never land in one day. A place that is both can have a list, like `["market", "ice"]`.
+- **A new place or activity:** add it to `PLACES`. Give it an `id`, its `slots` (brunch, lunch, afternoon, evening), the usual time for each slot, text and `tags`. Add `open` if it isn't always open: a season (`dates`), weekdays (`days`) and `hours`. The quiz then only offers it on days and at times when it's open, for every plan. Set `stay` (minutes spent there) so stops never overlap, and `kind` so two of the same thing, like two markets or two ice rinks, never land in one day. A place that is both can have a list, like `["market", "ice"]`.
 - **Places with fixed sessions** (like the Eiszauber's time blocks): give the slot a list of start times, e.g. `["13:30", "16:30"]`. The day uses the first one that fits.
 - **Special opening hours:** a date as a key in `hours` (`"12-24"`) gives that day its own hours, and `periods` gives other days and hours for part of the season, like school holidays.
 - **A place that means something else at night:** `slotTags` gives it other tags in one slot, so evening skating only comes up when the answers want lights and noise.
@@ -100,8 +112,8 @@ Everything you see is in `plans.js`.
 - **A place only for a change of plans:** give it `swapOnly: true`, or a list of slots like `swapOnly: ["afternoon"]`. The quiz never picks it there, but it can be swapped in later. "A film at home" works like this: the quiz can pick it for the evening, and in a change of plans, tap "Let's go home and watch a film." to swap it in for the afternoon or the evening.
 - **The films:** `FILMS` at the end of plans.js lists the films "A film at home" can suggest. On the day, tap "Help me pick the film" on its card, answers four questions (`FILM_QUIZ`), and Bubutchki suggests the best fit, with "Show me another" for the next ones. Take films out once you've seen them, and add new ones with a line on what they are, how long they run and a few tags. To fix one film for a day instead, add `film: {title: "...", year: 2011, what: "..."}` to the plan.
 - **A table you've booked:** add it to the city's `bookings` under its date, like `"2027-01-15": {pussers: {slot: "evening", at: "20:15", note: "Table booked for 20:15"}}`. That day the place comes at that time with the note.
-- **A line for some days:** the city's `days` takes a weekday (`mon`), a date in any year (`12-24`) or one date, with `about` (a line in the quiz intro), `note` (a line on top of the day), `from` (nothing starts earlier) and `skip` (places left out).
-- **A latest start:** `until` on a slot is the latest it can begin. Planned at noon, a day in Aosta has no breakfast any more.
+- **A line for some days:** the city's `days` (both cities have some, for Mondays and holidays) takes a weekday (`mon`), a date in any year (`12-24`) or one date, with `about` (a line in the quiz intro), `note` (a line on top of the day), `from` (nothing starts earlier) and `skip` (places left out).
+- **A latest start:** `until` on a slot is the latest it can begin. See "The time you take the quiz" above.
 
 Seasonal dates (Tollwood, the Christmas markets, the ice rinks) move a little every year, so check them before planning a new season.
 
@@ -112,7 +124,7 @@ Aosta can be planned for the days you're there, from Christmas Eve to New Year's
 - **The places** are in `AOSTA` at the end of `plans.js`, with their own `AOSTA_PAIRS`. They work like `PLACES`, with three more fields: `drive` (minutes by car from Aosta, 0 in town) and `side` (west up the valley, east down it, south up a side valley, north towards the Great St Bernard), so the planner knows Courmayeur and Bard are an hour and a half apart; and `once` or `again` for how much a place counts on a second day.
 - **The holidays** are in `days`: a line for Christmas Eve, Christmas Day, Santo Stefano, Mondays (castles closed), New Year's Eve (with a Midnight stop and a question about it) and New Year's Day (nothing before 11:30), and a note on top of the day where restaurants need booking.
 - **The days don't repeat each other.** A trip already planned for another day (`once: true`, like the Skyway or a castle) only comes back if the answers really want it. A restaurant counts a little less. The market, a wander and a film at the flat (`again: true`) can come up every day.
-- **A day has five stops:** breakfast, the day out, the afternoon, the evening, and after dinner (on New Year's Eve, midnight instead). With food for lunch at the flat there can be a sixth. Breakfast can be at the flat, a slow morning until lunch, a pastry bar (Mafrica, Bovio), a café (de l'Arc, Portofino, du Théâtre) or a long late breakfast at Quot, which is the closest Aosta gets to brunch. The day out can also be a long lunch in town at Trattoria Praetoria. After dinner is a cocktail at 101bar, gin at Il Baretto, a last drink at Ad Forum, or bed. A café at breakfast means no second café in the afternoon. Caffè Nazionale is only for the afternoon, for coffee and cake: it's known for its handmade sweets, not a bakery and not a breakfast place.
+- **A day has five stops:** breakfast, the day out, the afternoon, the evening, and after dinner (on New Year's Eve, midnight instead). With food for lunch at the flat there can be a sixth. Started around noon, it has lunch instead of breakfast: Praetoria, Nando, Bataclan, Ad Forum or Quot. Breakfast can be at the flat, a slow morning until lunch, a pastry bar (Mafrica, Bovio), a café (de l'Arc, Portofino, du Théâtre) or a long late breakfast at Quot, which is the closest Aosta gets to brunch. The day out can also be a long lunch in town at Trattoria Praetoria. After dinner is a cocktail at 101bar, gin at Il Baretto, a last drink at Ad Forum, or bed. A café at breakfast means no second café in the afternoon. Caffè Nazionale is only for the afternoon, for coffee and cake: it's known for its handmade sweets, not a bakery and not a breakfast place.
 - **Food and drink:** dinners with good vegetarian food (Cibo, all vegetarian; Sapori di Casa with its vegan menu of valley dishes; Ad Forum with marked vegan dishes, in the Roman forum), the cheese tasting at ErbaVoglio's Antica Latteria, and wine at Cabernet Voltaire or the Grosjean winery.
 - **Sledding** comes in two versions, each with its own answer in its own question. "A long lunch in deep snow, at the foot of Mont Blanc" (Pick a picture for today) leads to Dolonne by Courmayeur, with the gondola up to lunch. "Sledding. Again, and again, and again." (Ten year old you gets one wish today) leads to Flassin near the Great St Bernard, the one for real sledding. Neither comes up without its answer, and both only on a cold day with snow. The small fun park at Pila is a line on the Stella di Pila card, on days cold enough for it.
 - **The wishes:** the same last question also has the free carriage ride in Saint-Vincent and an evening up in Pila, because the gondola runs until 23:30 from 26 December to 5 January.
@@ -125,15 +137,16 @@ Aosta can be planned for the days you're there, from Christmas Eve to New Year's
 
 ## The weather
 
-Some things only make sense in the right weather, so in Aosta the planner reads the forecast (`weather.js`). Munich has no places with weather yet, so nothing changes there.
+Some things only make sense in the right weather, so the planner reads the forecast (`weather.js`), in Aosta and in Munich.
 
 - **What a place needs** is in its `weather` in `plans.js`: `cold` (no warmer than this by day), `warm`, `snow` (cm on the ground and new), `clear` (for the views), `dry`, `rain` (no more than this, in mm) and `wind` (no stronger gusts, in km/h). `at` is the spot the forecast is for. The spots, with their height, are in the city's `spots`, because Pila at 1,800 m has different weather from the old town.
 - **On a day it doesn't fit,** the place isn't offered, and neither is an answer that leads to it (`needs`). Above the day, and under the first question, "places left out because of the weather" folds out with the reason for each. The search says so too.
 - **The two sledding places** need 3° or colder, at least 10 cm of snow and no real rain. The frozen waterfalls need 2° or colder, the Skyway and the Stella di Pila a clear sky and not too much wind, the walk with the cat a dry, mild day without strong wind.
+- **In Munich** the markets, the ice rinks, the walk and the detective trail stay out when it rains too much for them or the wind is too strong. Sledding comes up at 4° or colder with at least 8 cm of snow, on two hills with an answer each: "Snow crunching, and a sled coming down a hill" (Pick the soundtrack for the day) leads to the Olympiaberg, and "Race each other down a hill in the snow" (After eating, you want to) to the Luitpoldhügel.
 - **The question about the sky** is only asked on the day itself, and then what he sees outside beats the forecast. For a later day the forecast answers it.
 - **If the forecast turns** after a day is planned, the stop stays and its card says what changed, with the signpost to swap it.
 - **Without a forecast** nobody knows if it's cold enough, so anything that needs cold, snow or a clear sky stays out.
-- **Where it comes from:** Open-Meteo.com, free and without a key. The app gets a fresh forecast when it opens, when it comes back to the front and right before it plans a day, at most every 45 minutes, and keeps the last one on the phone. The Claude version can't read other websites, so it uses the one saved in `forecast.js` and says from when it is. `node tools/forecast.js` writes a new one. Their licence (CC BY 4.0) asks for the credit in the footer and above the day.
+- **Where it comes from:** Open-Meteo.com, free and without a key. The app gets a fresh forecast when it opens, when it comes back to the front and right before it plans a day, at most every 45 minutes, and keeps the last one on the phone. The Claude version can't read other websites, so it uses the one saved in `forecast.js` and says from when it is. A spot that isn't in there yet has no forecast in the Claude version. `node tools/forecast.js` writes a new one. Their licence (CC BY 4.0) asks for the credit in the footer and above the day.
 
 ## Museums and what's on
 
@@ -198,7 +211,7 @@ To try it at another time, add `?now=2026-12-20T15:30` to the address.
 
 After any change, run `node tools/check.js` and edit `VERSION` in `sw.js` so phones load the new version.
 
-New questions go at the end of a plan, so answers saved before still line up. `pos: 5.5` on a question still asks it between the sixth and the seventh. A question with `slot` isn't asked any more on the day itself once that part of the day is over, like the one about the morning. A plan can have up to 30 questions; the light string fits them all.
+New questions go at the end of a plan, so answers saved before still line up. `pos: 5.5` on a question still asks it between the sixth and the seventh. A question with `slot` isn't asked any more on the day itself once that part of the day is over, like the one about the morning, and one with `until` not after that time. A plan can have up to 30 questions; the light string fits them all.
 
 Sound and vibration are in `feel.js`. Bubutchki's purr is the same real cat recording as in Bubutchki's Kitchen (`purr.mp3`), with a made-up purr if the file can't load. A switch in the menu turns both off, and tapping Bubutchki makes him purr. Android phones vibrate; on iPhones it's a light tap, and only in Safari.
 

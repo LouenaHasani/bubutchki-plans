@@ -60,7 +60,8 @@
   function load() {
     var list = spots(), w = root.WEATHER;
     if (!list.length || (root.claude && typeof root.claude.use === "function")) return Promise.resolve(false);
-    if (w && w.live && Date.now() - Date.parse(w.checked) < FRESH) return Promise.resolve(false);
+    // one from before a spot was added is too old, however fresh it is
+    if (w && w.live && Date.now() - Date.parse(w.checked) < FRESH && list.every(function (x) { return w.spots[x[0]]; })) return Promise.resolve(false);
     if (load.busy) return load.busy;
     var slow = new Promise(function (_, no) { setTimeout(function () { no(new Error("slow")); }, 6000); });
     load.busy = Promise.race([fetch(url(list)).then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); }), slow])
