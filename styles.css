@@ -8,15 +8,16 @@
 @font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/fredoka-latin-600-normal.woff2) format("woff2")}
 
-:root{color-scheme:light dark;--bg:#ffffff;--ink:#13201a;--dim:#3b4a42;--card:#f0f6f2;--line:#c6d6cc;--pine:#0f4a36;--red:#b3122b;--redbg:#b3122b;--gold:#f2c14e;--goldink:#2a1d05;--focus:#0f4a36}
+:root{--fs:1rem;--hs:1;color-scheme:light dark;--bg:#ffffff;--ink:#13201a;--dim:#3b4a42;--card:#f0f6f2;--line:#c6d6cc;--pine:#0f4a36;--red:#b3122b;--redbg:#b3122b;--gold:#f2c14e;--goldink:#2a1d05;--focus:#0f4a36}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1712;--ink:#f4f0e8;--dim:#c2ccc6;--card:#14261e;--line:#2d463b;--pine:#0a2c21;--red:#ff8a97;--redbg:#c42a40;--focus:#f2c14e}}
 :root[data-theme=light]{color-scheme:light}
+/* larger text, from the switch in the menu: body text a quarter bigger, headings a little (app.js) */
+:root[data-text=large]{--fs:1.25rem;--hs:1.12}
 :root[data-theme=dark]{color-scheme:dark;--bg:#0c1712;--ink:#f4f0e8;--dim:#c2ccc6;--card:#14261e;--line:#2d463b;--pine:#0a2c21;--red:#ff8a97;--redbg:#c42a40;--focus:#f2c14e}
-*{box-sizing:border-box;min-width:0}
+/* a double tap doesn't zoom, pinch zoom still does */
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
-/* on an iPhone or iPad the texts follow the text size set in the system */
-@supports (font:-apple-system-body){@media (hover:none) and (pointer:coarse){html{font:-apple-system-body}body{font-size:1.0588rem}}}
-body{margin:0;background:var(--bg);color:var(--ink);font:1.125rem/1.6 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fredoka,"Atkinson Hyperlegible",system-ui,sans-serif;font-weight:600;line-height:1.08;letter-spacing:-.01em;margin:0}
 a{color:var(--red)}
 button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
@@ -30,7 +31,7 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 22px;border-radius:14px;border:2.5px solid currentColor;background:transparent;cursor:pointer;font-weight:700;text-decoration:none;color:inherit}
 .btn.gold{background:var(--gold);color:var(--goldink);border-color:var(--gold)}
-.btn.big{min-height:60px;padding:12px 28px;font-size:1.2rem;border-radius:18px}
+.btn.big{min-height:60px;padding:12px 28px;font-size:1.1em;border-radius:18px}
 .btn.slim{min-height:46px;padding:8px 18px;border-width:2px}
 .btn .ico{flex:none}
 @media (prefers-contrast:more){:root{--line:var(--dim)}.ans button,.chip,.modes button,.dayrow,.pick label,.tabs a,.mbtn,.dbtn:not(:disabled),.card,.how1,.note{border:2px solid var(--dim)}}
@@ -40,8 +41,8 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .hero{background:var(--pine);color:#fff;padding-top:max(clamp(24px,4vw,48px),calc(env(safe-area-inset-top,0px) + 12px));padding-bottom:0}
 .hero-in{max-width:1100px;margin:0 auto;display:grid;gap:8px 40px;align-items:end}
 @media(min-width:720px){.hero-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.htext{padding-bottom:40px}}
-.hero h1{font-size:clamp(2.1rem,5vw,3.2rem);text-wrap:balance}
-.lede{margin:.6em 0 0;font-size:1.15rem;max-width:34ch;color:#e3f0e8}
+.hero h1{font-size:calc(var(--hs)*clamp(1.75rem,5vw,2.8rem));text-wrap:balance}
+.lede{margin:.6em 0 0;font-size:1.05em;max-width:34ch;color:#e3f0e8}
 .scene{display:block;width:100%;height:240px;overflow:visible}
 @media(max-width:719px){.scene{height:190px}}
 .bulb{--c:#ffc94a}.bulb.c0{--c:#ff4d5e}.bulb.c1{--c:#ffc94a}.bulb.c2{--c:#4fb6ff}.bulb.c3{--c:#6fe38c}.bulb.c4{--c:#ff7ad6}
@@ -82,10 +83,10 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 
 /* quiz */
 .wrap{max-width:760px;margin:0 auto}
-.qn{display:block;margin:0 0 6px;color:var(--dim);font:700 1.0625rem/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;letter-spacing:0}
-.quiz h2{font-size:clamp(1.8rem,4.6vw,2.4rem);text-wrap:balance;margin-bottom:22px}
-.ans{display:grid;gap:12px}
-.ans button{display:block;width:100%;text-align:left;min-height:60px;padding:14px 20px;border-radius:18px;border:3px solid transparent;background:var(--card);cursor:pointer;font-weight:700;font-size:1.15rem;transition:transform .15s,border-color .15s}
+.qn{display:block;margin:0 0 6px;color:var(--dim);font:700 calc(var(--fs)*.95)/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;letter-spacing:0}
+.quiz h2{font-size:calc(var(--hs)*clamp(1.45rem,4.2vw,2.1rem));text-wrap:balance;margin-bottom:18px}
+.ans{display:grid;gap:10px}
+.ans button{display:block;width:100%;text-align:left;min-height:54px;padding:12px 18px;border-radius:18px;border:3px solid transparent;background:var(--card);cursor:pointer;font-weight:700;font-size:1.05em;transition:transform .15s,border-color .15s}
 @media (hover:hover){.ans button:hover{border-color:var(--red)}}
 .ans button:active{transform:scale(.98)}
 .ans button.sel{border-color:var(--red)}
@@ -96,22 +97,23 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .lead{margin:0 0 26px;max-width:60ch}
 .route{list-style:none;margin:0;padding:0}
 .stop{display:grid;grid-template-columns:max-content 28px minmax(0,1fr);column-gap:16px}
-.time{font:600 clamp(1.5rem,4.6vw,2.1rem)/1.1 Fredoka,sans-serif;text-align:right;white-space:nowrap;padding-top:6px;color:var(--red)}
-.time small{display:block;font:700 .85rem/1.2 "Atkinson Hyperlegible",sans-serif;color:var(--dim)}
+.time{font:600 calc(var(--hs)*clamp(1.2rem,3.6vw,1.7rem))/1.1 Fredoka,sans-serif;text-align:right;white-space:nowrap;padding-top:6px;color:var(--red)}
+.time small{display:block;font:700 calc(var(--fs)*.8)/1.2 "Atkinson Hyperlegible",sans-serif;color:var(--dim)}
 .rail{position:relative}
 .rail::before{content:"";position:absolute;left:11px;top:14px;bottom:-14px;width:5px;background:var(--redbg);border-radius:3px}
 .stop:last-child .rail::before{display:none}
 .rail::after{content:"";position:absolute;left:1px;top:8px;width:25px;height:25px;border-radius:50%;background:var(--gold);border:4px solid var(--redbg)}
 .card{background:var(--card);border-radius:22px;padding:18px 20px;margin-bottom:22px}
 .slot{margin:0;font-weight:700;color:var(--dim)}
-.card h2{font-size:clamp(1.4rem,3.6vw,1.7rem);color:var(--red);margin:2px 0 2px}
+.card h2{font-size:calc(var(--hs)*clamp(1.25rem,3.2vw,1.5rem));color:var(--red);margin:2px 0 2px}
 .where{margin:0 0 10px;font-weight:700}
 .card p{margin:0 0 10px}
 .facts{margin:0 0 12px;padding-left:1.2em}
 .why{margin:0;padding-top:10px;border-top:2px dashed var(--line)}
 .status{margin:4px 0 0;font-weight:700;color:var(--dim)}
-.share{white-space:pre-wrap;background:var(--card);border-radius:14px;padding:12px 16px;font:1rem/1.5 "Atkinson Hyperlegible",sans-serif;user-select:all}
-@media(max-width:480px){.stop{grid-template-columns:64px 24px minmax(0,1fr);column-gap:10px}.rail::before{left:9px}.rail::after{left:0;width:22px;height:22px}.card{padding:16px}}
+.share{white-space:pre-wrap;background:var(--card);border-radius:14px;padding:12px 16px;font:calc(var(--fs)*.95)/1.5 "Atkinson Hyperlegible",sans-serif;user-select:all}
+/* on a phone the time sits above its card, so the card has the whole width */
+@media(max-width:560px){.stop{grid-template-columns:24px minmax(0,1fr);column-gap:12px}.time{grid-column:2;grid-row:1;text-align:left;padding:3px 0 8px}.time small{display:inline;margin-right:.4em}.rail{grid-column:1;grid-row:1 / span 2}.card{grid-column:2;grid-row:2;padding:16px}.rail::before{left:9px}.rail::after{left:0;top:5px;width:22px;height:22px}}
 /* with large text the time goes above its card, so both have room */
 .route{container-type:inline-size}
 @container (max-width:15.5em){
@@ -126,9 +128,9 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 /* saved answers */
 .saved{list-style:none;padding:0;margin:0;display:grid;gap:14px}
 .saved li{background:var(--card);border-radius:18px;padding:14px 18px}
-.saved h2{font-size:1.25rem;margin-bottom:6px}
+.saved h2{font-size:calc(var(--hs)*1.15rem);margin-bottom:6px}
 .saved summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
-.foot{max-width:760px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--dim);font-size:1rem}
+.foot{max-width:760px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--dim);font-size:.95em}
 
 /* the round buttons in the header: the menu, the translator below it, the signpost beside it. And petting the cat */
 .hero{position:relative}
@@ -144,7 +146,7 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .hero.small .scene-box{display:none}
 .hero.small{padding-bottom:22px}
 .hero.small .hero-in{min-height:max(0px,calc(112px - max(clamp(24px,4vw,48px),env(safe-area-inset-top,0px) + 12px) + max(0px,env(safe-area-inset-top,0px) - 4px)));align-content:center}
-.hero.small h1{font-size:clamp(1.8rem,4.6vw,2.6rem)}
+.hero.small h1{font-size:calc(var(--hs)*clamp(1.6rem,4.4vw,2.4rem))}
 @media(min-width:720px){.hero.small .hero-in{grid-template-columns:minmax(0,1fr)}.hero.small .htext{padding-bottom:0}}
 .say [hidden]{display:none}
 .row.first{margin:0 0 18px}.row.tight{margin:12px 0 0}
@@ -164,11 +166,11 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .say .status:empty{margin:0}
 .say .btn[aria-pressed=true]{background:var(--redbg);border-color:var(--redbg);color:#fff}
 .say .btn:disabled{opacity:.5;cursor:default}
-.say h2{font-size:1.5rem;margin:22px 0 12px}
+.say h2{font-size:calc(var(--hs)*1.35rem);margin:22px 0 12px}
 .words,.talk{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}
 .words li{background:var(--card);border-radius:16px;padding:14px 18px}
 .words p,.talk p{margin:0}
-.words .out{font-size:1.3rem;font-weight:700;line-height:1.35}
+.words .out{font-size:1.2em;font-weight:700;line-height:1.35}
 .words .cost{color:var(--red);white-space:nowrap}
 .words .about{margin-top:4px}
 .words .orig{margin-top:4px;color:var(--dim)}
@@ -187,7 +189,7 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .replan[hidden]{display:none}
 @media(max-width:719px){.hero.can-replan .htext{padding-right:112px}}
 .ico{width:1.2em;height:1.2em;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.change h2{font-size:clamp(1.5rem,4.2vw,2rem);text-wrap:balance;margin:0 0 4px}
+.change h2{font-size:calc(var(--hs)*clamp(1.35rem,3.8vw,1.8rem));text-wrap:balance;margin:0 0 4px}
 .hint{margin:0 0 14px;color:var(--dim)}
 .moods{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 30px}
 .chip{min-height:52px;padding:10px 18px;border-radius:999px;border:3px solid transparent;background:var(--card);font-weight:700;cursor:pointer;text-align:left;transition:transform .15s,border-color .15s}
@@ -199,14 +201,14 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .pick label{cursor:pointer}
 .pick label:has(input:checked){border-color:var(--red)}
 .pick input{width:24px;height:24px;margin:0;accent-color:var(--redbg)}
-.pick .t{font:600 1.3rem/1 Fredoka,sans-serif;color:var(--red)}
+.pick .t{font:600 calc(var(--hs)*1.15rem)/1 Fredoka,sans-serif;color:var(--red)}
 .pick .n{font-weight:700}
 .pick small{display:block;font-weight:400;color:var(--dim)}
 .pick .past{grid-template-columns:64px minmax(0,1fr);padding-left:54px;background:transparent;border:2px dashed var(--line);color:var(--dim)}
 .pick .past .t{color:var(--dim)}
 .note{background:var(--card);border-left:6px solid var(--gold);border-radius:16px;padding:14px 18px;margin:0 0 26px}
 .note p{margin:0 0 8px}
-.badge{display:inline-block;margin-left:10px;padding:1px 10px;border-radius:999px;background:var(--gold);color:var(--goldink);font:700 .85rem/1.7 "Atkinson Hyperlegible",sans-serif;vertical-align:1px}
+.badge{display:inline-block;margin-left:10px;padding:1px 10px;border-radius:999px;background:var(--gold);color:var(--goldink);font:700 calc(var(--fs)*.8)/1.7 "Atkinson Hyperlegible",sans-serif;vertical-align:1px}
 .badge.soft{background:transparent;color:var(--dim);border:2px solid var(--line)}
 .saved h2 .badge{margin-left:6px}
 .stop.fresh .card{box-shadow:inset 0 0 0 3px var(--gold)}
@@ -217,14 +219,14 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 /* the search on his day */
 .find{margin:0 0 14px}
 .findrow{display:flex;gap:10px;align-items:stretch}
-.findrow input{flex:1;min-width:0;min-height:52px;padding:10px 16px;border-radius:14px;border:2.5px solid var(--line);background:var(--bg);color:var(--ink);font:400 1.1rem/1.3 "Atkinson Hyperlegible",sans-serif}
+.findrow input{flex:1;min-width:0;min-height:52px;padding:10px 16px;border-radius:14px;border:2.5px solid var(--line);background:var(--bg);color:var(--ink);font:400 max(16px,var(--fs))/1.3 "Atkinson Hyperlegible",sans-serif}
 .findrow input:focus{outline:3px solid var(--focus);outline-offset:2px}
 .findrow .btn{flex:none}
 #found{margin:0 0 26px}
 #found .status{margin:0 0 12px}
 .found{list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .hit{background:var(--card);border-radius:22px;padding:18px 20px;border:3px solid var(--gold)}
-.hit h3{font-size:clamp(1.3rem,3.4vw,1.55rem);color:var(--red);margin:2px 0}
+.hit h3{font-size:calc(var(--hs)*clamp(1.2rem,3vw,1.4rem));color:var(--red);margin:2px 0}
 .hit p{margin:0 0 10px}
 .hit .fit{font-weight:700}
 .hit .btn{margin-top:4px}
@@ -232,14 +234,14 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .how{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .how section{background:var(--card);border-radius:22px;padding:20px;border:3px solid transparent}
 .how section.mine{border-color:var(--red)}
-.how h2{margin:0;font-size:1.35rem}
+.how h2{margin:0;font-size:calc(var(--hs)*1.2rem)}
 .how ol{margin:12px 0 0;padding-left:1.3em;display:grid;gap:8px}
 .how p{margin:12px 0 0}
 .how .btn{margin-top:14px}
 /* how they get around, and the "Getting there" box on each stop */
 .modehead{margin:0 0 8px;font-weight:700}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 26px;max-width:480px}
-.modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;padding:8px 6px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 .95rem/1.2 "Atkinson Hyperlegible",sans-serif;text-align:center;cursor:pointer}
+.modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;padding:8px 6px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 calc(var(--fs)*.9)/1.2 "Atkinson Hyperlegible",sans-serif;text-align:center;cursor:pointer}
 .modes button[aria-pressed=true]{border-color:var(--redbg);background:var(--redbg);color:#fff}
 /* the parts of a page, each under its own heading: before the first question, and under "Adjust" */
 .part{margin:0 0 28px}
@@ -259,18 +261,18 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .daynote p:last-child{margin-bottom:0}
 /* the weather: what it does, and what it rules out (folded in) */
 .wxnote{border-left-color:#4fb6ff}
-.wxnote .src{margin:0;font-size:1rem;color:var(--dim)}
+.wxnote .src{margin:0;font-size:.95em;color:var(--dim)}
 .wx{margin:18px 0 0}
 .wxnote .wx{margin:0 0 6px}
 .wx summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding:10px 0}
 .wx ul{margin:0 0 10px;padding-left:1.2em}
 .wx li{margin:0 0 6px}
-.cityhead{margin:0 0 12px;font-size:1.4rem}
+.cityhead{margin:0 0 12px;font-size:calc(var(--hs)*1.25rem)}
 /* the tabs of a planned day */
 .tabs{margin:0 0 22px}
 .tabs ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .tabs li{flex:1 1 auto}
-.tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 10px;border-radius:999px;border:3px solid transparent;background:var(--card);color:var(--ink);font-size:1.0625rem;font-weight:700;line-height:1.25;text-align:center;text-decoration:none;transition:border-color .15s,box-shadow .25s}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 10px;border-radius:999px;border:3px solid transparent;background:var(--card);color:var(--ink);font-size:calc(var(--fs)*.95);font-weight:700;line-height:1.25;text-align:center;text-decoration:none;transition:border-color .15s,box-shadow .25s}
 .tabs a[aria-current]{background:var(--redbg);border-color:var(--redbg);color:#fff}
 @media (hover:hover){.tabs a:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
 .tabs a:active{border-color:var(--neon);box-shadow:var(--neon-glow)}
@@ -279,7 +281,7 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 .how1 h2 button{width:100%;border:0;background:none;text-align:left;cursor:pointer;min-height:56px;padding:12px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .how1 h2 button::after{content:"";flex:none;width:11px;height:11px;margin:-6px 5px 0 0;border:solid var(--red);border-width:0 3px 3px 0;transform:rotate(45deg);transition:transform .2s}
 .how1 h2 button[aria-expanded=true]::after{transform:rotate(-135deg);margin-top:6px}
-.how1 h2{font-size:1.25rem}
+.how1 h2{font-size:calc(var(--hs)*1.15rem)}
 .how1 p{margin:0 0 14px}
 /* the menu: a side bar from the right */
 .side{position:fixed;inset:0 0 0 auto;width:min(88vw,360px);max-width:none;height:100%;max-height:none;margin:0;border:0;padding:max(14px,calc(env(safe-area-inset-top,0px) + 8px)) max(18px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) 20px;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain;border-radius:22px 0 0 22px;box-shadow:-10px 0 40px rgba(0,0,0,.35)}
@@ -288,7 +290,7 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 @keyframes sidein{from{transform:translateX(40px);opacity:0}}
 .inmenu{overflow:hidden}
 .sidehead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
-.sidehead h2{font-size:1.6rem}
+.sidehead h2{font-size:calc(var(--hs)*1.45rem)}
 .side ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:4px}
 .side nav a{display:flex;align-items:center;gap:14px;min-height:54px;padding:10px 14px;border-radius:14px;border:3px solid transparent;color:var(--ink);font-weight:700;text-decoration:none}
 .side nav a .ico{flex:none;width:26px;height:26px;color:var(--red)}
@@ -296,7 +298,7 @@ h1:focus,h2:focus,h3:focus,.note:focus{outline:none}
 @media (hover:hover){.side nav a:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
 .sideset{border-top:2px solid var(--line);padding-top:14px;display:grid;gap:8px}
 .sideset label{font-weight:700;margin-top:6px}
-.sideset select{width:100%;min-height:52px;padding:10px 14px;border-radius:14px;border:2.5px solid var(--dim);background:var(--bg);color:var(--ink);font:400 1.1rem/1.3 "Atkinson Hyperlegible",sans-serif}
+.sideset select{width:100%;min-height:52px;padding:10px 14px;border-radius:14px;border:2.5px solid var(--dim);background:var(--bg);color:var(--ink);font:400 max(16px,var(--fs))/1.3 "Atkinson Hyperlegible",sans-serif}
 .swit{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:52px;padding:6px 2px;border:0;background:none;font-weight:700;text-align:left;cursor:pointer}
 .swit i{flex:none;position:relative;width:54px;height:32px;border-radius:999px;border:3px solid var(--dim);background:var(--bg);transition:background .15s,border-color .15s}
 .swit i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--dim);transition:transform .15s,background .15s}
@@ -307,7 +309,7 @@ button.dayrow{width:100%;text-align:left;cursor:pointer}
 .dayrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:60px;padding:10px 18px;border-radius:18px;border:3px solid transparent;background:var(--card);color:var(--ink);text-decoration:none;font-weight:700;transition:transform .15s,border-color .15s,box-shadow .25s}
 .dayrow.on{border-color:var(--redbg)}
 .dname{grid-column:1}
-.dsub{grid-column:1;color:var(--dim);font-weight:400;font-size:1rem}
+.dsub{grid-column:1;color:var(--dim);font-weight:400;font-size:.95em}
 .dtags{grid-column:2;grid-row:1/span 2;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .dtags .badge{margin-left:0}
 @media (hover:hover){.dayrow:hover{border-color:var(--neon);box-shadow:var(--neon-glow)}}
@@ -320,13 +322,13 @@ button.dayrow{width:100%;text-align:left;cursor:pointer}
 .cities{margin-bottom:22px}
 .quick{margin:0 0 18px}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:480px;margin:0 0 8px}
-.monthbar h3{margin:0;font-size:1.35rem;text-align:center;flex:1}
+.monthbar h3{margin:0;font-size:calc(var(--hs)*1.2rem);text-align:center;flex:1}
 .mbtn{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:3px solid transparent;background:var(--card);color:var(--ink);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .25s}
 .mbtn:disabled{opacity:.35;cursor:default}
 .cal{width:100%;max-width:480px;border-collapse:separate;border-spacing:4px;table-layout:fixed;margin:0 0 6px}
-.cal th{font:700 .85rem/1.2 "Atkinson Hyperlegible",sans-serif;color:var(--dim);padding:4px 0;text-align:center}
+.cal th{font:700 calc(var(--fs)*.8)/1.2 "Atkinson Hyperlegible",sans-serif;color:var(--dim);padding:4px 0;text-align:center}
 .cal td{padding:0;text-align:center}
-.dbtn{position:relative;width:100%;min-height:46px;aspect-ratio:1;border-radius:14px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 1.05rem/1 "Atkinson Hyperlegible",sans-serif;cursor:pointer;padding:0;transition:transform .15s,border-color .15s,box-shadow .25s}
+.dbtn{position:relative;width:100%;min-height:46px;aspect-ratio:1;border-radius:14px;border:3px solid transparent;background:var(--card);color:var(--ink);font:700 var(--fs)/1 "Atkinson Hyperlegible",sans-serif;cursor:pointer;padding:0;transition:transform .15s,border-color .15s,box-shadow .25s}
 .dbtn:disabled{background:transparent;color:var(--dim);opacity:.45;cursor:default}
 .dbtn.today{border-color:var(--gold)}
 .dbtn.mine{background:var(--redbg);color:#fff}
@@ -334,7 +336,7 @@ button.dayrow{width:100%;text-align:left;cursor:pointer}
 .dbtn.mine::after,.dbtn.other::after{content:"";position:absolute;left:50%;bottom:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--gold)}
 /* the other city has a line instead of a dot, so it doesn't take the colour to tell them apart */
 .dbtn.other::after{width:16px;height:4px;margin-left:-8px;border-radius:2px}
-.calkey{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 26px;color:var(--dim);font-size:.95rem}
+.calkey{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 26px;color:var(--dim);font-size:.9em}
 .key{display:inline-block;width:16px;height:16px;border-radius:5px;vertical-align:-2px}
 .key{position:relative}
 .key.mine{background:var(--redbg)}

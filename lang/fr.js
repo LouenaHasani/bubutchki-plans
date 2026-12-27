@@ -293,6 +293,7 @@
   "Menu": "Menu",
   "Close the menu": "Fermer le menu",
   "Sound and vibration": "Son et vibration",
+  "Larger text": "Texte plus grand",
   "Language": "Langue",
   "Pet Bubutchki": "Caresser Bubutchki",
   "Bubutchki the cat in a Santa hat, sitting on a red cushion between a signpost and a cinnamon roll, under a string of Christmas lights": "Bubutchki, le chat au bonnet de Noël, assis sur un coussin rouge entre un panneau et une brioche à la cannelle, sous une guirlande lumineuse",

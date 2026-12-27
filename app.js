@@ -10,6 +10,15 @@ const KEY = "bubutchki-day-planner-v1", APP = "Bubutchki's Day Planner";
 const view = $("view"), cat = $("cat"), heroBand = document.querySelector(".hero"), replanBtn = $("replan");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const F = window.Feel || {answer() {}, back() {}, tap() {}, done() {}, pet() {}, set() {}, on: false};
+
+/* text size: normal text, or larger text from the switch in the menu, which the phone remembers. Larger text makes the
+   body text a quarter bigger and the headings a little bigger (--fs and --hs in styles.css). The texts don't follow the
+   text size set on the phone: that made everything too big to use. Pinch zoom still works for more. */
+const TEXT_KEY = "bubutchki-day-planner-text";
+let bigText = false;
+try { bigText = localStorage.getItem(TEXT_KEY) === "large"; } catch (e) {}
+const showText = () => { document.documentElement.dataset.text = bigText ? "large" : "normal"; };
+showText();
 const smooth = () => reduce.matches ? "auto" : "smooth";
 
 /* the clock. To try a change of plans at another time, add ?now=2026-12-20T15:30 to the address. */
@@ -1503,7 +1512,7 @@ function helpView() {
   }));
 }
 
-/* the menu: a side bar with every page, the language, and sound and vibration */
+/* the menu: a side bar with every page, the language, sound and vibration, and larger text */
 const menuBtn = $("menubtn"), menuBox = $("menu");
 const icon = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const MENU = icon(`<path d="M4 6.5h16M4 12h16M4 17.5h16"/>`), EYE = icon(`<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><path d="M8 9h8M8 12.2h8M8 15.4h4.5"/>`);
@@ -1522,12 +1531,17 @@ function openMenu() {
   menuBox.innerHTML = `<div class="sidehead"><h2 id="menuhead">${H("Menu")}</h2><button type="button" class="mbtn" id="menuoff" aria-label="${esc(T("Close the menu"))}">${ARROW("M6 6l12 12M18 6L6 18")}</button></div>
     <nav aria-labelledby="menuhead"><ul role="list">${ENTRIES().map(([h, t, i]) => `<li><a href="${h === "install" && claudeApi() ? SITE + "#install" : "#" + esc(h)}"${h === "install" && claudeApi() ? ` target="_blank" rel="noopener"` : ""}${h === here ? ` aria-current="page"` : ""}>${i}<span>${H(t)}</span></a></li>`).join("")}</ul></nav>
     <div class="sideset"><button type="button" class="swit" id="feel" role="switch" aria-checked="${F.on}"><span>${H("Sound and vibration")}</span><i aria-hidden="true"></i></button>
+      <button type="button" class="swit" id="bigtext" role="switch" aria-checked="${bigText}"><span>${H("Larger text")}</span><i aria-hidden="true"></i></button>
       <label for="langsel">${H("Language")}</label><select id="langsel">${Object.keys(LANG.ALL).map(k => `<option value="${k}" lang="${k}"${k === LANG.code ? " selected" : ""}>${esc(LANG.ALL[k][0])}</option>`).join("")}</select></div>`;
   if (menuBox.showModal) menuBox.showModal(); else menuBox.setAttribute("open", "");
   document.documentElement.classList.add("inmenu"); menuBtn.setAttribute("aria-expanded", "true");
   $("menuoff").addEventListener("click", () => { F.tap(); closeMenu(); });
   menuBox.querySelectorAll("nav a").forEach(a => a.addEventListener("click", () => { F.tap(); const same = a.getAttribute("href") === "#" + here; closeMenu(); if (same) arrive(); }));
   $("feel").addEventListener("click", () => { F.set(!F.on); $("feel").setAttribute("aria-checked", String(F.on)); });
+  $("bigtext").addEventListener("click", () => {
+    bigText = !bigText; F.tap(); showText(); $("bigtext").setAttribute("aria-checked", String(bigText));
+    try { localStorage.setItem(TEXT_KEY, bigText ? "large" : "normal"); } catch (e) {}
+  });
   $("langsel").addEventListener("change", e => LANG.pick(e.target.value));
 }
 function closeMenu() { if (!menuBox || !menuBox.hasAttribute("open")) return; if (menuBox.close) menuBox.close(); else { menuBox.removeAttribute("open"); menuClosed(); } }

@@ -293,6 +293,7 @@
   "Menu": "Menü",
   "Close the menu": "Menü schließen",
   "Sound and vibration": "Ton und Vibration",
+  "Larger text": "Größere Schrift",
   "Language": "Sprache",
   "Pet Bubutchki": "Bubutchki streicheln",
   "Bubutchki the cat in a Santa hat, sitting on a red cushion between a signpost and a cinnamon roll, under a string of Christmas lights": "Bubutchki, die Katze mit der Weihnachtsmütze, sitzt auf einem roten Kissen zwischen einem Wegweiser und einer Zimtschnecke, unter einer Lichterkette",

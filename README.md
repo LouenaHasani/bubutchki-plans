@@ -25,7 +25,9 @@ The app speaks English, German, Italian and French. It starts in the language of
 
 ## With a screen reader
 
-Every page starts at its title, and the title says which page it is. A planned day is a list with a heading for each stop, and the heading says when it is and what changed. Buttons that look the same on every card say which stop they belong to, and whatever changes without a new page is announced (`tell` in `app.js`). Everything works with the keyboard, everything you can tap is at least 44 pixels high, text can be made much larger, and nothing moves for people who turned off motion. To check it after a change, turn on VoiceOver on an iPhone (triple click on the side button, if it's set up) and go through a day.
+Every page starts at its title, and the title says which page it is. A planned day is a list with a heading for each stop, and the heading says when it is and what changed. Buttons that look the same on every card say which stop they belong to, and whatever changes without a new page is announced (`tell` in `app.js`). Everything works with the keyboard, everything you can tap is at least 44 pixels high, and nothing moves for people who turned off motion.
+
+Text is a normal size, 16 pixels on a phone, and doesn't follow the text size set on the phone: that made the planner too big to use. "Larger text" in the menu makes body text a quarter bigger and headings a little bigger, and the phone remembers it (`--fs` and `--hs` in `styles.css`). On a phone the time of each stop sits above its card, so the card has the whole width. Pinch zoom still works for anyone who needs more, but a double tap doesn't zoom (`touch-action: manipulation`), and the search box and the language list never go under 16 pixels, so an iPhone doesn't zoom into them. To check it after a change, turn on VoiceOver on an iPhone (triple click on the side button, if it's set up) and go through a day.
 
 ## Your trip
 
