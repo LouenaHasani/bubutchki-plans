@@ -21,11 +21,9 @@
              museum's own tags, and the card says what's on. A place with needsShow (the Kunsthalle) is only
              suggested while it has a show. */
 window.LIVE = {
-  checked: "2026-12-21",
+  checked: "2026-12-28",
   places: {
-    "kunsthalle": {closed: [
-      {from: "2026-12-24", to: "2026-12-24", why: "The Kunsthalle is closed on Christmas Eve."}],
-     shows: [
+    "kunsthalle": {shows: [
       {title: "Barcelona moderna. From Gaudí to Picasso", from: "2026-10-23", to: "2027-02-21",
        what: "About 160 paintings, prints, furniture and architecture models from Barcelona between 1880 and 1914, from Gaudí to the young Picasso.",
        tip: "More story than theory: a whole city reinventing itself, with furniture and building models next to the paintings.",
@@ -37,7 +35,7 @@ window.LIVE = {
     "pdm": {shows: [
       {title: "Robotic Worlds", from: "2025-11-28", to: "2027-11-28",
        what: "Die Neue Sammlung looks at robots and robotics through design.",
-       tip: "Head for the design museum, Die Neue Sammlung, rather than the paintings.",
+       tip: "Head for the design museum, Die Neue Sammlung, rather than the paintings. Its new permanent room, Aesthetics of Technology, has robot arms, circuit boards and even a quantum computer.",
        tags: {design: 2, clever: 3, playful: 1}},
       {title: "100 Years, 100 Objects", from: "2025-05-22", to: "2027-05-30",
        what: "Die Neue Sammlung turns 100 and tells its story through 100 objects.",
@@ -88,6 +86,10 @@ window.LIVE = {
        what: "The highlights of the closed Neue Pinakothek: 19th century paintings by Turner, Caspar David Friedrich, Manet, Monet, Cézanne and van Gogh.",
        tip: "Head here rather than the old masters upstairs. It's in the east wing of the ground floor.",
        tags: {art: 3, oldmasters: 1}},
+      {title: "‘The Land of Cockaigne’ by Pieter Bruegel the Elder and Its Acquisition History", from: "2026-09-29", to: "2027-01-31",
+       what: "Bruegel's Land of Cockaigne from 1567 and how it reached Munich: looted from Prague by Swedish troops, lost for centuries, then bought at a Berlin auction in 1917 with help from Jewish patrons.",
+       tip: "It's a small show around one painting in Cabinet 7, so it's a quick stop. Look for the roast pig walking past with a knife already stuck in it.",
+       tags: {story: 3, oldmasters: 2}},
       {title: "Images of People. Portrait and Genre Photographs from the Dietmar Siegert Collection", from: "2026-10-13", to: "2027-01-31",
        what: "About fifty early photographs from the 19th century: small portrait cards and posed pictures of everyday people in Italy.",
        tags: {art: 2, story: 1}},
